@@ -18,6 +18,7 @@ import {
   hasRef,
   loadRules,
   log,
+  mainRef,
   verifyCommits,
 } from './lib.mjs';
 
@@ -37,7 +38,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const i = args.indexOf(flag);
     return i >= 0 ? args[i + 1] : fallback;
   };
-  const base = pick('--base', hasRef('origin/main') ? 'origin/main' : 'main');
+  const base = pick('--base', mainRef(loadRules()));
   const head = pick('--head', pick('--branch', 'HEAD'));
 
   if (!hasRef(base) || !hasRef(head)) {

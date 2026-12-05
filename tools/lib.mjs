@@ -190,6 +190,26 @@ export function isGenerated(file, rules) {
   return matchAny(rules.generated ?? [], file);
 }
 
+/**
+ * 挑一个最新的 main 引用作为对比基准。
+ * 候选顺序：本机总控（local/main）→ 远端（origin/main）→ 本地 main。
+ * 谁的提交时间更新用谁——这样节点不会因为 origin 快照过期而误报越界。
+ */
+export function mainRef(rules, cwd = ROOT) {
+  const candidates = [`local/${rules.mainBranch}`, `origin/${rules.mainBranch}`, rules.mainBranch];
+  let best = null;
+  let bestTime = -1;
+  for (const ref of candidates) {
+    if (!hasRef(ref, cwd)) continue;
+    const t = Number(git(['log', '-1', '--format=%ct', ref], { cwd, allowFail: true }).out) || 0;
+    if (t > bestTime) {
+      best = ref;
+      bestTime = t;
+    }
+  }
+  return best ?? rules.mainBranch;
+}
+
 // ---------------------------------------------------------------- git 查询
 
 export function currentBranch(cwd = ROOT) {

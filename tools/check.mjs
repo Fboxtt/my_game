@@ -18,7 +18,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { ROOT, agentIdentity, currentBranch, hasRef, isDirty, loadRules, log, npm, section } from './lib.mjs';
+import { ROOT, agentIdentity, currentBranch, hasRef, isDirty, loadRules, log, mainRef, npm, section } from './lib.mjs';
 import { collectBoundaryProblems } from './checks/boundaries.mjs';
 import { collectContractProblems } from './checks/contracts.mjs';
 import { collectAssetProblems } from './checks/assets.mjs';
@@ -46,7 +46,7 @@ function note(where, msg) {
 // ---------- 1. 所有权 ----------
 if (!noGit) {
   section('1. 所有权');
-  const base = hasRef('origin/main') ? 'origin/main' : 'main';
+  const base = mainRef(loadRules());
   const { agent, files, illegal } = collectOwnershipProblems({ base });
   log(`  身份 ${agent}，分支 ${currentBranch()}，相对 ${base} 改动 ${files.length} 个文件`);
   if (illegal.length === 0) log('  ✓ 没有越界改动');
@@ -58,7 +58,7 @@ if (!noGit) {
 // ---------- 2. 提交规范 ----------
 if (!noGit) {
   section('2. 提交规范');
-  const base = hasRef('origin/main') ? 'origin/main' : 'main';
+  const base = mainRef(loadRules());
   const branch = currentBranch();
   if (!hasRef(base) || branch === 'main') {
     log('  （在 main 上或找不到基准，跳过）');

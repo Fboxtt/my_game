@@ -17,6 +17,7 @@ import {
   isGenerated,
   loadRules,
   log,
+  mainRef,
   violationsFor,
 } from './lib.mjs';
 
@@ -51,7 +52,8 @@ export function collectOwnershipProblems({ base, cwd = ROOT }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const baseIdx = args.indexOf('--base');
-  const base = baseIdx >= 0 ? args[baseIdx + 1] : hasRef('origin/main') ? 'origin/main' : 'main';
+  const rules = loadRules();
+  const base = baseIdx >= 0 ? args[baseIdx + 1] : mainRef(rules);
 
   const { agent, files, illegal } = collectOwnershipProblems({ base });
   log(`  身份：${agent}    分支：${currentBranch()}    对比基准：${base}`);
