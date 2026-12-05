@@ -156,3 +156,20 @@ describe('未使用的核心对象', () => {
     expect(hit).toBe(1);
   });
 });
+
+describe('边界情况', () => {
+  it('查询不存在的诡火返回 0，加燃料不报错', () => {
+    const { fire } = makeGame();
+    expect(fire.radiusOf('不存在')).toBe(0);
+    expect(() => fire.addFuel('不存在', 10)).not.toThrow();
+    expect(fire.isSafe({ x: 0, y: 0, z: 0 })).toBe(false);
+  });
+
+  it('加负数燃料被忽略', () => {
+    const { fire, place } = makeGame();
+    place('f1');
+    const before = fire.radiusOf('f1');
+    fire.addFuel('f1', -50);
+    expect(fire.radiusOf('f1')).toBe(before);
+  });
+});
