@@ -67,7 +67,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const args = process.argv.slice(2);
   const portIdx = args.indexOf('--port');
   const port = portIdx >= 0 ? Number(args[portIdx + 1]) : null;
-  const positional = args.filter((a, i) => !a.startsWith('--') && i !== portIdx + 1);
+  const positional = args.filter(
+    (a, i) => !a.startsWith('--') && !(portIdx >= 0 && i === portIdx + 1)
+  );
   const node = positional[0];
   const cmd = positional[1] ?? 'dev';
 

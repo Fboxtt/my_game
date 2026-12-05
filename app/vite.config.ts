@@ -8,6 +8,6 @@ import { aliases } from '../aliases';
 export default defineConfig({
   root: __dirname,
   resolve: { alias: aliases },
-  server: { port: 5173, open: false },
+  server: { host: '127.0.0.1', port: 5173, open: false },
   build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 1200 },
 });
