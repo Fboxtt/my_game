@@ -53,8 +53,8 @@ export function relPath(abs) {
 
 // ---------------------------------------------------------------- 命令执行
 
-export function run(cmd, args, { cwd = ROOT, allowFail = false } = {}) {
-  const res = spawnSync(cmd, args, { cwd, encoding: 'utf8', shell: isWin });
+export function run(cmd, args, { cwd = ROOT, allowFail = false, shell = false } = {}) {
+  const res = spawnSync(cmd, args, { cwd, encoding: 'utf8', shell });
   const result = {
     ok: res.status === 0,
     code: res.status ?? 1,
@@ -68,11 +68,14 @@ export function run(cmd, args, { cwd = ROOT, allowFail = false } = {}) {
 }
 
 export function git(args, { cwd = ROOT, allowFail = false } = {}) {
-  return run('git', args, { cwd, allowFail });
+  // 注意：不要用 shell。提交信息里有括号（merge(fire): ...），
+  // 走 cmd.exe 会被当成语法错误。
+  return run('git', args, { cwd, allowFail, shell: false });
 }
 
 export function npm(args, { cwd = ROOT, allowFail = true } = {}) {
-  return run(NPM, args, { cwd, allowFail });
+  // npm 在 Windows 上是 npm.cmd，需要 shell 才能解析
+  return run(NPM, args, { cwd, allowFail, shell: isWin });
 }
 
 // ---------------------------------------------------------------- 输出
