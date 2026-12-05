@@ -1,0 +1,25 @@
+# 依赖
+node_modules/
+.pnp/
+.pnp.js
+
+# 构建产物
+dist/
+build/
+*.tsbuildinfo
+
+# 生成的看板与本地身份文件（每台机器不同，不入库）
+dashboard/index.html
+.agent.json
+
+# 环境与日志
+.env
+.env.local
+*.log
+npm-debug.log*
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

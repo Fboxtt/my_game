@@ -1,0 +1,11 @@
+{
+  "id": "flesh_worm",
+  "name": "肉虫诡",
+  "assetId": "monster_flesh_worm",
+  "hp": 12,
+  "speed": 3.4,
+  "flying": true,
+  "altitude": 6,
+  "guishi": 2,
+  "tags": ["swarm", "explosive", "wind"]
+}

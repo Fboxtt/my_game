@@ -1,0 +1,15 @@
+{
+  "description": "本机工作区清单。放在容器目录（H:/game_self）下，文件名 workspace.json，不入库。integration 副本用它在各节点之间做合并与总测试。",
+  "remote": "https://github.com/Fboxtt/my_game.git",
+  "integration": {
+    "path": "integration",
+    "branch": "main"
+  },
+  "agents": [
+    { "name": "fire", "path": "ai-fire", "branch": "agent/fire" },
+    { "name": "daynight", "path": "ai-daynight", "branch": "agent/daynight" },
+    { "name": "render", "path": "ai-render", "branch": "agent/render" },
+    { "name": "assets", "path": "ai-assets", "branch": "agent/assets" },
+    { "name": "data", "path": "ai-data", "branch": "agent/data" }
+  ]
+}

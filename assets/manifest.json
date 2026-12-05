@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "assets": {
+    "tile_wasteland": {
+      "kind": "model",
+      "spec": {
+        "size": [2, 0.2, 2],
+        "anchor": [0, 0, 0],
+        "facing": "+x",
+        "scale": 1,
+        "anims": [],
+        "proxy": "box",
+        "color": "#4a4338"
+      }
+    },
+    "tile_rock": {
+      "kind": "model",
+      "spec": {
+        "size": [2, 3, 2],
+        "anchor": [0, 0, 0],
+        "facing": "+x",
+        "scale": 1,
+        "anims": [],
+        "proxy": "box",
+        "color": "#2f2b27"
+      }
+    },
+    "tile_crack": {
+      "kind": "model",
+      "spec": {
+        "size": [2, 0.2, 2],
+        "anchor": [0, 0, 0],
+        "facing": "+x",
+        "scale": 1,
+        "anims": [],
+        "proxy": "box",
+        "color": "#33291f"
+      }
+    },
+    "building_fire": {
+      "kind": "model",
+      "spec": {
+        "size": [1.2, 1.2, 1.2],
+        "anchor": [0, 0, 0],
+        "facing": "+x",
+        "scale": 1,
+        "anims": ["idle"],
+        "proxy": "cone",
+        "color": "#ffb347"
+      }
+    },
+    "building_arrow_tower": {
+      "kind": "model",
+      "spec": {
+        "size": [1.6, 4, 1.6],
+        "anchor": [0, 0, 0],
+        "facing": "+x",
+        "scale": 1,
+        "anims": ["idle", "attack"],
+        "proxy": "cylinder",
+        "color": "#7a6a55"
+      }
+    },
+    "monster_monkey_ghost": {
+      "kind": "model",
+      "spec": {
+        "size": [0.8, 1.0, 0.8],
+        "anchor": [0, 0, 0],
+        "facing": "+x",
+        "scale": 1,
+        "anims": ["idle", "walk", "attack", "die"],
+        "proxy": "capsule",
+        "color": "#8a3b3b"
+      }
+    },
+    "monster_flesh_worm": {
+      "kind": "model",
+      "spec": {
+        "size": [0.6, 0.6, 0.6],
+        "anchor": [0, 0, 0],
+        "facing": "+x",
+        "scale": 1,
+        "anims": ["idle", "fly", "die"],
+        "proxy": "sphere",
+        "color": "#9ab04a"
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "id": "arrow_tower",
+  "name": "箭塔",
+  "assetId": "building_arrow_tower",
+  "footprint": { "w": 1, "d": 1 },
+  "height": 4,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 10,
+      "stats": { "damage": 8, "range": 14, "cooldown": 1.2, "sight": 16 }
+    },
+    {
+      "level": 2,
+      "cost": 20,
+      "stats": { "damage": 14, "range": 18, "cooldown": 1.0, "sight": 20 }
+    },
+    {
+      "level": 3,
+      "cost": 50,
+      "stats": { "damage": 26, "range": 24, "cooldown": 0.8, "sight": 26 }
+    }
+  ],
+  "upgradeOptions": [
+    {
+      "id": "tower_crossbow",
+      "name": "加装弩机",
+      "description": "每次攻击额外射出 1 支箭",
+      "quality": "normal",
+      "effects": { "extraShots": 1 }
+    },
+    {
+      "id": "tower_highground",
+      "name": "居高临下",
+      "description": "目标比自己低时伤害提升 25%",
+      "quality": "rare",
+      "effects": { "highGroundMul": 1.25 }
+    },
+    {
+      "id": "tower_volley",
+      "name": "箭雨风暴",
+      "description": "每 10 秒对射程内所有诡物齐射一轮",
+      "quality": "mutation",
+      "effects": { "volleyInterval": 10 }
+    }
+  ],
+  "tags": ["defense", "ranged"]
+}

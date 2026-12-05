@@ -1,0 +1,48 @@
+{
+  "id": "fire",
+  "name": "诡火",
+  "assetId": "building_fire",
+  "footprint": { "w": 1, "d": 1 },
+  "height": 1.2,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 3,
+      "stats": { "radius": 5, "capacity": 30, "burnPerSec": 0.2 }
+    },
+    {
+      "level": 2,
+      "cost": 10,
+      "stats": { "radius": 10, "capacity": 80, "burnPerSec": 0.2 }
+    },
+    {
+      "level": 3,
+      "cost": 50,
+      "stats": { "radius": 25, "capacity": 200, "burnPerSec": 0.2 }
+    }
+  ],
+  "upgradeOptions": [
+    {
+      "id": "fire_wide",
+      "name": "广域",
+      "description": "安全半径额外扩大 30%",
+      "quality": "rare",
+      "effects": { "radiusMul": 1.3 }
+    },
+    {
+      "id": "fire_deter",
+      "name": "威慑",
+      "description": "圈外 3 米内的诡物行动迟缓",
+      "quality": "normal",
+      "effects": { "deterRange": 3 }
+    },
+    {
+      "id": "fire_thrift",
+      "name": "省石",
+      "description": "城防建筑造价降低 10%",
+      "quality": "mutation",
+      "effects": { "buildCostMul": 0.9 }
+    }
+  ],
+  "tags": ["core", "light"]
+}

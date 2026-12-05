@@ -1,0 +1,11 @@
+{
+  "id": "monkey_ghost",
+  "name": "猴头鬼",
+  "assetId": "monster_monkey_ghost",
+  "hp": 20,
+  "speed": 2.2,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 1,
+  "tags": ["low", "trappable", "beast"]
+}

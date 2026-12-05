@@ -1,0 +1,31 @@
+{
+  "palette": {
+    "wasteland": "#4a4338",
+    "rock": "#2f2b27",
+    "fireGold": "#ffb347",
+    "nightBlack": "#05060a",
+    "danger": "#c0392b",
+    "uiText": "#e8e2d4",
+    "uiPanel": "#17140f"
+  },
+  "lighting": {
+    "sunColor": "#ffd9a0",
+    "sunIntensity": 1.6,
+    "ambientDay": 0.55,
+    "ambientNight": 0.03,
+    "fogColorDay": "#6b6252",
+    "fogColorNight": "#05060a",
+    "fogDensity": 0.012
+  },
+  "camera": {
+    "pitchDeg": 55,
+    "yawDeg": 0,
+    "distance": 46,
+    "ortho": true,
+    "fov": 35
+  },
+  "post": {
+    "vignette": 0.55,
+    "saturation": 0.9
+  }
+}

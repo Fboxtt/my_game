@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.base.json",
+  "include": [
+    "aliases.ts",
+    "vitest.config.ts",
+    "contracts/src",
+    "core/src",
+    "core/tests",
+    "data/src",
+    "assets/src",
+    "render/src",
+    "app/src",
+    "app/vite.config.ts",
+    "modules/*/src",
+    "modules/*/tests",
+    "tests"
+  ]
+}

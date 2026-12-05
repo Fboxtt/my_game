@@ -1,0 +1,22 @@
+{
+  "name": "@game/daynight",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "昼夜模块：按数据层配置推进时段，切换时发出事件。",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --root ../.. modules/daynight"
+  },
+  "dependencies": {
+    "@game/contracts": "*",
+    "@game/core": "*"
+  },
+  "peerDependencies": {
+    "@game/contracts": "^1.0.0"
+  }
+}

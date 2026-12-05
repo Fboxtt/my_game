@@ -1,0 +1,29 @@
+{
+  "id": "site37",
+  "name": "37 号站点",
+  "cellSize": 2,
+  "legend": {
+    ".": { "tile": "wasteland", "assetId": "tile_wasteland", "height": 0, "walkable": true },
+    "#": { "tile": "rock", "assetId": "tile_rock", "height": 3, "walkable": false },
+    "~": { "tile": "crack", "assetId": "tile_crack", "height": -1, "walkable": true },
+    "F": { "tile": "wasteland", "assetId": "tile_wasteland", "height": 0, "walkable": true }
+  },
+  "rows": [
+    "################",
+    "#..............#",
+    "#..##......##..#",
+    "#..............#",
+    "#.....~~~~.....#",
+    "#....~~..~~....#",
+    "#.....~F.~.....#",
+    "#.....~~~~.....#",
+    "#..............#",
+    "#..##......##..#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ]
+}

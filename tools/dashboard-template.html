@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>永夜庇护所 · 协同看板</title>
+    <style>
+      :root {
+        --bg: #0d0f14;
+        --panel: #161922;
+        --panel2: #1c202b;
+        --line: #2a2f3d;
+        --text: #e7e4dc;
+        --muted: #8d93a3;
+        --accent: #ffb347;
+        --ok: #3fb27f;
+        --warn: #e0a030;
+        --err: #e05a5a;
+        --blue: #5b9bea;
+        --purple: #9a8cf0;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      a { color: var(--blue); }
+      header {
+        position: sticky; top: 0; z-index: 5;
+        display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+        padding: 14px 24px;
+        background: rgba(13, 15, 20, 0.92);
+        border-bottom: 1px solid var(--line);
+        backdrop-filter: blur(6px);
+      }
+      header h1 { font-size: 15px; font-weight: 500; margin: 0; }
+      header .meta { color: var(--muted); font-size: 12px; }
+      header .spacer { flex: 1; }
+      button {
+        font: inherit; font-size: 12px;
+        padding: 5px 12px;
+        color: var(--text);
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      button:hover { border-color: var(--accent); color: var(--accent); }
+      button.primary { background: rgba(255, 179, 71, 0.14); border-color: rgba(255, 179, 71, 0.5); color: var(--accent); }
+      button:disabled { opacity: 0.45; cursor: not-allowed; }
+      main { padding: 20px 24px 80px; max-width: 1280px; margin: 0 auto; }
+      h2 { font-size: 14px; font-weight: 500; margin: 28px 0 12px; display: flex; align-items: center; gap: 10px; }
+      h2 .hint { font-size: 12px; font-weight: 400; color: var(--muted); }
+      .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+      .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+      .card .k { color: var(--muted); font-size: 12px; }
+      .card .v { font-size: 20px; font-weight: 500; margin-top: 2px; }
+      .card .s { color: var(--muted); font-size: 12px; }
+      .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+      th { color: var(--muted); font-weight: 400; font-size: 12px; background: var(--panel2); white-space: nowrap; }
+      tr:last-child td { border-bottom: none; }
+      .tag {
+        display: inline-block; padding: 1px 8px; border-radius: 20px;
+        font-size: 12px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap;
+      }
+      .tag.ok { color: var(--ok); border-color: rgba(63, 178, 127, 0.45); background: rgba(63, 178, 127, 0.1); }
+      .tag.warn { color: var(--warn); border-color: rgba(224, 160, 48, 0.45); background: rgba(224, 160, 48, 0.1); }
+      .tag.err { color: var(--err); border-color: rgba(224, 90, 90, 0.45); background: rgba(224, 90, 90, 0.1); }
+      .tag.info { color: var(--blue); border-color: rgba(91, 155, 234, 0.45); background: rgba(91, 155, 234, 0.1); }
+      .tag.purple { color: var(--purple); border-color: rgba(154, 140, 240, 0.45); background: rgba(154, 140, 240, 0.1); }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+      .muted { color: var(--muted); }
+      .small { font-size: 12px; }
+      .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+      .issue { display: flex; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+      .issue:last-child { border-bottom: none; }
+      .issue .area { color: var(--muted); min-width: 76px; }
+      .issue .where { color: var(--accent); min-width: 110px; }
+      .empty { padding: 16px 12px; color: var(--muted); }
+      .modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
+      .mod { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+      .mod h3 { margin: 0 0 6px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+      .mod p { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+      .kv { display: grid; grid-template-columns: 62px 1fr; gap: 4px 10px; font-size: 12px; }
+      .kv .k { color: var(--muted); }
+      .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+      .chip { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); }
+      .chip.emit { color: var(--accent); }
+      .chip.listen { color: var(--blue); }
+      .chip.svc { color: var(--purple); }
+      #jobs { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); max-height: 40vh; overflow: auto; }
+      #jobs:empty { display: none; }
+      .job { padding: 10px 24px; border-bottom: 1px solid var(--line); }
+      .job pre { margin: 6px 0 0; padding: 8px 10px; background: #0a0c10; border: 1px solid var(--line); border-radius: 6px; max-height: 160px; overflow: auto; font-size: 11px; white-space: pre-wrap; }
+      .filters { display: flex; gap: 6px; margin-left: auto; }
+      .filters button.on { border-color: var(--accent); color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>永夜庇护所 · 协同看板</h1>
+      <span class="meta" id="meta"></span>
+      <span class="spacer"></span>
+      <button id="btn-refresh">刷新</button>
+      <button id="btn-sync" class="needs-serve">同步远端</button>
+      <button id="btn-check" class="needs-serve">全量校验</button>
+      <button id="btn-merge" class="needs-serve primary">合并全部</button>
+    </header>
+
+    <main>
+      <div class="cards" id="summary"></div>
+
+      <h2>兼容性与问题 <span class="hint">越界改动、提交规范、契约版本、事件断链、资产缺失</span>
+        <span class="filters" id="issue-filters"></span>
+      </h2>
+      <div class="panel" id="issues"></div>
+
+      <h2>节点 <span class="hint">每个 AI 一个完整副本 + 独立分支；改动相对 main 计算</span></h2>
+      <div class="panel" id="nodes"></div>
+
+      <h2>模块功能 <span class="hint">谁负责、对外发什么事件、听什么事件、契约是否兼容</span></h2>
+      <div class="modules" id="modules"></div>
+
+      <h2>事件与服务图谱 <span class="hint">找出死监听、空事件、没人注册的服务</span></h2>
+      <div class="panel" id="events"></div>
+
+      <h2>数据与美术 <span class="hint">内容与资产数量，缺模型时自动用占位体</span></h2>
+      <div class="cards" id="data"></div>
+    </main>
+
+    <div id="jobs"></div>
+
+    <script>
+      const DATA = __DASHBOARD_DATA__;
+      let issueFilter = 'all';
+
+      const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const $ = (id) => document.getElementById(id);
+
+      function meta() {
+        const r = DATA.repo;
+        $('meta').innerHTML =
+          `身份 <b>${esc(r.identity)}</b> · 分支 <span class="mono">${esc(r.branch)}</span> @ ${esc(r.head)}` +
+          (r.dirty ? ' <span class="tag warn">有未提交改动</span>' : '') +
+          ` · 契约 ${esc(r.contractVersion)} · ${new Date(DATA.generatedAt).toLocaleString('zh-CN')}`;
+        document.querySelectorAll('.needs-serve').forEach((b) => (b.disabled = !DATA.serve));
+        if (!DATA.serve) {
+          $('btn-merge').title = '静态快照不能执行动作，用 npm run dashboard -- --serve 启动可交互版本';
+        }
+      }
+
+      function summary() {
+        const s = DATA.summary;
+        const items = [
+          ['节点', s.nodes, `待合并 ${s.ready} · 被拦下 ${s.blocked}`],
+          ['模块', s.modules, '每个模块一个 AI'],
+          ['事件', s.events, `${s.eventsLive} 个已接通`],
+          ['服务', s.services, '契约层登记'],
+          ['错误', s.errors, '必须修掉才能合并'],
+          ['警告', s.warnings, '提示，不阻塞'],
+          ['资产', s.assets, `${s.assetsWithModel} 个有真实模型`],
+        ];
+        $('summary').innerHTML = items
+          .map(([k, v, sub]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(sub)}</div></div>`)
+          .join('');
+      }
+
+      function issues() {
+        const list = DATA.issues.filter((i) => issueFilter === 'all' || i.level === issueFilter);
+        const counts = { all: DATA.issues.length, error: DATA.summary.errors, warn: DATA.summary.warnings };
+        $('issue-filters').innerHTML = [
+          ['all', `全部 ${counts.all}`],
+          ['error', `错误 ${counts.error}`],
+          ['warn', `警告 ${counts.warn}`],
+        ]
+          .map(([k, label]) => `<button data-filter="${k}" class="${issueFilter === k ? 'on' : ''}">${label}</button>`)
+          .join('');
+        $('issue-filters').querySelectorAll('button').forEach((b) =>
+          b.addEventListener('click', () => {
+            issueFilter = b.dataset.filter;
+            issues();
+          })
+        );
+
+        if (list.length === 0) {
+          $('issues').innerHTML = '<div class="empty">没有问题。所有模块边界清晰、契约兼容、事件接通。</div>';
+          return;
+        }
+        $('issues').innerHTML = list
+          .map(
+            (i) => `<div class="issue">
+              <span class="tag ${i.level === 'error' ? 'err' : 'warn'}">${i.level === 'error' ? '错误' : '警告'}</span>
+              <span class="area">${esc(i.area)}</span>
+              <span class="where mono">${esc(i.where)}</span>
+              <span>${esc(i.msg)}</span>
+            </div>`
+          )
+          .join('');
+      }
+
+      function nodes() {
+        if (DATA.nodes.length === 0) {
+          $('nodes').innerHTML = '<div class="empty">还没有节点。用 npm run new-agent -- &lt;名字&gt; 创建。</div>';
+          return;
+        }
+        const statusTag = { ready: ['ok', '待合并'], blocked: ['err', '被拦下'], idle: ['', '无改动'] };
+        $('nodes').innerHTML = `<table>
+          <thead><tr>
+            <th>节点</th><th>分支</th><th>领先 main</th><th>改动文件</th><th>越界</th>
+            <th>提交问题</th><th>冲突风险</th><th>最后提交</th><th>操作</th>
+          </tr></thead>
+          <tbody>${DATA.nodes
+            .map((n) => {
+              const [cls, label] = statusTag[n.status] ?? ['', n.status];
+              const last = n.lastCommit
+                ? `<span class="mono">${esc(n.lastCommit.short)}</span> ${esc(n.lastCommit.subject)}<div class="muted small">${esc(n.lastCommit.author)} · ${esc(
+                    (n.lastCommit.date || '').slice(0, 16).replace('T', ' ')
+                  )}</div>`
+                : '<span class="muted">—</span>';
+              const actions = DATA.serve
+                ? `<div class="row-actions">
+                    <button data-run="${esc(n.name)}" data-cmd="dev">运行</button>
+                    <button data-run="${esc(n.name)}" data-cmd="test">测试</button>
+                    <button data-run="${esc(n.name)}" data-cmd="check">校验</button>
+                  </div>`
+                : `<span class="muted small mono">npm run run -- ${esc(n.name)} dev</span>`;
+              return `<tr>
+                <td><b>${esc(n.name)}</b><div><span class="tag ${cls}">${label}</span></div></td>
+                <td class="mono">${esc(n.branch)}</td>
+                <td>${n.ahead}</td>
+                <td>${n.files.length}</td>
+                <td>${n.violations.length ? `<span class="tag err">${n.violations.length}</span>` : '0'}</td>
+                <td>${n.commitProblems.length ? `<span class="tag err">${n.commitProblems.length}</span>` : '0'}</td>
+                <td>${n.conflicts.length ? `<span class="tag warn">${n.conflicts.length}</span>` : '0'}</td>
+                <td>${last}${n.note ? `<div class="muted small">${esc(n.note)}</div>` : ''}</td>
+                <td>${actions}</td>
+              </tr>`;
+            })
+            .join('')}</tbody></table>`;
+
+        $('nodes').querySelectorAll('button[data-run]').forEach((b) =>
+          b.addEventListener('click', () => startJob(b.dataset.run, b.dataset.cmd))
+        );
+      }
+
+      function modules() {
+        if (DATA.modules.length === 0) {
+          $('modules').innerHTML = '<div class="empty">还没有模块。</div>';
+          return;
+        }
+        $('modules').innerHTML = DATA.modules
+          .map((m) => {
+            const chips = (arr, cls) => arr.map((x) => `<span class="chip ${cls}">${esc(x)}</span>`).join('') || '<span class="muted">—</span>';
+            return `<div class="mod">
+              <h3>${esc(m.name)}
+                <span class="tag info">${esc(m.owner)}</span>
+                ${m.compatible ? '<span class="tag ok">契约兼容</span>' : '<span class="tag err">契约不兼容</span>'}
+                ${m.hasDoc ? '' : '<span class="tag warn">缺 MODULE.md</span>'}
+              </h3>
+              <p>${esc(m.summary || '（没有写职责说明）')}</p>
+              <div class="kv">
+                <span class="k">代码</span><span>${m.files} 个文件 · ${m.loc} 行 · ${m.tests} 个测试</span>
+                <span class="k">契约</span><span class="mono">${esc(m.contractRange || '未声明')}</span>
+                <span class="k">发出</span><span class="chips">${chips(m.emits, 'emit')}</span>
+                <span class="k">监听</span><span class="chips">${chips(m.listens, 'listen')}</span>
+                <span class="k">服务</span><span class="chips">${chips([...m.provides.map((p) => '注册 ' + p), ...m.consumes.map((c) => '取用 ' + c)], 'svc')}</span>
+              </div>
+            </div>`;
+          })
+          .join('');
+      }
+
+      function events() {
+        const rows = DATA.events
+          .map((e) => {
+            const state =
+              e.emitters.length && e.subscribers.length
+                ? '<span class="tag ok">已接通</span>'
+                : e.emitters.length
+                  ? '<span class="tag warn">无人监听</span>'
+                  : e.subscribers.length
+                    ? '<span class="tag err">无人发出</span>'
+                    : '<span class="tag">未使用</span>';
+            return `<tr>
+              <td class="mono">${esc(e.name)}</td>
+              <td>${e.emitters.map((x) => `<span class="chip emit">${esc(x)}</span>`).join(' ') || '<span class="muted">—</span>'}</td>
+              <td>${e.subscribers.map((x) => `<span class="chip listen">${esc(x)}</span>`).join(' ') || '<span class="muted">—</span>'}</td>
+              <td>${state}</td>
+            </tr>`;
+          })
+          .join('');
+        const svc = DATA.services
+          .map(
+            (s) => `<tr>
+              <td class="mono">${esc(s.name)}</td>
+              <td>${s.providers.map((x) => `<span class="chip svc">${esc(x)}</span>`).join(' ') || '<span class="muted">—</span>'}</td>
+              <td>${s.consumers.map((x) => `<span class="chip svc">${esc(x)}</span>`).join(' ') || '<span class="muted">—</span>'}</td>
+              <td>${s.providers.length ? (s.consumers.length ? '<span class="tag ok">已接通</span>' : '<span class="tag warn">无人取用</span>') : '<span class="tag err">无人注册</span>'}</td>
+            </tr>`
+          )
+          .join('');
+        $('events').innerHTML = `<table>
+          <thead><tr><th>事件</th><th>谁发出</th><th>谁监听</th><th>状态</th></tr></thead>
+          <tbody>${rows}</tbody></table>
+          <table style="margin-top:0">
+          <thead><tr><th>服务</th><th>谁注册</th><th>谁取用</th><th>状态</th></tr></thead>
+          <tbody>${svc}</tbody></table>`;
+      }
+
+      function dataCards() {
+        const d = DATA.data;
+        const items = [
+          ['建筑', d.buildings, 'data/buildings'],
+          ['诡物', d.monsters, 'data/monsters'],
+          ['物品', d.items, 'data/items'],
+          ['地图', d.maps, 'data/maps'],
+          ['配置', d.config, 'data/config'],
+        ];
+        $('data').innerHTML = items
+          .map(([k, v, p]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="s mono">${p}</div></div>`)
+          .join('');
+      }
+
+      function renderAll() {
+        meta();
+        summary();
+        issues();
+        nodes();
+        modules();
+        events();
+        dataCards();
+      }
+
+      // ---------------- 动作（仅 --serve） ----------------
+      const jobIds = [];
+
+      async function startJob(node, cmd) {
+        const res = await fetch('/api/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ node, cmd }),
+        });
+        const data = await res.json();
+        if (data.error) {
+          alert(data.error);
+          return;
+        }
+        jobIds.push(data.id);
+        pollJob(data.id);
+      }
+
+      async function pollJob(id) {
+        const res = await fetch(`/api/job?id=${encodeURIComponent(id)}`);
+        if (!res.ok) return;
+        const job = await res.json();
+        let box = document.getElementById('job-' + id);
+        if (!box) {
+          box = document.createElement('div');
+          box.className = 'job';
+          box.id = 'job-' + id;
+          $('jobs').appendChild(box);
+        }
+        const stateTag = { running: ['info', '运行中'], done: ['ok', '完成'], failed: ['err', '失败'], stopped: ['warn', '已停止'] }[job.status] ?? ['', job.status];
+        box.innerHTML = `
+          <div><b>${esc(job.node)}</b> · ${esc(job.cmd)}
+            <span class="tag ${stateTag[0]}">${stateTag[1]}</span>
+            ${job.url ? `<a href="${esc(job.url)}" target="_blank">${esc(job.url)}</a>` : ''}
+            <button data-stop="${esc(id)}" style="float:right">关闭</button>
+          </div>
+          <pre>${esc(job.output.slice(-3000) || '（等待输出…）')}</pre>`;
+        box.querySelector('button[data-stop]').addEventListener('click', async () => {
+          await fetch('/api/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+          box.remove();
+        });
+        if (job.status === 'running') setTimeout(() => pollJob(id), 700);
+      }
+
+      async function runTool(tool) {
+        const out = document.createElement('div');
+        out.className = 'job';
+        out.innerHTML = `<div><b>${esc(tool)}</b> <span class="tag info">执行中…</span></div><pre id="tool-out"></pre>`;
+        $('jobs').appendChild(out);
+        const res = await fetch('/api/tool', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tool }),
+        });
+        const data = await res.json();
+        out.querySelector('.tag').className = 'tag ' + (data.ok ? 'ok' : 'err');
+        out.querySelector('.tag').textContent = data.ok ? '完成' : '失败';
+        out.querySelector('pre').textContent = data.output || data.error || '';
+        if (tool === 'merge' || tool === 'sync') setTimeout(() => location.reload(), 1200);
+      }
+
+      $('btn-refresh').addEventListener('click', () => location.reload());
+      $('btn-sync').addEventListener('click', () => runTool('sync'));
+      $('btn-check').addEventListener('click', () => runTool('check'));
+      $('btn-merge').addEventListener('click', () => {
+        if (confirm('合并所有待合并分支到 main，并逐个跑总测试？')) runTool('merge');
+      });
+
+      renderAll();
+    </script>
+  </body>
+</html>

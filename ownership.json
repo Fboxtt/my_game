@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "description": "协作规则：谁可以改哪些路径、提交该怎么标注。默认拒绝——没在这里列出的路径，只有总控（integration）能改。",
+  "mainBranch": "main",
+  "branchPrefix": "agent/",
+  "owners": {
+    "integration": ["**"],
+    "fire": ["modules/fire/**"],
+    "daynight": ["modules/daynight/**"],
+    "build": ["modules/build/**"],
+    "economy": ["modules/economy/**"],
+    "monsters": ["modules/monsters/**"],
+    "waves": ["modules/waves/**"],
+    "render": ["render/**"],
+    "assets": ["assets/**"],
+    "data": ["data/**"]
+  },
+  "anyone": ["proposals/**"],
+  "eventOwners": {
+    "time.tick": "core",
+    "time.phaseChanged": "daynight",
+    "entity.added": "integration",
+    "entity.removed": "integration",
+    "building.placed": "build",
+    "building.upgraded": "build",
+    "building.destroyed": "build",
+    "fire.fuelChanged": "fire",
+    "fire.radiusChanged": "fire",
+    "fire.extinguished": "fire",
+    "monster.spawned": "monsters",
+    "monster.killed": "monsters",
+    "wave.started": "waves",
+    "wave.ended": "waves",
+    "resource.changed": "economy"
+  },
+  "commits": {
+    "pattern": "^(module|global|fix)\\(([a-z0-9_-]+)\\): .{4,}$",
+    "types": {
+      "module": {
+        "meaning": "模块修改：新增或调整自己模块的功能与内容",
+        "scopeMustBeOwner": true,
+        "onlyOwner": null
+      },
+      "fix": {
+        "meaning": "修 bug：修复已有功能的缺陷，不引入新功能",
+        "scopeMustBeOwner": true,
+        "onlyOwner": null
+      },
+      "global": {
+        "meaning": "总体修改：契约、核心、工具、根配置、入口、集成测试等跨模块内容",
+        "scopeMustBeOwner": false,
+        "onlyOwner": "integration",
+        "scopes": [
+          "contracts",
+          "core",
+          "tools",
+          "config",
+          "app",
+          "tests",
+          "worldbook",
+          "docs",
+          "deps",
+          "build"
+        ]
+      }
+    }
+  }
+}

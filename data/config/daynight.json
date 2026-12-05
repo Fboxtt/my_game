@@ -1,0 +1,6 @@
+{
+  "dayLength": 180,
+  "duskStart": 0.5,
+  "nightStart": 0.6,
+  "dawnStart": 0.95
+}
