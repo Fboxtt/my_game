@@ -5,11 +5,5 @@
     "path": "integration",
     "branch": "main"
   },
-  "agents": [
-    { "name": "fire", "path": "ai-fire", "branch": "agent/fire" },
-    { "name": "daynight", "path": "ai-daynight", "branch": "agent/daynight" },
-    { "name": "render", "path": "ai-render", "branch": "agent/render" },
-    { "name": "assets", "path": "ai-assets", "branch": "agent/assets" },
-    { "name": "data", "path": "ai-data", "branch": "agent/data" }
-  ]
+  "agents": []
 }

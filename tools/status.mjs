@@ -39,6 +39,10 @@ export function collectStatus({ cwd = ROOT } = {}) {
     const branch = `${rules.branchPrefix}${name}`;
     const entry = workspace?.agents?.find((a) => a.name === name);
     const abs = entry ? join(CONTAINER, entry.path) : null;
+    const localExists = abs ? existsSync(abs) : false;
+
+    // 既没有分支也没有本机副本的节点直接不显示
+    if (!ref && !localExists) continue;
 
     if (!ref) {
       nodes.push({

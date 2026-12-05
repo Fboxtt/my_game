@@ -17,9 +17,11 @@ function ensureWorkspace(remote) {
   const path = join(CONTAINER, 'workspace.json');
   if (existsSync(path)) return readJson(path);
   const example = join(ROOT, 'workspace.example.json');
-  const base = existsSync(example) ? readJson(example) : { remote, integration: { path: 'integration', branch: 'main' }, agents: [] };
+  const base = existsSync(example)
+    ? readJson(example)
+    : { remote, integration: { path: 'integration', branch: 'main' }, agents: [] };
   base.remote = remote;
-  base.agents = base.agents ?? [];
+  base.agents = [];
   writeJson(path, base);
   log(`  已创建本机工作区清单：${path}`);
   return base;
