@@ -1,0 +1,14 @@
+# 统一换行符：仓库里一律 LF，避免不同机器上反复产生整文件差异
+* text=auto eol=lf
+
+# 二进制美术资产不做转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.glb binary
+*.gltf binary
+*.fbx binary
+*.mp3 binary
+*.ogg binary
+*.wav binary
