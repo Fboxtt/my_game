@@ -14,12 +14,13 @@ import {
   currentBranch,
   git,
   hasRef,
+  isGenerated,
   loadRules,
   log,
   violationsFor,
 } from './lib.mjs';
 
-export function workingTreeFiles(cwd = ROOT) {
+export function workingTreeFiles(cwd = ROOT, rules = loadRules(cwd)) {
   const res = git(['status', '--porcelain'], { cwd, allowFail: true });
   if (!res.ok) return [];
   return res.out
@@ -27,7 +28,9 @@ export function workingTreeFiles(cwd = ROOT) {
     .map((line) => line.slice(3).trim())
     .filter(Boolean)
     // 重命名写法 "a -> b" 取后者
-    .map((p) => (p.includes(' -> ') ? p.split(' -> ')[1] : p));
+    .map((p) => (p.includes(' -> ') ? p.split(' -> ')[1] : p))
+    // 工具生成的文件（lock 等）不算越界
+    .filter((p) => !isGenerated(p, rules));
 }
 
 /** 相对 base 的全部改动文件（已提交 + 未提交）。 */

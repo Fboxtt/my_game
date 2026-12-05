@@ -185,6 +185,11 @@ export function violationsFor(agent, files, rules) {
   return files.filter((f) => !matchAny(patterns, f));
 }
 
+/** 由工具生成的文件（工作区改动不算越界，但提交里带上会被拦）。 */
+export function isGenerated(file, rules) {
+  return matchAny(rules.generated ?? [], file);
+}
+
 // ---------------------------------------------------------------- git 查询
 
 export function currentBranch(cwd = ROOT) {

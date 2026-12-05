@@ -16,6 +16,8 @@
     "data": ["data/**"]
   },
   "anyone": ["proposals/**"],
+  "generated": ["package-lock.json"],
+  "note": "generated 里的文件由工具重新生成，工作区里的改动不计入越界；但提交里带上它们仍然会被拦。",
   "eventOwners": {
     "time.tick": "core",
     "time.phaseChanged": "daynight",

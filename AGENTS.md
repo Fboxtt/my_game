@@ -61,7 +61,8 @@ global(contracts): 新增 wave.spawned 事件，契约升到 1.1.0
 ## 5. 你的日常循环
 
 ```bash
-git pull --rebase origin main     # 先拿总控合并后的最新结果
+git fetch origin main && git rebase origin/main   # 先拿总控合并后的最新结果
+# 没有远程推送权限时（本机多副本）：git fetch local main && git rebase FETCH_HEAD
 # 读 MODULE.md，按需读契约里相关的那几行
 # 改代码 / 改数据
 npx vitest run modules/<你>       # 快速自测（只跑自己）
@@ -72,6 +73,8 @@ git push origin agent/<你>
 ```
 
 推上去之后不用管合并——总控会跑 `npm run status` 看到你的分支，合并并跑总测试。
+
+**装依赖用 `npm ci`，不要用 `npm install`。** `npm ci` 严格按 `package-lock.json` 安装，不会改动它；`npm install` 可能重写 lock，而 lock 只有总控能改。如果你加了新依赖导致 lock 需要更新，不要提交 lock，在提案里说明。
 
 ## 6. 命令速查
 

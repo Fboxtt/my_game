@@ -36,9 +36,11 @@ const problems = [];
 const warnings = [];
 function fail(where, msg) {
   problems.push({ where, msg });
+  log(`  ✗ [${where}] ${msg.split('\n')[0]}`);
 }
 function note(where, msg) {
   warnings.push({ where, msg });
+  log(`  ! [${where}] ${msg}`);
 }
 
 // ---------- 1. 所有权 ----------

@@ -14,6 +14,7 @@ import {
   ROOT,
   branchAgent,
   commitsBetween,
+  currentBranch,
   hasRef,
   loadRules,
   log,
@@ -22,7 +23,9 @@ import {
 
 export function collectCommitProblems({ base, head, cwd = ROOT }) {
   const rules = loadRules(cwd);
-  const committer = branchAgent(head, rules);
+  // HEAD 要解析成真实分支名，否则会被当成总控身份
+  const headName = head === 'HEAD' ? currentBranch(cwd) : head;
+  const committer = branchAgent(headName, rules);
   const commits = commitsBetween(base, head, cwd);
   const problems = verifyCommits(commits, { committer, rules });
   return { committer, commits, problems, rules };

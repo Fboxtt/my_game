@@ -78,6 +78,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const remoteRes = git(['remote', 'get-url', 'origin'], { allowFail: true });
   const remote = remoteRes.ok ? remoteRes.out : readJson(join(ROOT, 'workspace.example.json')).remote;
   git(['remote', 'set-url', 'origin', remote], { cwd: target, allowFail: true });
+  // 额外加一个 local 远端指向本机 integration：没有远程推送权限时也能拿最新 main
+  git(['remote', 'remove', 'local'], { cwd: target, allowFail: true });
+  git(['remote', 'add', 'local', ROOT], { cwd: target, allowFail: true });
 
   const branch = `${rules.branchPrefix}${name}`;
   const has = git(['rev-parse', '--verify', '--quiet', branch], { cwd: target, allowFail: true }).ok;
@@ -102,8 +105,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 
   log(`\n  节点就绪：${target}`);
   log('  接下来（在节点目录里执行）：');
-  log('    npm install');
+  log('    npm ci                       按 lock 安装依赖，不会改动 lock 文件');
   log('    阅读 AGENTS.md 与自己模块的 MODULE.md');
   log('    日常循环：改代码 → npm run check → git commit -m "module(' + name + '): 描述" → git push');
+  log('    拿最新 main：git fetch origin main && git rebase origin/main');
+  log('                 （没有远程权限时：git fetch local main && git rebase FETCH_HEAD）');
   log('');
 }

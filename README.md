@@ -19,7 +19,7 @@ TypeScript（严格模式）+ Three.js + Vite，浏览器运行；Zod 做数据�
 ## 快速开始
 
 ```bash
-npm install
+npm ci               # 按 lock 安装依赖（不要用 npm install，它可能重写 lock）
 npm run dev          # 打开 http://localhost:5173/
 npm run check        # 全量校验：越界 + 提交规范 + 边界 + 契约 + 类型 + 测试
 npm run dashboard -- --serve    # 协同看板：http://localhost:4173/
@@ -87,7 +87,7 @@ npm run merge -- --all  # 逐个合并 + 跑总测试，失败自动回滚该分
 npm run publish         # 把 main 推到远端
 ```
 
-各节点 `git pull --rebase origin main` 拿到合并结果，继续开发。
+各节点 `git fetch origin main && git rebase origin/main` 拿到合并结果，继续开发。没有远程推送权限时（本机多副本），节点可以用 `git fetch local main && git rebase FETCH_HEAD`——`local` 远端指向本机的 integration 副本。
 
 ## 可视化看板
 
