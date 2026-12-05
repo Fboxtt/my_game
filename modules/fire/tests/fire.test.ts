@@ -29,7 +29,23 @@ function makeData(): IDataAccess {
       legend: { '.': { tile: 'wasteland', assetId: 'tile_wasteland', height: 0, walkable: true } },
       rows: ['...', '...', '...'],
     },
-    config: { daynight: { dayLength: 120, duskStart: 0.5, nightStart: 0.6, dawnStart: 0.95 } },
+    config: {
+      daynight: { dayLength: 120, duskStart: 0.5, nightStart: 0.6, dawnStart: 0.95 },
+      economy: {
+        startGuishi: 10,
+        trap: {
+          cost: 3,
+          durability: 5,
+          minBiteDelay: 6,
+          maxBiteDelay: 14,
+          maxWait: 30,
+          reelTime: 1.5,
+          minThrowDistance: 1,
+          maxThrowDistance: 8,
+        },
+        trappable: ['monkey_ghost'],
+      },
+    },
   };
 }
 

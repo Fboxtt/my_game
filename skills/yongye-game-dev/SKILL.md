@@ -40,6 +40,8 @@ git push origin agent/<你>
 
 装依赖用 `npm ci`，不要用 `npm install`（后者可能重写 `package-lock.json`，而它只有总控能改）。
 
+**新建模块后要跑一次安装才能过类型检查**：tsc 靠 `node_modules/@game/<名字>` 软链解析包名，链接在安装时建立。脚手架生成完新模块，tsc 会报 `Cannot find module '@game/<名字>'`——这不是代码错误，跑一次 `npm ci` 就好。
+
 ## 三条硬规则
 
 1. **只改自己的路径**（`ownership.json` → `owners.<你的名字>`）。越界会被 `npm run check` 拦下，总控也不会合并。

@@ -1,0 +1,14 @@
+{
+  "startGuishi": 10,
+  "trap": {
+    "cost": 3,
+    "durability": 5,
+    "minBiteDelay": 6,
+    "maxBiteDelay": 14,
+    "maxWait": 30,
+    "reelTime": 1.5,
+    "minThrowDistance": 1,
+    "maxThrowDistance": 8
+  },
+  "trappable": ["monkey_ghost"]
+}

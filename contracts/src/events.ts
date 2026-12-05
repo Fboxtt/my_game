@@ -53,4 +53,19 @@ export interface GameEvents {
 
   /** 资源数量变化。delta 可为负 */
   'resource.changed': { key: ResourceKey; value: number; delta: number };
+
+  /** 捕兽夹抛出。target 是落点 */
+  'trap.thrown': { id: EntityId; origin: Vec3; target: Vec3 };
+
+  /** 夹子咬钩（绳动了）。monsterKind 是夹住的诡物种类 */
+  'trap.sprung': { id: EntityId; pos: Vec3; monsterKind: string };
+
+  /** 诡物被拉回光圈 */
+  'trap.reeled': { id: EntityId; pos: Vec3; monsterKind: string };
+
+  /** 补刀并刨尸完成。guishi 是本次获得的诡石 */
+  'trap.cleared': { id: EntityId; pos: Vec3; monsterKind: string; guishi: number };
+
+  /** 夹子落空或损坏。reason 说明原因 */
+  'trap.expired': { id: EntityId; pos: Vec3; reason: 'timeout' | 'worn' };
 }

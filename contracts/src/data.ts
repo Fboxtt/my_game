@@ -1,6 +1,7 @@
 import type {
   BuildingDef,
   DayNightConfig,
+  EconomyConfig,
   GameMap,
   ItemDef,
   MonsterDef,
@@ -18,5 +19,6 @@ export interface IDataAccess {
   map: GameMap;
   config: {
     daynight: DayNightConfig;
+    economy: EconomyConfig;
   };
 }

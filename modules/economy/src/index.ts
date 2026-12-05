@@ -1,0 +1,1 @@
+export { createEconomyModule } from './economy';

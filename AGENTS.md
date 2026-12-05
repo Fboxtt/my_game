@@ -76,6 +76,8 @@ git push origin agent/<你>
 
 **装依赖用 `npm ci`，不要用 `npm install`。** `npm ci` 严格按 `package-lock.json` 安装，不会改动它；`npm install` 可能重写 lock，而 lock 只有总控能改。如果你加了新依赖导致 lock 需要更新，不要提交 lock，在提案里说明。
 
+**新建模块后必须先跑一次 `npm install`（或 `npm ci`）才能过类型检查。** tsc 靠 `node_modules/@game/<名字>` 软链解析包名，链接在安装时建立。脚手架生成完新模块，`@game/<名字>` 还没链接，tsc 会报 `Cannot find module`——这不是代码错误，跑一次安装就好。`package-lock.json` 若被改动，不要提交。
+
 ## 6. 命令速查
 
 | 命令 | 作用 |

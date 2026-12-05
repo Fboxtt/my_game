@@ -101,4 +101,18 @@ describe('数据与资产', () => {
       expect(radii[i]).toBeGreaterThan(radii[i - 1] ?? 0);
     }
   });
+
+  it('经济配置里的可捕获诡物都在诡物表里', () => {
+    const data = loadData();
+    for (const kind of data.config.economy.trappable) {
+      expect(data.monsters[kind], `可捕获诡物不存在：${kind}`).toBeTruthy();
+    }
+  });
+
+  it('捕兽夹数值自洽：咬钩延迟不超过落空时限', () => {
+    const trap = loadData().config.economy.trap;
+    expect(trap.minBiteDelay).toBeLessThanOrEqual(trap.maxBiteDelay);
+    expect(trap.maxBiteDelay).toBeLessThanOrEqual(trap.maxWait);
+    expect(trap.minThrowDistance).toBeLessThanOrEqual(trap.maxThrowDistance);
+  });
 });

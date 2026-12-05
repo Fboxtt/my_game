@@ -33,7 +33,12 @@
     "monster.killed": "monsters",
     "wave.started": "waves",
     "wave.ended": "waves",
-    "resource.changed": "economy"
+    "resource.changed": "economy",
+    "trap.thrown": "economy",
+    "trap.sprung": "economy",
+    "trap.reeled": "economy",
+    "trap.cleared": "economy",
+    "trap.expired": "economy"
   },
   "commits": {
     "pattern": "^(module|global|fix)\\(([a-z0-9_-]+)\\): .{4,}$",

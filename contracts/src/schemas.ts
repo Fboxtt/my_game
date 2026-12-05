@@ -92,6 +92,40 @@ export const DayNightConfigSchema = z
     message: '必须满足 duskStart < nightStart < dawnStart',
   });
 
+/** 捕兽夹参数 */
+export const TrapConfigSchema = z
+  .object({
+    /** 每次抛夹消耗的诡石 */
+    cost: z.number().int().min(0),
+    /** 夹子可捕获次数，用完即损坏 */
+    durability: z.number().int().min(1),
+    /** 咬钩等待时间下限（秒） */
+    minBiteDelay: z.number().positive(),
+    /** 咬钩等待时间上限（秒） */
+    maxBiteDelay: z.number().positive(),
+    /** 超过这个时间没咬钩就算落空（秒） */
+    maxWait: z.number().positive(),
+    /** 拉回光圈所需时间（秒） */
+    reelTime: z.number().positive(),
+    minThrowDistance: z.number().min(0),
+    maxThrowDistance: z.number().positive(),
+  })
+  .refine((c) => c.minBiteDelay <= c.maxBiteDelay, {
+    message: 'minBiteDelay 不能大于 maxBiteDelay',
+  })
+  .refine((c) => c.minThrowDistance <= c.maxThrowDistance, {
+    message: 'minThrowDistance 不能大于 maxThrowDistance',
+  });
+
+/** 经济配置 */
+export const EconomyConfigSchema = z.object({
+  /** 开局诡石 */
+  startGuishi: z.number().int().min(0),
+  trap: TrapConfigSchema,
+  /** 可被捕兽夹捕获的诡物种类，对应数据层诡物表里的 id */
+  trappable: z.array(z.string().min(1)).min(1),
+});
+
 /** 资产规格：模型必须符合的尺寸与朝向约定 */
 export const AssetSpecSchema = z.object({
   /** 包围盒尺寸 [x, y, z]（米） */
@@ -157,6 +191,8 @@ export type ItemDef = z.infer<typeof ItemDefSchema>;
 export type MapLegendEntry = z.infer<typeof MapLegendEntrySchema>;
 export type GameMap = z.infer<typeof GameMapSchema>;
 export type DayNightConfig = z.infer<typeof DayNightConfigSchema>;
+export type TrapConfig = z.infer<typeof TrapConfigSchema>;
+export type EconomyConfig = z.infer<typeof EconomyConfigSchema>;
 export type AssetSpec = z.infer<typeof AssetSpecSchema>;
 export type AssetEntry = z.infer<typeof AssetEntrySchema>;
 export type AssetManifest = z.infer<typeof AssetManifestSchema>;

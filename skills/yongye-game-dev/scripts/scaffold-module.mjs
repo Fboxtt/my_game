@@ -94,7 +94,23 @@ function makeData(): IDataAccess {
       legend: { '.': { tile: 'wasteland', assetId: 'tile_wasteland', height: 0, walkable: true } },
       rows: ['...', '...', '...'],
     },
-    config: { daynight: { dayLength: 120, duskStart: 0.5, nightStart: 0.6, dawnStart: 0.95 } },
+    config: {
+      daynight: { dayLength: 120, duskStart: 0.5, nightStart: 0.6, dawnStart: 0.95 },
+      economy: {
+        startGuishi: 10,
+        trap: {
+          cost: 3,
+          durability: 5,
+          minBiteDelay: 6,
+          maxBiteDelay: 14,
+          maxWait: 30,
+          reelTime: 1.5,
+          minThrowDistance: 1,
+          maxThrowDistance: 8,
+        },
+        trappable: ['monkey_ghost'],
+      },
+    },
   };
 }
 
@@ -208,9 +224,10 @@ if (register) {
 }
 
 process.stdout.write(`\n  模块 ${name} 已就绪。接下来：\n`);
-process.stdout.write(`    1. 在 modules/${name}/MODULE.md 补全对外接口与数据依赖\n`);
-process.stdout.write(`    2. npx vitest run modules/${name}   确认骨架自测通过\n`);
-process.stdout.write(`    3. npm run check                    全量校验\n`);
+process.stdout.write(`    1. npm ci                           建立 @game/${name} 软链（不跑这步 tsc 会报找不到模块）\n`);
+process.stdout.write(`    2. 在 modules/${name}/MODULE.md 补全对外接口与数据依赖\n`);
+process.stdout.write(`    3. npx vitest run modules/${name}   确认骨架自测通过\n`);
+process.stdout.write(`    4. npm run check                    全量校验\n`);
 if (!register) {
   process.stdout.write(`    4. 让总控在 ownership.json 登记 ${name} 的所有权（或加 --register 重跑）\n`);
 }

@@ -1,6 +1,7 @@
 import {
   BuildingDefSchema,
   DayNightConfigSchema,
+  EconomyConfigSchema,
   GameMapSchema,
   ItemDefSchema,
   MonsterDefSchema,
@@ -75,6 +76,18 @@ export function loadData(): IDataAccess {
   const daynightRaw = configFiles['../config/daynight.json'];
   if (!daynightRaw) throw new Error('缺少 data/config/daynight.json');
 
+  const economyRaw = configFiles['../config/economy.json'];
+  if (!economyRaw) throw new Error('缺少 data/config/economy.json');
+
+  const economy = mustParse(EconomyConfigSchema, economyRaw, 'config/economy.json');
+
+  // 可捕获的诡物必须在诡物表里存在，否则配置写错了
+  for (const kind of economy.trappable) {
+    if (!monsters[kind]) {
+      throw new Error(`config/economy.json 的 trappable 引用了不存在的诡物：${kind}`);
+    }
+  }
+
   return {
     buildings,
     monsters,
@@ -82,6 +95,7 @@ export function loadData(): IDataAccess {
     map,
     config: {
       daynight: mustParse(DayNightConfigSchema, daynightRaw, 'config/daynight.json'),
+      economy,
     },
   };
 }

@@ -15,6 +15,7 @@
     "@game/core": "*",
     "@game/data": "*",
     "@game/daynight": "*",
+    "@game/economy": "*",
     "@game/fire": "*",
     "@game/render": "*"
   },

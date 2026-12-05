@@ -1,6 +1,6 @@
 {
   "name": "@game/contracts",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "契约层：模块间冻结的接口标准。只能由总控 AI 修改，改动必须升版本号。",
