@@ -132,3 +132,5 @@ npm run dashboard -- --serve   # 可交互：http://localhost:4173/
 ## 参与开发
 
 先读 `AGENTS.md`（全局规则，一页读完），再读你要负责的 `MODULE.md`。
+
+给 AI 用的上手包在 `skills/yongye-game-dev/`：项目定位、三条硬规则、日常循环、常见任务、报错排查，加一份模块脚手架。也可以直接装到 WorkBuddy 里用（`H:/game_self/yongye-game-dev.zip`）。
