@@ -203,6 +203,57 @@ export function hasRef(ref, cwd = ROOT) {
   return git(['rev-parse', '--verify', '--quiet', ref], { cwd, allowFail: true }).ok;
 }
 
+/** 读取容器目录下的 workspace.json（没有就返回 null）。 */
+export function loadWorkspace(container = CONTAINER) {
+  const path = join(container, 'workspace.json');
+  if (!existsSync(path)) return null;
+  try {
+    return readJson(path);
+  } catch {
+    return null;
+  }
+}
+
+/** 本机节点目录（绝对路径），没有就返回 null。 */
+export function nodePath(name, workspace = loadWorkspace()) {
+  const entry = workspace?.agents?.find((a) => a.name === name);
+  if (!entry) return null;
+  const abs = join(CONTAINER, entry.path);
+  return existsSync(join(abs, '.git')) || existsSync(abs) ? abs : null;
+}
+
+/**
+ * 节点分支的引用：优先本机副本（refs/nodes/<名字>，由 sync 从节点目录抓取），
+ * 其次远端 origin/agent/<名字>。这样没有网络凭据也能合并。
+ */
+export function nodeRef(name, rules, cwd = ROOT) {
+  const local = `refs/nodes/${name}`;
+  if (hasRef(local, cwd)) return local;
+  const remote = `origin/${rules.branchPrefix}${name}`;
+  if (hasRef(remote, cwd)) return remote;
+  return null;
+}
+
+/** 所有已知节点名：本机引用 + 远端分支 + 工作区清单。 */
+export function knownNodes(rules, cwd = ROOT) {
+  const names = new Set();
+  const local = git(['for-each-ref', '--format=%(refname:short)', 'refs/nodes'], {
+    cwd,
+    allowFail: true,
+  });
+  if (local.ok) {
+    for (const line of local.out.split('\n')) {
+      const ref = line.trim();
+      if (ref.startsWith('refs/nodes/')) names.add(ref.slice('refs/nodes/'.length));
+    }
+  }
+  for (const branch of remoteAgentBranches(rules, cwd)) {
+    names.add(branch.slice(rules.branchPrefix.length));
+  }
+  for (const agent of loadWorkspace()?.agents ?? []) names.add(agent.name);
+  return [...names];
+}
+
 /** 远端上所有 agent 分支（不含 origin/HEAD）。 */
 export function remoteAgentBranches(rules, cwd = ROOT) {
   const res = git(['branch', '-r', '--format=%(refname:short)'], { cwd, allowFail: true });

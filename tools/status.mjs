@@ -2,11 +2,12 @@
  * 节点状态总览：每个 AI 节点领先 main 多少、改了哪些文件、有没有越界、
  * 提交类型是否合规、和其他分支有没有文件重叠（合并冲突风险）。
  *
- * 数据来源是远端分支（origin/agent/*），所以先跑 npm run sync。
+ * 节点来源：本机副本目录（refs/nodes/*）与远端分支（origin/agent/*），
+ * 先跑 npm run sync 把两边都抓下来。
  *
  * 用法：node tools/status.mjs [--json]
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -16,43 +17,53 @@ import {
   commitsBetween,
   countCommits,
   git,
-  hasRef,
+  knownNodes,
   loadRules,
+  loadWorkspace,
   log,
-  remoteAgentBranches,
-  violationsFor,
+  nodeRef,
   verifyCommits,
+  violationsFor,
 } from './lib.mjs';
 
-/** 读取容器目录下的 workspace.json（没有就返回 null）。 */
-export function loadWorkspace(container = CONTAINER) {
-  const path = join(container, 'workspace.json');
-  if (!existsSync(path)) return null;
-  try {
-    return JSON.parse(readFileSync(path, 'utf8'));
-  } catch {
-    return null;
-  }
-}
+export { loadWorkspace };
 
 export function collectStatus({ cwd = ROOT } = {}) {
   const rules = loadRules(cwd);
-  const base = hasRef(`origin/${rules.mainBranch}`, cwd) ? `origin/${rules.mainBranch}` : rules.mainBranch;
-  const branches = hasRef(base, cwd) ? remoteAgentBranches(rules, cwd) : [];
+  const base = rules.mainBranch;
   const workspace = loadWorkspace();
 
   const nodes = [];
-  for (const branch of branches) {
-    const name = branch.slice(rules.branchPrefix.length);
-    const ref = `origin/${branch}`;
+  for (const name of knownNodes(rules, cwd)) {
+    const ref = nodeRef(name, rules, cwd);
+    const branch = `${rules.branchPrefix}${name}`;
+    const entry = workspace?.agents?.find((a) => a.name === name);
+    const abs = entry ? join(CONTAINER, entry.path) : null;
+
+    if (!ref) {
+      nodes.push({
+        name,
+        branch,
+        ref: null,
+        ahead: 0,
+        files: [],
+        commits: [],
+        lastCommit: null,
+        violations: [],
+        commitProblems: [],
+        localPath: abs,
+        localExists: abs ? existsSync(abs) : false,
+        status: 'idle',
+        note: '还没有提交过',
+      });
+      continue;
+    }
+
     const files = changedFiles(base, ref, cwd);
     const commits = commitsBetween(base, ref, cwd);
-    const agent = name;
-    const illegal = violationsFor(agent, files, rules);
-    const commitProblems = verifyCommits(commits, { committer: agent, rules });
+    const illegal = violationsFor(name, files, rules);
+    const commitProblems = verifyCommits(commits, { committer: name, rules });
     const last = commits[0];
-    const localPath = workspace?.agents?.find((a) => a.name === name)?.path;
-    const abs = localPath ? join(CONTAINER, localPath) : null;
 
     nodes.push({
       name,
@@ -93,10 +104,10 @@ export function collectStatus({ cwd = ROOT } = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { base, nodes, overlap, mainInfo } = collectStatus();
   log(`\n  main：${mainInfo}`);
-  log(`  对比基准：${base}\n`);
+  log(`  对比基准：${base}（本机 main）\n`);
 
   if (nodes.length === 0) {
-    log('  还没有任何 agent 分支。');
+    log('  还没有任何节点。');
     log('  新建节点：npm run new-agent -- <名字>\n');
     process.exit(0);
   }
@@ -111,6 +122,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       ).padStart(4)}  ${String(n.commitProblems.length).padStart(8)}  ${status}`
     );
     if (n.lastCommit) log(`      ${n.lastCommit.short} ${n.lastCommit.subject}`);
+    if (n.note) log(`      （${n.note}）`);
     for (const v of n.violations.slice(0, 3)) log(`      ✗ 越界：${v}`);
     for (const p of n.commitProblems.slice(0, 3)) log(`      ✗ ${p.commit} ${p.msg}`);
   }

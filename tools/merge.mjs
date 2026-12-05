@@ -3,10 +3,12 @@
  *
  * 流程（每个分支独立处理，互不影响）：
  *   1. 预检：越界改动、提交类型不合规 → 直接跳过该分支，不污染 main
- *   2. 合并：git merge --no-ff origin/agent/<名字>
+ *   2. 合并：git merge --no-ff <节点引用>
  *   3. 依赖：package.json / package-lock.json 变了就先 npm install
  *   4. 总测试：node tools/check.mjs
  *   5. 失败 → 硬回滚到合并前的提交，继续处理下一个分支
+ *
+ * 节点引用优先本机副本（refs/nodes/*），其次远端分支。先跑 npm run sync。
  *
  * 用法：
  *   node tools/merge.mjs fire daynight     合并指定节点
@@ -23,16 +25,17 @@ import {
   commitsBetween,
   currentBranch,
   git,
-  hasRef,
   headCommit,
   isDirty,
+  knownNodes,
   loadRules,
   log,
+  nodeRef,
   npm,
-  remoteAgentBranches,
   verifyCommits,
   violationsFor,
 } from './lib.mjs';
+import { sync } from './sync.mjs';
 
 const flags = new Set(process.argv.slice(2).filter((a) => a.startsWith('--')));
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -41,9 +44,8 @@ const batch = flags.has('--batch');
 const noTest = flags.has('--no-test');
 
 function precheck(name, rules, base) {
-  const branch = `${rules.branchPrefix}${name}`;
-  const ref = `origin/${branch}`;
-  if (!hasRef(ref)) return { ok: false, reason: `远端没有分支 ${ref}` };
+  const ref = nodeRef(name, rules);
+  if (!ref) return { ok: false, reason: '找不到这个节点的分支（本机副本和远端都没有）' };
   const files = changedFiles(base, ref);
   const commits = commitsBetween(base, ref);
   const illegal = violationsFor(name, files, rules);
@@ -55,7 +57,7 @@ function precheck(name, rules, base) {
     return { ok: false, reason: `提交不合规：${commitProblems[0].commit.short} ${commitProblems[0].msg}` };
   }
   if (files.length === 0) return { ok: false, reason: '相对 main 没有改动，无需合并' };
-  return { ok: true, ref, branch, files, commits };
+  return { ok: true, ref, branch: `${rules.branchPrefix}${name}`, files, commits };
 }
 
 function runCheck() {
@@ -78,13 +80,13 @@ export function mergeAll() {
     return { ok: false, merged: [], failed: [] };
   }
 
-  log('  拉取远端…');
-  git(['fetch', 'origin', '--prune'], { allowFail: true });
-  const base = hasRef(`origin/${main}`) ? `origin/${main}` : main;
+  log('  同步节点…');
+  sync({ remote: !flags.has('--no-remote') });
+  const base = main;
 
   let targets = names;
   if (flags.has('--all') || targets.length === 0) {
-    targets = remoteAgentBranches(rules).map((b) => b.slice(rules.branchPrefix.length));
+    targets = knownNodes(rules);
   }
 
   const merged = [];
@@ -135,9 +137,7 @@ export function mergeAll() {
       log(`  已整体回滚到 ${startHead.slice(0, 7)}`);
       return { ok: false, merged: [], failed: [{ name: conflict, reason: '合并冲突' }], skipped };
     }
-    if (npm(['install', '--no-audit', '--no-fund']).ok === false) {
-      log('  ! npm install 失败，继续跑测试定位问题');
-    }
+    npm(['install', '--no-audit', '--no-fund']);
     log('\n  跑总测试…');
     const check = runCheck();
     if (!check.ok) {
