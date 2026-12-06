@@ -7,6 +7,7 @@ func _run() -> void:
 	_test_ledger()
 	_test_trap_cycle()
 	_test_trap_rules()
+	_test_trap_finish_ignores_light()
 	_test_trap_timeout()
 	_test_trap_no_prey()
 	_test_trap_broke()
@@ -124,6 +125,7 @@ func _test_trap_rules() -> void:
 	print("=== 捕兽夹：抛夹位置规则 ===")
 	var game := _eco_game()
 	var trap: Object = game.call("service", Services.TRAP)
+	var fire: Object = game.call("service", Services.FIRE)
 	var safe := Vector3.ZERO
 	var outside := Vector3(7, 0, 0)
 	# 人不在光圈内
@@ -141,16 +143,18 @@ func _test_trap_rules() -> void:
 	check(not bool(trap.call("finish")), "idle 时不能补刀")
 	check(str(trap.call("state")) == "idle", "失败的调用不改变状态")
 
-	print("=== 捕兽夹：没拖进光圈不能补刀 ===")
+	print("=== 捕兽夹：拉回未完成不能补刀 ===")
 	trap.call("throw_trap", safe, outside)
 	game.call("step", 20.0)
 	trap.call("reel")
 	game.call("step", 0.1)
-	# 只拉了 0.1 秒，还在圈外
-	check(not bool(trap.call("finish")), "未进光圈时补刀被拒")
+	# 只拉了 0.1 秒，还没拉回手边
+	check(not bool(trap.call("finish")), "拉回未完成时补刀被拒")
 	check(str(trap.call("state")) == "reeled", "被拒后仍是 reeled")
 	game.call("step", 2.0)
-	check(bool(trap.call("finish")), "拖进光圈后可以补刀")
+	check(bool(trap.call("finish")), "拉回完成后可以补刀")
+
+	fire.call("set_alive", "f1", true)
 
 	print("=== 捕兽夹：咬钩后不拉回就一直等着 ===")
 	trap.call("throw_trap", safe, outside)
@@ -159,6 +163,21 @@ func _test_trap_rules() -> void:
 	game.call("step", 60.0)
 	check(str(trap.call("state")) == "sprung", "sprung 不会自己超时")
 	check(not bool(trap.call("throw_trap", safe, outside)), "sprung 时不能再抛")
+
+
+## 补刀只看拉回完成，不受光圈存亡影响（用独立 game，避免污染其他用例）。
+func _test_trap_finish_ignores_light() -> void:
+	print("=== 捕兽夹：光圈熄灭也能补刀 ===")
+	var game := _eco_game()
+	var trap: Object = game.call("service", Services.TRAP)
+	var fire: Object = game.call("service", Services.FIRE)
+	check(bool(trap.call("throw_trap", Vector3.ZERO, Vector3(7, 0, 0))), "抛夹成功")
+	game.call("step", 20.0)
+	check(bool(trap.call("reel")), "拉回成功")
+	game.call("step", 2.0)
+	fire.call("set_alive", "f1", false)
+	check(not bool(fire.call("is_safe", Vector3.ZERO)), "此时手边已不在光圈内")
+	check(bool(trap.call("finish")), "光圈消失后仍可补刀")
 
 
 func _test_trap_timeout() -> void:

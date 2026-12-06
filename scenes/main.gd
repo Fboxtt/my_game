@@ -1147,4 +1147,4 @@ func _on_reel() -> void:
 func _on_finish() -> void:
 	var eco: Object = game.call("service", Services.ECONOMY)
 	if eco != null and not bool(eco.call("finish")):
-		_set_hint("还没拖进光圈，补不了刀")
+		_set_hint("还没拉回手边，补不了刀")

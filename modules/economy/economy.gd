@@ -7,7 +7,7 @@ extends Module
 ##
 ## 规则要点：
 ##   - 抛夹要求人站在光圈内、落点在光圈外（往圈里抛没意义）
-##   - 补刀必须等诡物被拖进光圈（诡物怕光）
+##   - 补刀必须等拉回完成（拖到手边），与光圈无关
 ##   - 落空不损耐久，咬钩后补刀才损耐久，耐久耗尽夹子损坏
 ##
 ## 对外服务：
@@ -168,15 +168,12 @@ func reel() -> bool:
 	return true
 
 
-## 补刀刨尸。只能在诡物被拖进光圈后调用。获得诡石。
+## 补刀刨尸。只能在拉回完成后调用。获得诡石。
 func finish() -> bool:
 	if trap_state != STATE_REELED:
 		return false
-	var fire: Object = game.service(Services.FIRE)
-	if fire == null:
-		return false
-	# 规则：必须已拖进光圈
-	if not bool(fire.call("is_safe", trap_monster_pos)):
+	# 规则：必须已拉回到手边。补刀与光圈无关，只看拉回进度。
+	if _reel_progress < 1.0:
 		return false
 
 	var monster_def: Dictionary = game.data().call("monster", trap_monster_kind)

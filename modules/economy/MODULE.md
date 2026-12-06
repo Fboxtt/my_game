@@ -23,7 +23,7 @@
 | `durability() -> int` | 剩余耐久 |
 | `throw_trap(from, to) -> bool` | 抛夹。from 须在光圈内，to 须在光圈外 |
 | `reel() -> bool` | 拉回。只能在咬钩后 |
-| `finish() -> bool` | 补刀刨尸。只能在诡物被拖进光圈后 |
+| `finish() -> bool` | 补刀刨尸。只能在拉回完成后，与光圈无关 |
 
 ## 捕兽夹状态机
 
@@ -35,7 +35,7 @@ idle →(throw_trap) waiting →(咬钩) sprung →(reel) reeled →(finish) idl
 - **咬钩**：随机延迟 6~14 秒，从 `trappable` 里随机挑一种诡物
 - **超时**：从抛夹起算超过 `maxWait`（30 秒）落空，发 `trap.expired{reason:"timeout"}`
 - **拉回**：诡物沿直线从落点拖向起点，耗时 `reelTime`（1.5 秒）
-- **补刀**：必须已拖进光圈（诡物怕光）。得诡石、耐久 -1
+- **补刀**：必须拉回完成（拖到手边），与光圈无关。得诡石、耐久 -1
 - **耐久**：落空不损，咬钩后补刀才损。耗尽发 `trap.expired{reason:"worn"}`
 
 ## 发出的事件

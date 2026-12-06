@@ -286,19 +286,17 @@ func _refuel_checks() -> void:
 	check(is_equal_approx(fuel_after, 30.0), "加满到容量上限 30")
 
 
-## 捕兽夹流程：咬钩后拉回，拖进光圈后补刀。
+## 捕兽夹流程：咬钩后拉回，拉回完成即补刀（与光圈无关）。
 func _trap_flow() -> void:
 	if _trap_finished:
 		return
 	var eco: Object = game.call("service", Services.ECONOMY)
-	var fire: Object = game.call("service", Services.FIRE)
 	var state := str(eco.call("state"))
 	if state == "sprung" and not _reeled:
 		main.call("_on_reel")
 		_reeled = true
 	elif state == "reeled" and _reeled:
-		var pos: Vector3 = eco.get("trap_monster_pos")
-		if bool(fire.call("is_safe", pos)):
+		if float(eco.get("_reel_progress")) >= 1.0:
 			main.call("_on_finish")
 			_trap_finished = str(eco.call("state")) == "idle"
 			# 补刀一结束就记账：之后的续命和击杀收入不算在这一轮里
