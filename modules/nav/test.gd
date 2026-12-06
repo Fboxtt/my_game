@@ -46,10 +46,19 @@ func _run() -> void:
 		check(bool(nav.call("is_walkable", end6)), "终点被换成最近的可通行点")
 
 	print("=== 格子换算与边界 ===")
-	var c: Vector2i = nav.call("cell_of", Vector3(-1, 0, -3))
-	check(c == Vector2i(7, 6), "F 点换算成格子 (7,6)，实际 %s" % str(c))
-	var center: Vector3 = nav.call("center_of", Vector2i(7, 6))
-	check(center.is_equal_approx(Vector3(-1, 0, -3)), "格子中心换算回世界坐标")
+	# 从地图数据推导 F 格，避免地图扩大后测试写死旧坐标
+	var rows: Array = data().call("map", "site37").get("rows", [])
+	var f_cell := Vector2i(-1, -1)
+	for r: int in rows.size():
+		var col := str(rows[r]).find("F")
+		if col >= 0:
+			f_cell = Vector2i(col, r)
+			break
+	check(f_cell.x >= 0, "地图里有 F 火点")
+	var c: Vector2i = nav.call("cell_of", Vector3.ZERO)
+	check(c == f_cell, "原点换算成 F 格 %s，实际 %s" % [str(f_cell), str(c)])
+	var center: Vector3 = nav.call("center_of", f_cell)
+	check(center.is_equal_approx(Vector3.ZERO), "F 格中心在世界原点")
 	check(bool(nav.call("is_walkable", Vector3(-13, 0, -13))), "地图内空地可通行")
 	check(not bool(nav.call("is_walkable", Vector3(-15, 0, -15))), "地图角落岩石不可通行")
 	check(not bool(nav.call("is_walkable", Vector3(100, 0, 0))), "地图外不可通行")

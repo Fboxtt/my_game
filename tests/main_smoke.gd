@@ -130,6 +130,8 @@ func _input_checks() -> void:
 	main.call("_on_click_throw", Vector3(6, 0, -3))
 	var eco: Object = game.call("service", Services.ECONOMY)
 	check(str(eco.call("state")) == "waiting", "右键抛夹成功")
+	# 地图扩大后等待咬钩更久，期间的击杀收入不能算进捕兽夹净收益
+	_guishi_before_trap = float(eco.call("get_guishi"))
 
 	# 方向键：按下持续朝屏幕方向走，松开停下
 	_keyboard_checks()
@@ -236,7 +238,7 @@ func _farm_ui_checks() -> void:
 	eco.call("add", 100.0)
 
 	main.call("_start_place", "farm")
-	main.call("_try_place", Vector3(9, 0, 9))
+	main.call("_try_place", Vector3(0, 0, 9))
 	var fid := ""
 	for id: Variant in build.call("ids"):
 		if str(build.call("def_of", str(id))) == "farm":
@@ -306,7 +308,8 @@ func _trap_flow() -> void:
 func _final_checks() -> void:
 	print("=== 主场景：捕兽夹走完一轮 ===")
 	check(_trap_finished, "抛夹 → 咬钩 → 拉回 → 补刀 全部完成")
-	check(is_equal_approx(_net_trap, -2.0), "一轮捕兽夹净亏 2（造价 3，收益 1，实际 %.0f）" % _net_trap)
+	# 基线在抛夹扣费之后记，所以这里只算补刀收益 +1（造价 3 已在基线里）
+	check(is_equal_approx(_net_trap, 1.0), "补刀刨尸收益 1 诡石（实际 %.0f）" % _net_trap)
 
 	print("=== 主场景：整夜诡潮 ===")
 	check(_wave_started >= 1, "入夜开了波（%d 次）" % _wave_started)

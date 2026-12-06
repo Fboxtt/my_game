@@ -66,6 +66,12 @@ func _test_data() -> void:
 		if str(row).contains("F"):
 			has_fire = true
 	check(has_fire, "地图里有诡火位置 F")
+	# 地图要装得下 3 级火（半径 25）+ 落点余量：半宽至少 27 米
+	var cell_size := float(map_def.get("cellSize", 2.0))
+	var half_x := (str(rows[0]).length() - 1) * cell_size * 0.5
+	var half_z := (rows.size() - 1) * cell_size * 0.5
+	check(half_x >= 27.0 and half_z >= 27.0,
+		"地图半宽 %.1f×%.1f 米能容纳 3 级火半径 25" % [half_x, half_z])
 	var pos: Variant = SceneBuilder.find_cell(map_def, "F")
 	check(pos != null, "能定位到 F 的世界坐标")
 
@@ -116,6 +122,17 @@ func _test_assets() -> void:
 		if not spec.has("size") or not spec.has("proxy") or not spec.has("color"):
 			bad.append(asset_id)
 	check(bad.is_empty(), "每个资产都有 size/proxy/color（缺：%s）" % str(bad))
+
+	print("=== 真实模型登记 ===")
+	for asset_id: String in ["building_fire", "building_arrow_tower"]:
+		var entry: Dictionary = ProxyFactory.manifest()[asset_id]
+		var path := str(entry.get("file", ""))
+		check(not path.is_empty(), "%s 已登记模型文件" % asset_id)
+		check(FileAccess.file_exists(path), "%s 模型文件存在：%s" % [asset_id, path])
+		var model := ProxyFactory.create(asset_id)
+		check(model != null, "%s 能生成节点" % asset_id)
+		check(model.get_child_count() > 0, "%s 真模型有场景子节点" % asset_id)
+		model.free()
 
 	print("=== 占位体能生成 ===")
 	var node := ProxyFactory.create("building_fire")
@@ -307,18 +324,19 @@ func _test_player_integration() -> void:
 	player.call("place", Vector3(2, 0, 0))
 	check(bool(player.call("is_safe")), "站在火旁算安全")
 
-	player.call("move_to", Vector3(3, 0, 0))
+	player.call("move_to", Vector3(4, 0, 0))
 	game.call("step", 1.0)
 	var p: Vector3 = player.call("position")
-	check(is_equal_approx(p.x, 3.0), "角色走到目标点")
+	check(is_equal_approx(p.x, 4.0), "角色走到目标点")
 
 	print("=== 角色：走出光圈就不安全 ===")
 	# 目标留在地图内：接入寻路后地图外的点不可达，角色会停在原地
-	player.call("move_to", Vector3(13, 0, 1))
+	# 目标落在格中心（新地图格中心是偶数），避免寻路吸附到相邻格
+	player.call("move_to", Vector3(14, 0, 0))
 	game.call("step", 10.0)
 	check(not bool(player.call("is_safe")), "走出光圈后不安全")
 	var outside: Vector3 = player.call("position")
-	check(is_equal_approx(outside.x, 13.0), "走到了圈外目标点（实际 x=%.1f）" % outside.x)
+	check(is_equal_approx(outside.x, 14.0), "走到了圈外目标点（实际 x=%.1f）" % outside.x)
 
 	print("=== 角色：圈外不能抛夹，回到圈内可以 ===")
 	var eco: Object = game.call("service", Services.ECONOMY)

@@ -25,7 +25,7 @@
   "camera": {
     "pitchDeg": 52,
     "yawDeg": 0,
-    "distance": 42,
+    "distance": 66,
     "ortho": false,
     "fov": 45,
     "target": [0, 0, 0]
