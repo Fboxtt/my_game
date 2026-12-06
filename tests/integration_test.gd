@@ -13,6 +13,7 @@ func _run() -> void:
 	_test_night_wave()
 	_test_player_integration()
 	_test_module_loader()
+	_test_save_all_modules()
 
 
 ## 只装老三个模块，避免新模块的夜间行为改动已有断言。
@@ -388,3 +389,27 @@ func _test_module_loader() -> void:
 			if not bool(game.call("has_service", str(svc))):
 				missing.append("%s→%s" % [str(m.get("id", "")), str(svc)])
 	check(missing.is_empty(), "所有 requires 都被满足（缺：%s）" % str(missing))
+
+
+## 全模块存档往返：确保每个模块的快照都能 JSON 序列化并恢复，且不丢字段。
+func _test_save_all_modules() -> void:
+	print("=== 存档：全模块快照往返 ===")
+	var game := make_game_full()
+	game.init_runtime(2026)
+	game.call("step", 0.5)
+	var state: Dictionary = game.call("save_state")
+	var modules: Dictionary = state.get("modules", {})
+	check(modules.size() == game.modules.size(), "每个模块都有快照（%d）" % modules.size())
+
+	var text := str(game.call("save_json"))
+	check(text.length() > 100, "整局存档 JSON 有内容")
+	var restored: Dictionary = SaveGame.from_json(text)
+	check(not restored.is_empty(), "整局存档能解析回来")
+	check((restored.get("modules", {}) as Dictionary).size() == modules.size(), "模块快照数量一致")
+
+	# 恢复不崩，且时钟/随机数保持
+	var progress_before := float(game.clock.progress)
+	var rng_before: String = str(game.rng.save_state()["state"])
+	check(bool(game.call("load_json", text)), "整局读档成功")
+	check(is_equal_approx(float(game.clock.progress), progress_before), "时钟保持一致")
+	check(str(game.rng.save_state()["state"]) == rng_before, "随机数状态一致")

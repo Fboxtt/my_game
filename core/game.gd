@@ -102,3 +102,50 @@ func shutdown() -> void:
 	running = false
 	modules.clear()
 	services.clear()
+
+
+# ---------- 存档 ----------
+## 收集全部可序列化状态：时钟 + 随机数 + 各模块快照。
+func save_state() -> Dictionary:
+	var out: Dictionary = {
+		"clock": {
+			"day": clock.day if clock != null else 1,
+			"progress": clock.progress if clock != null else 0.0,
+		},
+		"rng": rng.save_state() if rng != null else {},
+		"modules": {},
+	}
+	for module: Module in modules:
+		(out["modules"] as Dictionary)[module.get_module_name()] = module.snapshot()
+	return out
+
+
+## 从快照恢复状态。只恢复存在的模块，不重建模块结构。
+func load_state(data: Dictionary) -> void:
+	if clock != null and data.has("clock"):
+		var c: Dictionary = data["clock"]
+		clock.day = int(c.get("day", clock.day))
+		clock.progress = float(c.get("progress", clock.progress))
+	if rng != null and data.has("rng"):
+		rng.load_state(data["rng"])
+	if not data.has("modules"):
+		return
+	var saved: Dictionary = data["modules"]
+	for module: Module in modules:
+		var name := module.get_module_name()
+		if saved.has(name):
+			module.restore(saved[name])
+
+
+## 存档为 JSON 字符串。
+func save_json() -> String:
+	return SaveGame.to_json(save_state())
+
+
+## 从 JSON 字符串读档；失败返回 false。
+func load_json(text: String) -> bool:
+	var data := SaveGame.from_json(text)
+	if data.is_empty():
+		return false
+	load_state(data)
+	return true

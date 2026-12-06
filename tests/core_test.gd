@@ -17,6 +17,8 @@ func _run() -> void:
 	_test_data_loading()
 	_test_data_json_numbers()
 	_test_data_missing()
+	_test_savegame_codec()
+	_test_savegame_roundtrip()
 
 
 func _test_clock() -> void:
@@ -239,3 +241,57 @@ func _test_data_missing() -> void:
 	check(data().call("map", "nonexistent").is_empty(), "缺失地图返回空")
 	check(data().call("item", "nonexistent").is_empty(), "缺失物品返回空")
 	check(data().call("cfg", "nonexistent").is_empty(), "缺失配置返回空")
+
+
+func _test_savegame_codec() -> void:
+	print("=== 存档：Vector 编解码 ===")
+	var v3 := Vector3(1.5, -2.0, 3.25)
+	var enc: Variant = SaveGame.encode(v3)
+	check(enc is Dictionary, "Vector3 编码成字典")
+	var dec: Variant = SaveGame.decode(enc)
+	check(dec is Vector3, "解码回 Vector3")
+	check((dec as Vector3).is_equal_approx(v3), "Vector3 值不变")
+	var v2 := Vector2(0.5, -1.25)
+	var dec2: Variant = SaveGame.decode(SaveGame.encode(v2))
+	check(dec2 is Vector2 and (dec2 as Vector2).is_equal_approx(v2), "Vector2 值不变")
+	var nested: Dictionary = {"a": [v3, v2, 7], "b": {"c": true}}
+	var back: Dictionary = SaveGame.decode(SaveGame.encode(nested))
+	check(back.size() == 2, "嵌套结构保留")
+	check((back["a"] as Array)[0] is Vector3, "嵌套里的 Vector3 保留")
+
+
+func _test_savegame_roundtrip() -> void:
+	print("=== 存档：整局快照往返 ===")
+	var eco := EconomyModule.new()
+	var player := PlayerModule.new()
+	var fire := FakeFire.new()
+	fire.add_fire("fire_main", Vector3.ZERO, 6.0)
+	var game := make_game([eco, player], {"fire": fire}, 42)
+	game.init_runtime(42)
+
+	var eco_svc: Object = game.call("service", Services.ECONOMY)
+	eco_svc.call("add", 25.0)
+	var player_svc: Object = game.call("service", Services.PLAYER)
+	player_svc.call("place", Vector3(3, 0, -2))
+	game.call("step", 0.5)
+	var progress_before := float(game.clock.progress)
+	var rng_before: String = str(game.rng.save_state()["state"])
+
+	var text := str(game.call("save_json"))
+	check(not text.is_empty(), "存档 JSON 非空")
+	var parsed: Dictionary = JSON.parse_string(text)
+	check(parsed.has("version") and parsed.has("state"), "JSON 有版本与状态")
+
+	# 改动运行时状态
+	eco_svc.call("spend", 10.0)
+	player_svc.call("place", Vector3(-9, 0, 4))
+	game.clock.progress = 0.01
+	game.rng.reseed(999)
+
+	check(bool(game.call("load_json", text)), "读档成功")
+	check(is_equal_approx(float(eco_svc.call("get_guishi")), 35.0), "诡石恢复到存档时数值")
+	check((player_svc.call("position") as Vector3).is_equal_approx(Vector3(3, 0, -2)), "角色位置恢复")
+	check(is_equal_approx(float(game.clock.progress), progress_before), "时钟进度恢复")
+	check(str(game.rng.save_state()["state"]) == rng_before, "随机数状态恢复")
+
+	check(not bool(game.call("load_json", "not json")), "坏档返回 false")
