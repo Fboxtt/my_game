@@ -116,3 +116,18 @@
 | 诡物不攻击玩家 | 圈外没有代价 | 任务 04 |
 | 美术全是占位体 | 7 个资产标了 `model` 却没 `file`，实际渲染走方块/胶囊/球 | 任务 16 |
 | HUD 在 `scenes/main.gd` 里 | 改界面要动总控文件，模块 AI 碰不到 | 总控拆分 |
+
+---
+
+## 规划文档索引
+
+| 文档 | 讲什么 |
+|---|---|
+| `docs/ART_STYLE.md` | 美术总纲：风格、造型、运动、AI 生成管线 |
+| `docs/ART_ASSETS.md` | 精度档位、屏幕占比 |
+| `docs/ART_ASSET_LIST.md` | 模型清单：名字、用途、摆放位置、骨架碰撞 |
+| `docs/MONSTER_DESIGN.md` | **诡物**：机制、体型分级、数值、波次、掉落 |
+| `docs/MAP_EVENTS.md` | **地图事件**：类型、触发、点位、应对、地图扩展 |
+| `docs/PERF_BUDGET.md` | 面数预算、红线、骨骼 LOD、弹道合批 |
+| `docs/QUALITY_SETTINGS.md` | 画质档位、LOD、导出预设 |
+| `docs/UI_STANDARDS.md` | 面板、主题、光标、输入 |

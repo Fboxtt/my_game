@@ -7,6 +7,7 @@
 > [`docs/ART_ASSET_LIST.md`](ART_ASSET_LIST.md)——那是逐条的完整清单。
 > **风格**（配色、材质、AI 生成提示词）见 [`docs/ART_STYLE.md`](ART_STYLE.md)。
 > **怎么生成模型、怎么动（骨架 vs 变换）**见 [`docs/ART_STYLE.md`](ART_STYLE.md) 第 5、7 节。
+> **诡物怎么打、多大、掉什么**见 [`docs/MONSTER_DESIGN.md`](MONSTER_DESIGN.md)。
 
 ## 先看三个硬约束
 
