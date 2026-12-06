@@ -19,7 +19,8 @@
     "monster.removed"
   ],
   "subscribes": [
-    "phase.changed"
+    "phase.changed",
+    "fire.extinguished"
   ],
   "data": [
     "data/config/combat.json",

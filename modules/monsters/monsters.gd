@@ -9,16 +9,17 @@ extends Module
 ##
 ## 对外能力（服务名见 core/services.gd）：
 ##   spawn / count / ids / pos_of / kind_of / hp_of / state_of / tier_of /
-##   repelled_count / damage / clear / slime_zones / slow_mul_at
+##   repelled_count / damage / clear / slime_zones / slow_mul_at / lure_left
 ##
 ## 特殊行为（数据驱动，来自原著）：
 ##   - 肉虫诡死亡自爆：范围伤害玩家 + 留下绿粘液减速区（地形互动）
 ##   - 伪人鬼存活一段时间后繁殖：分裂出小怪（子代不再繁殖，防无限）
+##   - 玩家主动熄火后，诡物在一段时间内聚向旧火位置（诱敌集火）
 ##
-## 状态：walk / attack / chase / hit / repelled（被亮度挡在圈外）
+## 状态：walk / attack / chase / hit / repelled（被亮度挡在圈外）/ lured（被诱向旧火点）
 ##
 ## 发出事件：monster.spawned / monster.killed / monster.removed
-## 订阅事件：phase.changed（天亮撤退）
+## 订阅事件：phase.changed（天亮撤退）、fire.extinguished（reason=manual 时诱敌）
 ##
 ## 数值来自 data/config/combat.json 与 data/monsters/*.json（hp/speed/guishi/attack/altitude）。
 ## 有 nav 服务时地面诡物沿路径走，飞行诡物直线飞；没有 nav 服务时全部直线走。
@@ -28,6 +29,7 @@ const STATE_ATTACK := "attack"
 const STATE_CHASE := "chase"
 const STATE_HIT := "hit"
 const STATE_REPELLED := "repelled"
+const STATE_LURED := "lured"
 
 var monsters: Dictionary = {}
 var _next_id: int = 1
@@ -47,6 +49,11 @@ var _pounce_resist: Array = [0.0, 2.0, 4.0, 6.0]
 var pounce_progress: Dictionary = {}
 ## 绿粘液减速区：[{"pos": Vector3, "radius": float, "mul": float, "left": float}]
 var _slime_zones: Array = []
+## 玩家主动熄火后的诱敌点：诡物暂时聚向旧火位置，方便地刺/箭塔集火
+var _lure_pos: Vector3 = Vector3.ZERO
+var _lure_left: float = 0.0
+var _lure_duration: float = 12.0
+var _lure_radius: float = 2.5
 
 
 func _init() -> void:
@@ -69,10 +76,16 @@ func setup(game: Object) -> void:
 	var resist: Variant = combat.get("pounceResistByLevel", [])
 	if resist is Array and not (resist as Array).is_empty():
 		_pounce_resist = resist as Array
+	_lure_duration = maxf(float(combat.get("lureDuration", 12.0)), 0.0)
+	_lure_radius = maxf(float(combat.get("lureRadius", 2.5)), 0.0)
 	game.bus().call("on", Events.PHASE_CHANGED, _on_phase_changed)
+	game.bus().call("on", Events.FIRE_EXTINGUISHED, _on_fire_extinguished)
 
 
 func tick(dt: float) -> void:
+	# 诱敌点在时间内有效，过期后诡物恢复趋光
+	if _lure_left > 0.0:
+		_lure_left = maxf(_lure_left - dt, 0.0)
 	# 绿粘液区随时间衰减，过期移除
 	for i: int in range(_slime_zones.size() - 1, -1, -1):
 		var zone: Dictionary = _slime_zones[i]
@@ -156,6 +169,16 @@ func tick(dt: float) -> void:
 					m["state"] = STATE_CHASE
 					_step_toward(m, ppos, float(m["speed"]) * dt * speed_mul)
 				continue
+
+		# 3.5) 玩家主动熄火诱敌：在诱敌有效期内，诡物优先聚向旧火位置。
+		#      已经追玩家的怪仍先追玩家（上面的分支会 continue），
+		#      光圈灼烧也照常生效——诱来的怪一样会被防线打死。
+		if _lure_left > 0.0:
+			var lure_dist := _flat_distance(pos, _lure_pos)
+			m["state"] = STATE_LURED
+			if lure_dist > _lure_radius:
+				_step_toward(m, _lure_pos, float(m["speed"]) * dt * speed_mul)
+			continue
 
 		if fire == null:
 			continue
@@ -303,6 +326,16 @@ func repelled_count() -> int:
 ## 当前所有绿粘液减速区（只读副本）。
 func slime_zones() -> Array:
 	return _slime_zones.duplicate()
+
+
+## 诱敌剩余时间（秒），0 表示没有诱敌点。HUD 用。
+func lure_left() -> float:
+	return _lure_left
+
+
+## 当前诱敌点（玩家主动熄灭的旧火位置）。
+func lure_pos() -> Vector3:
+	return _lure_pos
 
 
 ## 某位置受到的粘液减速倍率（1.0 = 正常；多个粘液区取最慢的）。
@@ -522,3 +555,14 @@ func _nearest_alive_fire(fire: Object, pos: Vector3) -> String:
 func _on_phase_changed(payload: Dictionary) -> void:
 	if str(payload.get("phase", "")) == Clock.PHASE_DAY:
 		clear("dawn")
+
+
+## 只有玩家主动熄火才制造诱敌点；敌对熄灭是事故，诡物不会被"旧火"吸引。
+func _on_fire_extinguished(payload: Dictionary) -> void:
+	if str(payload.get("reason", "")) != "manual":
+		return
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire == null:
+		return
+	_lure_pos = fire.call("pos_of", str(payload.get("fireId", "")))
+	_lure_left = _lure_duration

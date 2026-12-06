@@ -9,5 +9,7 @@
   "pounceTier": 2,
   "pounceRatePerSec": 0.6,
   "pounceDecayPerSec": 0.35,
-  "pounceResistByLevel": [0, 2.0, 4.0, 6.0]
+  "pounceResistByLevel": [0, 2.0, 4.0, 6.0],
+  "lureDuration": 12,
+  "lureRadius": 2.5
 }

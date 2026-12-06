@@ -15,6 +15,7 @@ func _run() -> void:
 	_test_drain()
 	_test_repair_cost()
 	_test_hostile_extinguish()
+	_test_manual_quench()
 	_test_brightness()
 
 
@@ -347,3 +348,49 @@ func _test_hostile_extinguish() -> void:
 		if str(e.get("fireId", "")) == "f2":
 			f2_ext = e
 	check(str(f2_ext.get("reason", "")) == "burnt_out", "烧尽的 reason 是 burnt_out")
+
+
+func _test_manual_quench() -> void:
+	print("=== 诡火：P2 主动熄火与重燃 ===")
+	var game := make_game([FireModule.new()])
+	var fire: Object = game.call("service", Services.FIRE)
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3(3, 0, 4), "level": 1,
+	})
+	var ext_events: Array = []
+	var dmg_events: Array = []
+	bus().call("on", Events.FIRE_EXTINGUISHED, func(p: Dictionary) -> void: ext_events.append(p))
+	bus().call("on", Events.FIRE_DAMAGED, func(p: Dictionary) -> void: dmg_events.append(p))
+
+	game.call("step", 10.0)  # 先烧掉 2 点，留出可续的余量
+	check(bool(fire.call("quench", "f1")), "主动熄火成功")
+	check(not bool(fire.call("is_alive", "f1")), "熄火后不亮")
+	check(bool(fire.call("is_quenched", "f1")), "进入主动熄火态")
+	check(not bool(fire.call("is_damaged", "f1")), "主动熄火不损坏")
+	check(str(fire.call("damage_reason_of", "f1")) == "manual", "原因记为 manual")
+	check(is_equal_approx(float(fire.call("fuel_of", "f1")), 28.0), "主动熄火保留燃料")
+	check(is_equal_approx(float(fire.call("radius_of", "f1")), 0.0), "熄火后光圈归零")
+	check(is_equal_approx(float(fire.call("brightness_of", "f1")), 0.0), "熄火后亮度归零")
+	check(not bool(fire.call("is_safe", Vector3(3, 0, 4))), "熄火后旧火心不再安全")
+	check(ext_events.size() == 1, "发出一次 fire.extinguished")
+	check(str((ext_events[0] as Dictionary).get("reason", "")) == "manual", "事件带 manual 原因")
+	check(dmg_events.is_empty(), "主动熄火不发 fire.damaged")
+	check(not bool(fire.call("quench", "f1")), "已熄的火不能重复熄火")
+
+	print("=== 诡火：熄火期间燃料冻结，加料不偷偷点亮 ===")
+	game.call("step", 20.0)
+	check(is_equal_approx(float(fire.call("fuel_of", "f1")), 28.0), "熄火期间不烧燃料")
+	fire.call("add_fuel", "f1", 5.0)
+	check(not bool(fire.call("is_alive", "f1")), "熄火时加燃料不会自动点亮")
+	check(is_equal_approx(float(fire.call("fuel_of", "f1")), 30.0), "加燃料存着，容量封顶")
+
+	print("=== 诡火：免费重燃与事故熄灭的区别 ===")
+	check(bool(fire.call("relight", "f1")), "免费重燃成功")
+	check(not bool(fire.call("is_quenched", "f1")), "重燃后退出熄火态")
+	check(str(fire.call("damage_reason_of", "f1")).is_empty(), "重燃后原因清空")
+	check(float(fire.call("radius_of", "f1")) > 0.0, "重燃后光圈回来")
+	check(not bool(fire.call("relight", "f1")), "亮着的火不能重复重燃")
+
+	check(bool(fire.call("extinguish", "f1", "bolted")), "诡王仍能击灭重燃后的火")
+	check(bool(fire.call("is_damaged", "f1")), "敌对熄灭仍进损坏态")
+	check(not bool(fire.call("relight", "f1")), "损坏的火不能靠免费重燃复活")

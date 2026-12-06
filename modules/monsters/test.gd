@@ -18,6 +18,7 @@ func _run() -> void:
 	_test_explode_and_slime()
 	_test_explode_safe()
 	_test_breed()
+	_test_lure()
 
 
 ## 造一个带假诡火（半径 5、中心在原点）和假经济的 Game。
@@ -423,3 +424,34 @@ func _test_explode_safe() -> void:
 	var worm := str(monsters.call("spawn", "flesh_worm", Vector3(2, 0, 0)))
 	monsters.call("damage", worm, 999.0)
 	check(is_equal_approx(player.hp(), 20.0), "光圈内玩家免疫自爆")
+
+
+func _test_lure() -> void:
+	print("=== 诡物：P2 主动熄火诱敌 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var fake: FakeFire = game.call("service", Services.FIRE)
+	fake.set_alive("f1", false)  # 模拟火已手动熄灭
+	bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": "f1", "reason": "manual"})
+	check(is_equal_approx(float(monsters.call("lure_left")), 12.0), "手动熄火生成 12 秒诱敌点")
+	var lure: Vector3 = monsters.call("lure_pos")
+	check(lure.is_equal_approx(Vector3.ZERO), "诱敌点在旧火位置")
+
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(10, 0, 0)))
+	game.call("step", 0.1)
+	check(str(monsters.call("state_of", id)) == "lured", "诡物进入 lured 状态")
+	check((monsters.call("pos_of", id) as Vector3).x < 10.0, "诡物朝旧火点走")
+	for i: int in 60:
+		game.call("step", 0.1)
+	var pos: Vector3 = monsters.call("pos_of", id)
+	check(Vector2(pos.x, pos.z).length() <= 2.6, "诡物聚到旧火点附近（%.2f 米）" % Vector2(pos.x, pos.z).length())
+	check(str(monsters.call("state_of", id)) == "lured", "到达后停在诱敌点等待")
+
+	for i: int in 70:
+		game.call("step", 0.1)
+	check(is_equal_approx(float(monsters.call("lure_left")), 0.0), "诱敌时间到期")
+	check(str(monsters.call("state_of", id)) == "walk", "诱敌结束后恢复趋光")
+
+	print("=== 诡物：敌对熄火不制造诱敌点 ===")
+	bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": "f1", "reason": "pounced"})
+	check(is_equal_approx(float(monsters.call("lure_left")), 0.0), "敌对熄灭不诱敌")

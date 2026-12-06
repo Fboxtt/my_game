@@ -13,10 +13,15 @@ extends Module
 ##   - repair_fire(fire_id) -> bool  花诡石修复并重燃
 ##   - repair_cost_of(fire_id) -> float 修复花费
 ##   - damage_reason_of(fire_id) -> String 熄灭原因
-##   - extinguish(fire_id, reason) -> bool  敌对熄灭（诡物扑火/暴雨/诡王）
+##   - extinguish(fire_id, reason, by_player) -> bool  敌对熄灭 / 玩家主动熄火
+##   - quench(fire_id) -> bool  玩家主动熄火（不损坏、燃料保留）
+##   - relight(fire_id) -> bool  主动熄火后免费重燃
+##   - is_quenched(fire_id) -> bool  是否为玩家主动熄火状态
 ##
-## 熄灭 = 损坏：不能靠加燃料复活，必须花钱修复。玩家投进去的燃料会存着，
-## 修复后立刻能用，避免误操作浪费资源。
+## 熄灭 = 损坏：敌对熄灭不能靠加燃料复活，必须花钱修复。
+## 例外是玩家主动熄火（quench）：这是战术诱敌手段，不损坏、燃料原地保留，
+## 但需要显式 relight 才会重新点亮，避免"想诱敌却顺手续命点亮"。
+## 玩家投进去的燃料会存着，修复/重燃后立刻能用，避免误操作浪费资源。
 ##
 ## 发出事件：fire.fuelChanged / fire.radiusChanged / fire.extinguished / fire.damaged / fire.repaired
 ## 订阅事件：building.placed / building.upgraded
@@ -35,7 +40,7 @@ var _brightness_floor: float = 0.5
 ## 诡火状态：id -> { "pos": Vector3, "level": int, "fuel": float, "capacity": float,
 ##                  "burn": float, "radius": float, "alive": bool, "radiusMul": float,
 ##                  "brightness": float, "damaged": bool, "extinguishReason": String,
-##                  "repairCost": float, "repairFuelRatio": float }
+##                  "byPlayer": bool, "repairCost": float, "repairFuelRatio": float }
 var fires: Dictionary = {}
 
 
@@ -109,11 +114,12 @@ func add_fuel(fire_id: String, amount: float) -> float:
 	var after := minf(before + amount, capacity)
 	f["fuel"] = after
 	# 原著：熄灭即损坏。损坏的火加燃料只是"存着"，不会自己重燃，必须修复。
-	# 没损坏时（例如被抽干前的正常续命）加燃料才直接重燃。
-	if not bool(f["damaged"]) and not bool(f["alive"]) and after > 0.0:
+	# 主动熄火也一样：燃料存着，但要显式 relight 才亮，避免误把诱敌变成点亮。
+	# 没损坏也没主动熄火时（正常续命）加燃料才直接重燃。
+	if not bool(f["damaged"]) and not bool(f["alive"]) and not _is_quenched(f) and after > 0.0:
 		f["alive"] = true
 	var added := after - before
-	if bool(f["damaged"]):
+	if bool(f["damaged"]) or _is_quenched(f):
 		# 损坏态：光圈与亮度保持 0，等修复后再按存着的燃料点亮
 		f["radius"] = 0.0
 		f["brightness"] = 0.0
@@ -142,6 +148,7 @@ func repair_fire(fire_id: String) -> bool:
 		# 单模块自测没有经济服务：只验证修复状态机，跳过扣费
 		pass
 	f["damaged"] = false
+	f["byPlayer"] = false
 	f["extinguishReason"] = ""
 	game.bus().call("emit", Events.FIRE_REPAIRED, {"fireId": fire_id, "cost": cost})
 	var capacity := float(f["capacity"])
@@ -156,19 +163,68 @@ func repair_fire(fire_id: String) -> bool:
 	return true
 
 
-## 敌对熄灭：诡物扑火 / 暴雨 / 诡王能量弹走这里，带 reason。
-## 已经是损坏态则不重复发事件。返回是否真的熄灭了。
-func extinguish(fire_id: String, reason: String) -> bool:
+## 熄灭入口。敌对熄灭（诡物扑火 / 暴雨 / 诡王能量弹）带 reason 并进入损坏态；
+## by_player=true 是战术主动熄火：不烧掉燃料、不损坏，随时可 relight。
+## 已经灭掉的火不重复发事件。返回是否真的熄灭了。
+func extinguish(fire_id: String, reason: String, by_player: bool = false) -> bool:
 	if not fires.has(fire_id):
 		return false
 	var f: Dictionary = fires[fire_id]
-	if bool(f["damaged"]):
+	if not bool(f["alive"]) or bool(f["damaged"]):
 		return false
+	if by_player:
+		f["alive"] = false
+		f["radius"] = 0.0
+		f["brightness"] = 0.0
+		f["extinguishReason"] = "manual"
+		f["byPlayer"] = true
+		game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": fire_id, "radius": 0.0})
+		game.bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": fire_id, "reason": "manual"})
+		# 不发 fire.damaged：主动熄火是战术手段，不是事故，修复按钮不该亮起
+		return true
 	var capacity := float(f["capacity"])
 	f["fuel"] = 0.0
 	_extinguish(f, fire_id, reason)
 	game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": fire_id, "fuel": 0.0, "capacity": capacity})
 	return true
+
+
+## 玩家主动熄火：诱敌/迁址用。燃料保留，光圈和亮度归零，不进损坏态。
+func quench(fire_id: String) -> bool:
+	return extinguish(fire_id, "manual", true)
+
+
+## 主动熄火后重新点亮：免费、不扣燃料，但必须还有存 fuel。
+## 损坏的火不能走这里，必须 repair_fire()。
+func relight(fire_id: String) -> bool:
+	if not fires.has(fire_id):
+		return false
+	var f: Dictionary = fires[fire_id]
+	if bool(f["alive"]) or bool(f["damaged"]) or not _is_quenched(f):
+		return false
+	var capacity := float(f["capacity"])
+	var fuel := float(f["fuel"])
+	if fuel <= 0.0:
+		return false
+	f["alive"] = true
+	f["byPlayer"] = false
+	f["extinguishReason"] = ""
+	f["radius"] = float(f["fullRadius"]) * clampf(fuel / maxf(capacity, 0.0001), 0.0, 1.0)
+	_refresh_brightness(f)
+	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": fire_id, "radius": float(f["radius"])})
+	game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": fire_id, "fuel": fuel, "capacity": capacity})
+	return true
+
+
+## 是否处于玩家主动熄火（黑暗但没坏，可以免费重燃）。
+func is_quenched(fire_id: String) -> bool:
+	if not fires.has(fire_id):
+		return false
+	return _is_quenched(fires[fire_id])
+
+
+func _is_quenched(f: Dictionary) -> bool:
+	return not bool(f["alive"]) and not bool(f["damaged"]) and bool(f.get("byPlayer", false))
 
 
 ## 抽走燃料（诡物攻击诡火时用）。燃料归零则熄灭。返回实际抽走的量。
@@ -249,7 +305,7 @@ func is_damaged(fire_id: String) -> bool:
 	return bool((fires[fire_id] as Dictionary)["damaged"])
 
 
-## 熄灭原因：burnt_out / drained / pounced / drowned / bolted / 空（未熄灭）。
+## 熄灭原因：burnt_out / drained / pounced / drowned / bolted / manual / 空（未熄灭）。
 func damage_reason_of(fire_id: String) -> String:
 	if not fires.has(fire_id):
 		return ""
@@ -314,6 +370,7 @@ func _extinguish(f: Dictionary, id: String, reason: String) -> void:
 	f["radius"] = 0.0
 	f["brightness"] = 0.0
 	f["damaged"] = true
+	f["byPlayer"] = false
 	f["extinguishReason"] = reason
 	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": id, "radius": 0.0})
 	game.bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": id, "reason": reason})
@@ -368,6 +425,7 @@ func _place(id: String, pos: Vector3, level: int) -> void:
 		"brightness": 0.0,
 		"damaged": false,
 		"extinguishReason": "",
+		"byPlayer": false,
 		"repairCost": 0.0,
 		"repairFuelRatio": 0.15,
 	}
@@ -399,9 +457,10 @@ func _apply_stats(f: Dictionary, stats: Dictionary, keep_ratio: bool) -> void:
 		f["fuel"] = clampf(old_fuel / old_capacity, 0.0, 1.0) * capacity
 	else:
 		f["fuel"] = capacity
-	# 损坏态不会因升级/加燃料而复活——只有 repair_fire 能修复（原著：熄灭即损坏）
-	f["alive"] = float(f["fuel"]) > 0.0 and not bool(f["damaged"])
-	if bool(f["damaged"]):
+	# 损坏态不会因升级/加燃料而复活——只有 repair_fire 能修复（原著：熄灭即损坏）。
+	# 主动熄火也一样：升级时别偷偷点亮诱饵，必须显式 relight。
+	f["alive"] = float(f["fuel"]) > 0.0 and not bool(f["damaged"]) and not _is_quenched(f)
+	if bool(f["damaged"]) or _is_quenched(f):
 		f["radius"] = 0.0
 		f["brightness"] = 0.0
 	else:

@@ -173,6 +173,9 @@ func _view_checks() -> void:
 	var hint: Label = main.get("_hint") as Label
 	check(hint != null and hint.text.contains("没坏"), "完好的火点修复给出提示")
 
+	# P2 主动熄火：按钮状态、渐灭、诱敌黑雾、免费重燃
+	_quench_checks()
+
 	# 近战按钮与空格键
 	var attack_btn: Button = hud_label("btn_attack") as Button
 	check(attack_btn != null, "HUD 有近战攻击按钮")
@@ -183,6 +186,52 @@ func _view_checks() -> void:
 	check((main.get("_hint") as Label).text.contains("落空"), "空格攻击无目标时提示落空")
 	main.call("_on_player_attack")
 	check((main.get("_hint") as Label).text.contains("落空"), "攻击按钮无目标时同样提示")
+
+
+## P2：主动熄火→渐灭/黑雾/诱敌→免费重燃的完整 UI 链路。
+func _quench_checks() -> void:
+	print("=== 主场景：主动熄火与重燃 ===")
+	var fire: Object = game.call("service", Services.FIRE)
+	var quench_btn: Button = hud_label("btn_quench") as Button
+	var relight_btn: Button = hud_label("btn_relight") as Button
+	check(quench_btn != null and relight_btn != null, "HUD 有熄火与重燃按钮")
+	check(quench_btn != null and not quench_btn.disabled, "火亮着时熄火按钮可用")
+	check(relight_btn != null and relight_btn.disabled, "火亮着时重燃按钮禁用")
+
+	var world: WorldEnvironment = main.get("world_env")
+	var fog_before := 0.0
+	if world != null and world.environment != null:
+		fog_before = world.environment.fog_density
+	main.call("_on_quench_fire")
+	check(not bool(fire.call("is_alive", "fire_main")), "熄火按钮让主火熄灭")
+	check(bool(fire.call("is_quenched", "fire_main")), "主火进入主动熄火态")
+	check(not bool(fire.call("is_damaged", "fire_main")), "主动熄火不损坏，无需花诡石")
+	check((main.get("_hint") as Label).text.contains("诱敌"), "熄火后提示诱敌用途")
+	main.call("_refresh_hud")
+	check((hud_label("lure") as Label).text.contains("秒"), "诱敌行显示倒计时")
+	check(relight_btn != null and not relight_btn.disabled, "熄火后重燃按钮可用")
+
+	var nodes: Dictionary = main.get("fire_nodes")
+	var entry: Dictionary = nodes.get("fire_main", {})
+	check(not entry.is_empty(), "主火视觉节点存在")
+	if entry.is_empty():
+		return
+	var fade_before := float(entry.get("fade", 1.0))
+	for i: int in 10:
+		main.call("_process", 0.0)
+	check(float(entry.get("fade", 1.0)) < fade_before, "光源逐帧渐灭，不是瞬间黑")
+	check(is_equal_approx(float(entry.get("fadeTarget", -1.0)), 0.0), "渐灭目标为全暗")
+	var light: OmniLight3D = entry["light"] as OmniLight3D
+	check(light != null and light.light_energy < 3.0, "光源能量随渐灭下降")
+	if world != null and world.environment != null:
+		check(world.environment.fog_density > fog_before, "黑雾侵袭：雾浓度上升")
+
+	main.call("_on_relight_fire")
+	check(bool(fire.call("is_alive", "fire_main")), "重燃按钮让火重新亮起")
+	check(float(entry.get("fadeTarget", 0.0)) == 1.0, "重燃后渐亮目标恢复")
+	main.call("_refresh_hud")
+	check(relight_btn != null and relight_btn.disabled, "重燃后按钮再次禁用")
+	check(quench_btn != null and not quench_btn.disabled, "重燃后熄火按钮恢复可用")
 
 
 func _input_checks() -> void:

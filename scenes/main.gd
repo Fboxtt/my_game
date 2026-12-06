@@ -26,6 +26,8 @@ var map_def: Dictionary
 ## 渲染对象
 var sun: DirectionalLight3D
 var world_env: WorldEnvironment
+## 基础雾浓度（来自美术配置）；主动熄火期间临时加浓，做黑雾侵袭表现
+var _fog_base: float = 0.01
 var cam: Camera3D
 var actors: ActorView
 var fire_nodes: Dictionary = {}  # 诡火 id -> { "light": OmniLight3D, "ring": MeshInstance3D }
@@ -250,6 +252,8 @@ func _build_scene() -> void:
 	var lighting := SceneBuilder.create_lighting(style)
 	sun = lighting["sun"]
 	world_env = lighting["env"]
+	if world_env != null and world_env.environment != null:
+		_fog_base = world_env.environment.fog_density
 	add_child(sun)
 	add_child(world_env)
 
@@ -366,7 +370,10 @@ func _on_building_placed(payload: Dictionary) -> void:
 		var ring := SceneBuilder.create_fire_ring(Color(1.0, 0.7, 0.28))
 		ring.position = pos + Vector3(0, 0.15, 0)
 		add_child(ring)
-		fire_nodes[id] = {"light": light, "ring": ring, "pos": pos}
+		fire_nodes[id] = {
+			"light": light, "ring": ring, "pos": pos,
+			"radius": 0.0, "fade": 1.0, "fadeTarget": 1.0,
+		}
 
 
 func _on_building_removed(payload: Dictionary) -> void:
@@ -504,9 +511,11 @@ func _on_fire_radius_changed(payload: Dictionary) -> void:
 	var entry: Dictionary = fire_nodes[id]
 	var light: OmniLight3D = entry["light"]
 	var ring: MeshInstance3D = entry["ring"]
-	# 光源范围与光环半径直接读逻辑层数值：燃料不足时光圈自动收缩
+	# 光源范围与光环半径直接读逻辑层数值：燃料不足时光圈自动收缩。
+	# 亮度用 fade 逐帧趋近目标，熄灭不是"啪"地一下黑，而是 0.5 秒左右渐灭。
+	entry["radius"] = radius
+	entry["fadeTarget"] = 1.0 if radius > 0.01 else 0.0
 	light.omni_range = maxf(radius * 1.6, 0.01)
-	light.light_energy = 3.0 if radius > 0.01 else 0.0
 	ring.scale = Vector3(maxf(radius, 0.01), 0.05, maxf(radius, 0.01))
 	ring.visible = radius > 0.01
 
@@ -516,11 +525,10 @@ func _on_fire_extinguished(payload: Dictionary) -> void:
 	if not fire_nodes.has(id):
 		return
 	var entry: Dictionary = fire_nodes[id]
-	var light: OmniLight3D = entry["light"]
-	var ring: MeshInstance3D = entry["ring"]
-	light.light_energy = 0.0
-	ring.visible = false
-	# 提示由 fire.damaged 统一发，这里只管视觉
+	entry["fadeTarget"] = 0.0
+	# 具体渐灭由 _update_lighting 逐帧做完；事故熄灭的提示由 fire.damaged 发
+	if str(payload.get("reason", "")) == "manual":
+		_set_hint("诡火已主动熄灭，诡物正聚向旧火位置；布好地刺/箭塔后点“重燃”")
 
 
 func _on_fire_damaged(payload: Dictionary) -> void:
@@ -624,12 +632,47 @@ func _update_lighting() -> void:
 		var vis := clampf(float(weather.call("visibility_mul")), 0.1, 1.0)
 		target_energy *= vis
 		target_ambient *= vis
+	# 主动熄火 / 诱敌期间黑雾侵袭：环境压暗 + 雾变浓
+	var dark_strength := _darkness_strength()
+	target_energy *= 1.0 - 0.35 * dark_strength
+	target_ambient *= 1.0 - 0.45 * dark_strength
 	# 平滑过渡，避免阶段切换时跳变
 	sun.light_energy = lerpf(sun.light_energy, target_energy, 0.05)
 	if world_env != null and world_env.environment != null:
-		world_env.environment.ambient_light_energy = lerpf(
-			world_env.environment.ambient_light_energy, target_ambient, 0.05
-		)
+		var env: Environment = world_env.environment
+		env.ambient_light_energy = lerpf(env.ambient_light_energy, target_ambient, 0.05)
+		env.fog_density = lerpf(env.fog_density, _fog_base + 0.035 * dark_strength, 0.05)
+
+	# 每团火的光源/光圈独立渐灭，避免瞬时黑屏
+	for id: String in fire_nodes.keys():
+		var entry: Dictionary = fire_nodes[id]
+		var target_fade := clampf(float(entry.get("fadeTarget", 1.0)), 0.0, 1.0)
+		var fade := lerpf(float(entry.get("fade", 1.0)), target_fade, 0.08)
+		if absf(fade - target_fade) < 0.01:
+			fade = target_fade
+		entry["fade"] = fade
+		var light: OmniLight3D = entry["light"]
+		var ring: MeshInstance3D = entry["ring"]
+		if light != null and is_instance_valid(light):
+			light.light_energy = 3.0 * fade
+		if ring != null and is_instance_valid(ring):
+			var r := maxf(float(entry.get("radius", 0.0)) * fade, 0.01)
+			ring.scale = Vector3(r, 0.05, r)
+			ring.visible = fade > 0.05 and r > 0.01
+
+
+## 黑雾强度：主火被主动熄火或诱敌点仍生效时，画面压暗、雾加浓。
+func _darkness_strength() -> float:
+	var strength := 0.0
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire != null and bool(fire.call("is_quenched", fire_id)):
+		strength = 1.0
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	if monsters != null:
+		var combat: Dictionary = game.data().call("cfg", "combat")
+		var duration := maxf(float(combat.get("lureDuration", 12.0)), 0.01)
+		strength = maxf(strength, clampf(float(monsters.call("lure_left")) / duration, 0.0, 1.0))
+	return strength
 
 
 # ---------- HUD ----------
@@ -677,12 +720,15 @@ func _build_hud() -> void:
 	hud["equipped"] = _add_row(vbox, "装备")
 	hud["farm"] = _add_row(vbox, "农田")
 	hud["weather"] = _add_row(vbox, "天气")
+	hud["lure"] = _add_row(vbox, "诱敌")
 
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
 
 	hud["btn_fuel"] = _add_button(vbox, "投入诡石 +10", _on_add_fuel)
 	hud["btn_repair"] = _add_button(vbox, "修复诡火", _on_repair_fire)
+	hud["btn_quench"] = _add_button(vbox, "熄火诱敌（免费）", _on_quench_fire)
+	hud["btn_relight"] = _add_button(vbox, "重燃诡火（免费）", _on_relight_fire)
 	hud["btn_attack"] = _add_button(vbox, "近战攻击（空格）", _on_player_attack)
 	hud["btn_throw"] = _add_button(vbox, "抛捕兽夹（免费）", _on_throw_trap)
 	hud["btn_replace_trap"] = _add_button(vbox, "换新夹子（免费）", _on_replace_trap)
@@ -896,25 +942,31 @@ func _refresh_hud() -> void:
 	var fire: Object = game.call("service", Services.FIRE)
 	if fire != null:
 		var damaged := bool(fire.call("is_damaged", fire_id))
+		var quenched := bool(fire.call("is_quenched", fire_id))
+		var alive := bool(fire.call("is_alive", fire_id))
 		var reason := str(fire.call("damage_reason_of", fire_id))
 		var fuel_text := "%.1f / %.0f" % [
 			float(fire.call("fuel_of", fire_id)), float(fire.call("capacity_of", fire_id)),
 		]
 		if damaged:
 			fuel_text = "已损坏（%s）· %s" % [_extinguish_reason_label(reason), fuel_text]
+		elif quenched:
+			fuel_text = "已熄火（燃料保留）· %s" % fuel_text
 		(hud["fuel"] as Label).text = fuel_text
 		(hud["radius"] as Label).text = "%.1f 米%s" % [
 			float(fire.call("radius_of", fire_id)),
-			"（损坏）" if damaged else "",
+			"（损坏）" if damaged else ("（熄火）" if quenched else ""),
 		]
 		var bright := float(fire.call("brightness_of", fire_id))
 		(hud["brightness"] as Label).text = "%.1f（挡 %d 阶）" % [bright, int(floorf(bright))]
-		# 修复按钮：只在损坏时亮起，文字带花费；续命按钮损坏时禁用，避免误操作存燃料
+		# 修复按钮：只在事故损坏时亮起；熄火是战术，走免费的"重燃"
 		var repair_btn := hud["btn_repair"] as Button
 		var repair_cost := int(fire.call("repair_cost_of", fire_id))
 		repair_btn.text = "修复诡火（%d 诡石）" % repair_cost
 		repair_btn.disabled = not damaged
 		(hud["btn_fuel"] as Button).disabled = damaged
+		(hud["btn_quench"] as Button).disabled = not alive
+		(hud["btn_relight"] as Button).disabled = not quenched
 
 	var eco: Object = game.call("service", Services.ECONOMY)
 	if eco != null:
@@ -995,6 +1047,10 @@ func _refresh_hud() -> void:
 			"雨" if str(weather.call("kind_of")) == "rain" else "晴", w.x, w.y,
 		]
 
+	if monsters != null:
+		var left := float(monsters.call("lure_left"))
+		(hud["lure"] as Label).text = ("%.1f 秒（诡物聚向旧火）" % left) if left > 0.0 else "无"
+
 	var farm: Object = game.call("service", Services.FARM)
 	if farm != null:
 		var farms_ready := 0
@@ -1039,6 +1095,8 @@ func _extinguish_reason_label(reason: String) -> String:
 			return "被暴雨浇灭"
 		"bolted":
 			return "被诡王击灭"
+		"manual":
+			return "主动熄火（诱敌）"
 	return reason if not reason.is_empty() else "原因不明"
 
 
@@ -1405,6 +1463,29 @@ func _on_repair_fire() -> void:
 		_set_hint("诡石不足，修复要 %d 诡石" % cost)
 		return
 	_set_hint("花 %d 诡石修复了诡火，重新亮起" % cost)
+
+
+## 主动熄火：不花钱、不损坏，但会失去安全圈。诡物会暂时聚向旧火位置，
+## 在地刺/箭塔射程里布好防线再重燃，是这个按钮的战术价值。
+func _on_quench_fire() -> void:
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire == null:
+		return
+	if not bool(fire.call("quench", fire_id)):
+		_set_hint("这团火已经灭了，没法再熄")
+		return
+	_set_hint("已熄火诱敌：光圈消失，诡物正聚向旧火；布防后点“重燃”")
+
+
+## 免费重燃：只对主动熄火有效；事故损坏的火仍必须花钱修。
+func _on_relight_fire() -> void:
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire == null:
+		return
+	if not bool(fire.call("relight", fire_id)):
+		_set_hint("重燃失败：只有主动熄的火能免费重燃，损坏的要修")
+		return
+	_set_hint("诡火重新亮起，安全圈恢复")
 
 
 ## 免费换新捕兽夹：只在 idle 时能换（用完的夹子本来就会自动换，这里给玩家主动权）
