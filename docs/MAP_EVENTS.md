@@ -346,6 +346,8 @@ data/config/events.json   事件表（触发条件、概率、持续、效果）
 | `docs/ITEMS_DESIGN.md` | **物品**：矿脉、尸堆、商队涉及的物品机制 |
 | `docs/EXTENDED_MECHANICS.md` | **扩展机制**：血雾血浆（击杀后果）、双燃料 |
 | `docs/FOG_AND_VISION.md` | **迷雾与视野**：雾、遮罩、照明范围的统一技术方案 |
+| `docs/STORY_AND_QUESTS.md` | **剧情与任务**：章节划分、剧情节点分支、引导 |
+| `docs/PLAYER_AND_NPC.md` | **玩家成长与 NPC**：落难者收留、人口、声望 |
 | `docs/UI_STANDARDS.md` | 事件提示面板、对话面板、天气图标 |
 | `docs/ART_ASSET_LIST.md` | 事件用到的资产（矿脉、尸堆、落难者） |
 | `docs/PERF_BUDGET.md` | 地图扩建的性能前提 |

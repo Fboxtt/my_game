@@ -132,6 +132,9 @@
 | `docs/BUILDING_UPGRADE.md` | **建筑升级**：升级树、三选一词条、形态变化、放置拆除 |
 | `docs/EXTENDED_MECHANICS.md` | **扩展机制**：来自「三千庇护」设定档——双燃料、尸体农业、血雾血浆、饱食度、三系力量 |
 | `docs/FOG_AND_VISION.md` | **迷雾与视野**：雾、黑暗、遮罩、照明范围的统一技术方案 |
+| `docs/PLAYER_AND_NPC.md` | **玩家成长与 NPC 人口**：职业、面板分化、属性、招募、分组、声望、战备空投 |
+| `docs/STORY_AND_QUESTS.md` | **剧情与任务**：章节结构、任务数据、对话系统、新手引导 |
+| `docs/SYSTEM_BASICS.md` | **系统基础**：音频、存档、镜头、失败结算、设置面板 |
 | `docs/PERF_BUDGET.md` | 面数预算、红线、骨骼 LOD、弹道合批 |
 | `docs/QUALITY_SETTINGS.md` | 画质档位、LOD、导出预设 |
 | `docs/UI_STANDARDS.md` | 面板、主题、光标、输入 |

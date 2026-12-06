@@ -296,6 +296,7 @@
 | `docs/MAP_EVENTS.md` | 地图事件（诡潮是事件之一） |
 | `docs/ITEMS_DESIGN.md` | **物品**：掉落物的机制、鉴定、物品栏 |
 | `docs/EXTENDED_MECHANICS.md` | **扩展机制**：时间周期、击杀方式分支（血雾血浆） |
+| `docs/PLAYER_AND_NPC.md` | **玩家成长与 NPC**：玩家属性与受伤、诡物攻击玩家 |
 | `docs/BUILDING_UPGRADE.md` | **建筑升级**：冲墙诡攻击的城墙、箭塔等级 |
 | `worldbook/07-敌人与生态.md` | 设定原文 |
 

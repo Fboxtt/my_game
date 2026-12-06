@@ -445,6 +445,8 @@ data/config/equipment.json     装备槽定义与属性加成表
 | `docs/BUILDING_UPGRADE.md` | **建筑升级**：蓝图解锁建筑、避天诡器官嵌入建筑 |
 | `docs/EXTENDED_MECHANICS.md` | **扩展机制**：双燃料、尸体链的击杀分支、肉田 |
 | `docs/FOG_AND_VISION.md` | **迷雾与视野**：诡眼的遮罩实现、照明范围 |
+| `docs/PLAYER_AND_NPC.md` | **玩家成长与 NPC**：装备槽、永久成长物品、功法奖励 |
+| `docs/STORY_AND_QUESTS.md` | **剧情与任务**：任务奖励物品 |
 | `docs/MAP_EVENTS.md` | 矿脉、尸堆、商队等物品相关事件 |
 | `worldbook/06-资源与物品.md` | 设定原文 |
 

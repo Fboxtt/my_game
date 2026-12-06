@@ -386,6 +386,7 @@ radius = fullRadius × (fuel / capacity)
 | `docs/MAP_EVENTS.md` | 事件（血雾血浆后果、尸堆） |
 | `docs/BUILDING_UPGRADE.md` | 建筑（肉田、元素词条） |
 | `docs/FOG_AND_VISION.md` | **迷雾与视野**：照明范围、遮罩、浓雾的实现 |
+| `docs/PLAYER_AND_NPC.md` | **玩家成长与 NPC**：饱食度分组、面板分化、三系面板 |
 | `worldbook/` | 《永夜》小说设定 |
 | `游戏设定档.md` / `游戏创意记录.md` | 创作人的「三千庇护」设定（**项目外文件**） |
 

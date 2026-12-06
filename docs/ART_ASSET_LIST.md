@@ -9,6 +9,9 @@
 > **建筑升级树、词条、形态变化**见 [`docs/BUILDING_UPGRADE.md`](BUILDING_UPGRADE.md)。
 > **来自「三千庇护」设定档的扩展机制**见 [`docs/EXTENDED_MECHANICS.md`](EXTENDED_MECHANICS.md)。
 > **迷雾、遮罩、照明范围的技术实现**见 [`docs/FOG_AND_VISION.md`](FOG_AND_VISION.md)。
+> **玩家成长、NPC 人口、剧情任务、系统基础**见
+> [`docs/PLAYER_AND_NPC.md`](PLAYER_AND_NPC.md)、[`docs/STORY_AND_QUESTS.md`](STORY_AND_QUESTS.md)、
+> [`docs/SYSTEM_BASICS.md`](SYSTEM_BASICS.md)。
 > **地图上会发生什么事件**见 [`docs/MAP_EVENTS.md`](MAP_EVENTS.md)。
 > **风格**（暗黑写实配色、材质、AI 生成提示词）见 [`docs/ART_STYLE.md`](ART_STYLE.md)。
 > **面数上限以 [`docs/PERF_BUDGET.md`](PERF_BUDGET.md) 为准**（同屏 100 模型、4060 跑 60 帧、

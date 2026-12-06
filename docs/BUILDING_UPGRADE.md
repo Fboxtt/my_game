@@ -546,6 +546,7 @@ UI 上质变词条要有特殊边框和光效。
 | `docs/UI_STANDARDS.md` | 建筑详情面板、三选一弹窗、品质色 |
 | `docs/ITEMS_DESIGN.md` | 蓝图解锁建筑、避天诡器官嵌入建筑 |
 | `docs/EXTENDED_MECHANICS.md` | **扩展机制**：肉田、元素词条、三系力量 |
+| `docs/PLAYER_AND_NPC.md` | **玩家成长与 NPC**：木屋人口容量、战备空投（祭塔火力） |
 | `docs/MONSTER_DESIGN.md` | 冲墙诡攻击建筑 |
 | `docs/MAP_EVENTS.md` | 建筑在事件中的作用（尸堆、矿脉） |
 | `tasks/01-build-建造与升级树.md` | 实现任务单 |
