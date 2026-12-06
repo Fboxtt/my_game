@@ -46,6 +46,19 @@ const ITEM_CONSUMED := "item.consumed"
 const BOSS_SPAWNED := "boss.spawned"
 const BOSS_BOLT := "boss.bolt"
 const BOSS_SPLIT := "boss.split"
+const PLAYER_CHARMED := "player.charmed"
+const WAVE_LANDING := "wave.landing"
+
+## 坊市、NPC、祭塔、任务（完整版阶段）
+const MARKET_PURCHASED := "market.purchased"
+const MARKET_SOLD := "market.sold"
+const ITEM_APPRAISED := "item.appraised"
+const NPC_AFFINITY := "npc.affinityChanged"
+const NPC_RECRUITED := "npc.recruited"
+const RITUAL_SACRIFICED := "ritual.sacrificed"
+const RITUAL_REPAIRED := "ritual.repaired"
+const QUEST_STARTED := "quest.started"
+const QUEST_COMPLETED := "quest.completed"
 
 ## 捕兽夹
 const TRAP_THROWN := "trap.thrown"
@@ -114,6 +127,18 @@ const DEFS: Dictionary = {
 	BOSS_SPAWNED: ["id", "kind", "pos", "night"],
 	BOSS_BOLT: ["id", "targetId", "pos", "damage"],
 	BOSS_SPLIT: ["id", "childIds", "pos"],
+	PLAYER_CHARMED: ["duration", "source"],
+	WAVE_LANDING: ["pos", "wave"],
+
+	MARKET_PURCHASED: ["itemId", "cost"],
+	MARKET_SOLD: ["itemId", "earning"],
+	ITEM_APPRAISED: ["itemId", "grade"],
+	NPC_AFFINITY: ["npcId", "affinity"],
+	NPC_RECRUITED: ["npcId"],
+	RITUAL_SACRIFICED: ["kind", "reward", "amount"],
+	RITUAL_REPAIRED: ["fireId"],
+	QUEST_STARTED: ["questId"],
+	QUEST_COMPLETED: ["questId", "reward"],
 
 	TRAP_THROWN: ["id", "from", "to"],
 	TRAP_SPRUNG: ["id", "monsterKind"],

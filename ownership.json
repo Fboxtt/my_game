@@ -21,6 +21,10 @@
     "weather": ["modules/weather/**", "data/config/weather.json"],
     "items": ["modules/items/**", "data/items/**"],
     "boss": ["modules/boss/**"],
+    "market": ["modules/market/**", "data/config/market.json"],
+    "npc": ["modules/npc/**", "data/config/npc.json"],
+    "ritual": ["modules/ritual/**", "data/config/ritual.json"],
+    "quest": ["modules/quest/**", "data/config/quests.json"],
     "render": ["render/**"],
     "assets": ["assets/**"],
     "data": ["data/**"]
@@ -66,6 +70,17 @@
     "boss.spawned": "boss",
     "boss.bolt": "boss",
     "boss.split": "boss",
+    "player.charmed": "boss",
+    "wave.landing": "waves",
+    "market.purchased": "market",
+    "market.sold": "market",
+    "item.appraised": "market",
+    "npc.affinityChanged": "npc",
+    "npc.recruited": "npc",
+    "ritual.sacrificed": "ritual",
+    "ritual.repaired": "ritual",
+    "quest.started": "quest",
+    "quest.completed": "quest",
     "game.started": "core",
     "game.over": "core"
   },
@@ -83,7 +98,11 @@
     "farm": "farm",
     "weather": "weather",
     "items": "items",
-    "boss": "boss"
+    "boss": "boss",
+    "market": "market",
+    "npc": "npc",
+    "ritual": "ritual",
+    "quest": "quest"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",

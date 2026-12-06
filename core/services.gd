@@ -48,9 +48,21 @@ const ITEMS := "items"
 ## Boss：诡王状态、存活数量与登场夜数
 const BOSS := "boss"
 
+## 坊市：每日货物、买卖、鉴定与声望
+const MARKET := "market"
+
+## 站点 NPC：好感、赠礼与招募同伴
+const NPC := "npc"
+
+## 祭塔：尸体献祭与铜管自动修复
+const RITUAL := "ritual"
+
+## 任务节点：主线目标与奖励
+const QUEST := "quest"
+
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS, MARKET, NPC, RITUAL, QUEST]
 
 
 ## 服务名是否已登记。
