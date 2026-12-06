@@ -1,0 +1,234 @@
+extends "res://tests/testkit.gd"
+## 诡火模块自测。
+##
+## 只装诡火自己。需要别人的能力时用 `tests/fakes/` 里的假实现，
+## 不要 import 别的模块。
+
+func _run() -> void:
+	_test_place_and_burn()
+	_test_safe_check()
+	_test_extinguish_and_reignite()
+	_test_invalid_input()
+	_test_events()
+	_test_ignores_other_buildings()
+	_test_upgrade()
+	_test_drain()
+
+
+func _test_place_and_burn() -> void:
+	print("=== 诡火：放置与光圈 ===")
+	var game := make_game([FireModule.new()])
+	var fire: Object = game.call("service", Services.FIRE)
+	check(fire != null, "fire 服务已注册")
+
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
+	})
+	check(int(fire.call("level_of", "f1")) == 1, "诡火等级为 1")
+	check(bool(fire.call("is_alive", "f1")), "放置后是亮的")
+	# 1 级半径 5，容量 30
+	check(is_equal_approx(float(fire.call("radius_of", "f1")), 5.0), "满燃料半径等于 1 级半径 5")
+	check(is_equal_approx(float(fire.call("capacity_of", "f1")), 30.0), "容量 30")
+	check(is_equal_approx(float(fire.call("fuel_of", "f1")), 30.0), "初始满燃料")
+
+	print("=== 诡火：燃料消耗 ===")
+	game.call("step", 10.0)
+	# burnPerSec 0.2，10 秒烧 2
+	check(is_equal_approx(float(fire.call("fuel_of", "f1")), 28.0), "10 秒后燃料 28")
+	var r := float(fire.call("radius_of", "f1"))
+	check(r < 5.0 and r > 4.5, "燃料减少后半径收缩（%.2f）" % r)
+
+	print("=== 诡火：查询接口 ===")
+	var ids: Array = fire.call("fire_ids")
+	check(ids.has("f1"), "fire_ids 含 f1")
+	var p: Vector3 = fire.call("pos_of", "f1")
+	check(p.is_equal_approx(Vector3.ZERO), "pos_of 返回放置位置")
+	check(is_equal_approx(float(fire.call("radius_of", "f1")), r), "radius_of 与 tick 后一致")
+
+
+func _test_safe_check() -> void:
+	print("=== 诡火：安全判定 ===")
+	var game := make_game([FireModule.new()])
+	var fire: Object = game.call("service", Services.FIRE)
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
+	})
+	check(bool(fire.call("is_safe", Vector3(3, 0, 0))), "3 米处在圈内")
+	check(bool(fire.call("is_safe", Vector3(0, 0, -4.5))), "z 方向 4.5 米在圈内")
+	check(not bool(fire.call("is_safe", Vector3(6, 0, 0))), "6 米处在圈外")
+	check(not bool(fire.call("is_safe", Vector3(10, 0, 10))), "远处在圈外")
+	# 光圈是地面上的圆：高度不影响判定
+	check(bool(fire.call("is_safe", Vector3(0, 100, 0))), "高度不影响判定（地面圆）")
+
+	print("=== 诡火：多座火取并集 ===")
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f2", "defId": "fire", "pos": Vector3(20, 0, 0), "level": 1,
+	})
+	check(bool(fire.call("is_safe", Vector3(20, 0, 0))), "第二座火圈内算安全")
+	check(bool(fire.call("is_safe", Vector3(3, 0, 0))), "第一座火圈内仍安全")
+	check(not bool(fire.call("is_safe", Vector3(10, 0, 0))), "两座火之间不安全")
+
+
+func _test_extinguish_and_reignite() -> void:
+	print("=== 诡火：熄灭 ===")
+	var game := make_game([FireModule.new()])
+	var fire: Object = game.call("service", Services.FIRE)
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
+	})
+	game.call("step", 200.0)
+	check(not bool(fire.call("is_alive", "f1")), "燃料烧尽后熄灭")
+	check(is_equal_approx(float(fire.call("radius_of", "f1")), 0.0), "熄灭后半径为 0")
+	check(not bool(fire.call("is_safe", Vector3.ZERO)), "熄灭后原点也不安全")
+
+	print("=== 诡火：重新点燃 ===")
+	var added := float(fire.call("add_fuel", "f1", 10.0))
+	check(is_equal_approx(added, 10.0), "加 10 燃料")
+	check(bool(fire.call("is_alive", "f1")), "加燃料后重新亮起")
+	check(float(fire.call("radius_of", "f1")) > 0.0, "重新亮起后有半径")
+
+	print("=== 诡火：容量上限 ===")
+	fire.call("add_fuel", "f1", 9999.0)
+	check(is_equal_approx(float(fire.call("fuel_of", "f1")), 30.0), "超出容量部分丢弃")
+
+
+func _test_invalid_input() -> void:
+	print("=== 诡火：异常输入 ===")
+	var game := make_game([FireModule.new()])
+	var fire: Object = game.call("service", Services.FIRE)
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
+	})
+	check(is_equal_approx(float(fire.call("add_fuel", "nonexistent", 5.0)), 0.0), "不存在的诡火返回 0")
+	check(is_equal_approx(float(fire.call("add_fuel", "f1", -5.0)), 0.0), "负数燃料返回 0")
+	check(is_equal_approx(float(fire.call("radius_of", "nonexistent")), 0.0), "不存在的诡火半径 0")
+	check(not bool(fire.call("is_alive", "nonexistent")), "不存在的诡火不亮")
+	check(is_equal_approx(float(fire.call("fuel_of", "nonexistent")), 0.0), "不存在的诡火燃料 0")
+	check(is_equal_approx(float(fire.call("capacity_of", "nonexistent")), 0.0), "不存在的诡火容量 0")
+
+	print("=== 诡火：放置事件缺字段 ===")
+	bus().call("emit", Events.BUILDING_PLACED, {"defId": "fire", "pos": Vector3.ZERO, "level": 1})
+	check(int(fire.call("fire_ids").size()) == 1, "没有 id 的放置事件被忽略")
+	bus().call("emit", Events.BUILDING_PLACED, {"id": "bad", "defId": "fire", "pos": Vector3.ZERO, "level": 99})
+	check(not bool(fire.call("is_alive", "bad")), "数据里没有的等级放置失败")
+
+
+func _test_events() -> void:
+	print("=== 诡火：事件 ===")
+	# 注意：不能在装配后调 bus().reset()——那会连模块自己注册的订阅一起清掉。
+	# 要换干净的监听环境，得重新 make_game()。
+	var game := make_game([FireModule.new()])
+	var fire: Object = game.call("service", Services.FIRE)
+	var events: Array = []
+	var record := func(payload: Dictionary) -> void:
+		events.append(payload)
+	bus().call("on", Events.FIRE_EXTINGUISHED, record)
+	bus().call("on", Events.FIRE_FUEL_CHANGED, record)
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f2", "defId": "fire", "pos": Vector3(50, 0, 50), "level": 1,
+	})
+	check(events.size() >= 1, "放置时发出事件")
+	game.call("step", 500.0)
+	var saw_ext := false
+	for e: Dictionary in events:
+		if e.has("fireId") and str(e["fireId"]) == "f2" and not e.has("fuel"):
+			saw_ext = true
+	check(saw_ext, "熄灭时发出 fire.extinguished")
+	check(not bool(fire.call("is_alive", "f2")), "f2 已熄灭")
+
+	print("=== 诡火：事件载荷字段齐全 ===")
+	var radius_events: Array = []
+	var radius_record := func(payload: Dictionary) -> void:
+		radius_events.append(payload)
+	bus().call("on", Events.FIRE_RADIUS_CHANGED, radius_record)
+	fire.call("add_fuel", "f2", 10.0)
+	check(radius_events.size() >= 1, "加燃料发出 fire.radiusChanged")
+	if radius_events.size() > 0:
+		var payload: Dictionary = radius_events[radius_events.size() - 1]
+		check(payload.has("fireId") and payload.has("radius"), "radiusChanged 带 fireId 与 radius")
+
+
+func _test_ignores_other_buildings() -> void:
+	print("=== 诡火：非诡火建筑不处理 ===")
+	var game := make_game([FireModule.new()])
+	var fire: Object = game.call("service", Services.FIRE)
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
+	})
+	var before := int(fire.call("level_of", "f1"))
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "t1", "defId": "arrow_tower", "pos": Vector3(3, 0, 3), "level": 1,
+	})
+	check(int(fire.call("level_of", "f1")) == before, "箭塔不影响诡火")
+	check(not bool(fire.call("is_alive", "t1")), "箭塔不会被当成诡火")
+
+	print("=== 诡火：别的建筑的升级事件不处理 ===")
+	bus().call("emit", Events.BUILDING_UPGRADED, {"id": "t1", "defId": "arrow_tower", "level": 3})
+	check(int(fire.call("level_of", "f1")) == before, "箭塔升级不影响诡火等级")
+
+
+func _test_upgrade() -> void:
+	print("=== 诡火：升级 ===")
+	var game := make_game([FireModule.new()])
+	var fire: Object = game.call("service", Services.FIRE)
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
+	})
+	game.call("step", 15.0)
+	var fuel_before := float(fire.call("fuel_of", "f1"))
+
+	var ok := bool(fire.call("upgrade", "f1", 2))
+	check(ok, "升级到 2 级成功")
+	check(int(fire.call("level_of", "f1")) == 2, "等级变为 2")
+	check(is_equal_approx(float(fire.call("capacity_of", "f1")), 80.0), "2 级容量 80")
+	# 升级保留燃料比例：原来 30 容量烧到 27（90%），升级后应是 72
+	var ratio := fuel_before / 30.0
+	var expected := ratio * 80.0
+	check(is_equal_approx(float(fire.call("fuel_of", "f1")), expected), "升级保留燃料比例（%.1f）" % expected)
+	check(is_equal_approx(float(fire.call("radius_of", "f1")), 10.0 * ratio), "升级后半径按比例（10 * %.2f）" % ratio)
+
+	print("=== 诡火：升级边界 ===")
+	check(not bool(fire.call("upgrade", "f1", 2)), "同级升级无效")
+	check(not bool(fire.call("upgrade", "f1", 1)), "降级无效")
+	check(not bool(fire.call("upgrade", "f1", 99)), "不存在的等级无效")
+	check(not bool(fire.call("upgrade", "nonexistent", 2)), "不存在的诡火升级无效")
+
+	print("=== 诡火：经事件升级 ===")
+	bus().call("emit", Events.BUILDING_UPGRADED, {"id": "f1", "defId": "fire", "level": 3})
+	check(int(fire.call("level_of", "f1")) == 3, "经事件升到 3 级")
+	check(is_equal_approx(float(fire.call("capacity_of", "f1")), 200.0), "3 级容量 200")
+	# 重复的旧等级事件不应回退
+	bus().call("emit", Events.BUILDING_UPGRADED, {"id": "f1", "defId": "fire", "level": 2})
+	check(int(fire.call("level_of", "f1")) == 3, "旧等级事件不回退")
+
+
+func _test_drain() -> void:
+	print("=== 诡火：被抽燃料 ===")
+	var game := make_game([FireModule.new()])
+	var fire: Object = game.call("service", Services.FIRE)
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
+	})
+	var before := float(fire.call("fuel_of", "f1"))
+	var taken := float(fire.call("drain_fuel", "f1", 5.0))
+	check(is_equal_approx(taken, 5.0), "抽走 5 燃料")
+	check(is_equal_approx(float(fire.call("fuel_of", "f1")), before - 5.0), "燃料减少 5")
+	check(bool(fire.call("is_alive", "f1")), "还有燃料时仍亮着")
+
+	print("=== 诡火：抽到熄灭 ===")
+	var extinguished: Array = []
+	var record := func(payload: Dictionary) -> void:
+		extinguished.append(str(payload.get("fireId", "")))
+	bus().call("on", Events.FIRE_EXTINGUISHED, record)
+	var taken2 := float(fire.call("drain_fuel", "f1", 999.0))
+	check(is_equal_approx(taken2, before - 5.0), "抽走的量不超过剩余燃料")
+	check(not bool(fire.call("is_alive", "f1")), "抽干后熄灭")
+	check(is_equal_approx(float(fire.call("radius_of", "f1")), 0.0), "熄灭后半径 0")
+	check(extinguished.has("f1"), "发出 fire.extinguished")
+
+	print("=== 诡火：抽燃料边界 ===")
+	check(is_equal_approx(float(fire.call("drain_fuel", "f1", 5.0)), 0.0), "已熄灭时抽不动")
+	check(is_equal_approx(float(fire.call("drain_fuel", "nonexistent", 5.0)), 0.0), "不存在的诡火返回 0")
+	fire.call("add_fuel", "f1", 10.0)
+	check(is_equal_approx(float(fire.call("drain_fuel", "f1", -5.0)), 0.0), "负数无效")
+	check(is_equal_approx(float(fire.call("drain_fuel", "f1", 0.0)), 0.0), "0 无效")

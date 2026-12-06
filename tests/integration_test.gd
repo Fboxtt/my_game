@@ -1,80 +1,28 @@
-extends SceneTree
-## 集成测试：验证"数据 → 模块 → 事件 → 表现"整条链路。
-## 运行：godot --headless --path . --script res://tests/integration_test.gd
+extends "res://tests/testkit.gd"
+## 集成测试：验证"数据 → 模块 → 事件 → 表现"整条链路（总控维护）。
 ##
-## 覆盖：数据完整性、模块协作、完整玩法循环（烧完 → 赚诡石 → 续命）、
-## 资产清单与数据的一致性。
+## 覆盖：数据完整性、资产一致性、模块协作、完整玩法循环、整夜诡潮。
+## 主场景本身不在这里测——`_initialize` 阶段场景树还没激活，
+## 改由 `tests/main_smoke.tscn` 在真实场景树里跑。
 
-var passes := 0
-var fails := 0
-
-var _bus: Node
-var _data: Node
-
-
-func bus() -> Node:
-	if _bus == null:
-		_bus = root.get_node("Bus")
-	return _bus
-
-
-func data() -> Node:
-	if _data == null:
-		_data = root.get_node("Data")
-	return _data
-
-
-func check(cond: bool, label: String) -> void:
-	if cond:
-		passes += 1
-		print("  PASS ", label)
-	else:
-		fails += 1
-		print("  FAIL ", label)
-
-
-func make_game() -> Object:
-	bus().call("reset")
-	data().call("load_all")
-	var game: Node = root.get_node("Game")
-	game.call("shutdown")
-	game.call("bind", bus(), data())
-	game.call("init_runtime", 7)
-	game.call("install", [FireModule.new(), DayNightModule.new(), EconomyModule.new()])
-	return game
-
-
-## 装上全部模块（含角色、诡物、诡潮）。老用例用 make_game()，
-## 避免新模块的夜间行为改动已有断言。
-func make_game_full() -> Object:
-	bus().call("reset")
-	data().call("load_all")
-	var game: Node = root.get_node("Game")
-	game.call("shutdown")
-	game.call("bind", bus(), data())
-	game.call("init_runtime", 7)
-	game.call("install", [
-		FireModule.new(),
-		DayNightModule.new(),
-		EconomyModule.new(),
-		PlayerModule.new(),
-		MonstersModule.new(),
-		WavesModule.new(),
-	])
-	return game
-
-
-func _initialize() -> void:
+func _run() -> void:
 	_test_data()
 	_test_assets()
 	_test_playthrough()
 	_test_survival_loop()
 	_test_night_wave()
 	_test_player_integration()
+	_test_module_loader()
 
-	print("")
-	print("通过 %d 项，失败 %d 项" % [passes, fails])
-	quit(1 if fails > 0 else 0)
+
+## 只装老三个模块，避免新模块的夜间行为改动已有断言。
+func make_game_basic() -> Object:
+	return make_game([FireModule.new(), DayNightModule.new(), EconomyModule.new()], {}, 7)
+
+
+## 装上全部模块（走自动装载，和主场景一致）。
+func make_game_full() -> Object:
+	return make_game(ModuleLoader.instantiate_all(), {}, 7)
 
 
 func _test_data() -> void:
@@ -181,9 +129,9 @@ func _test_assets() -> void:
 
 func _test_playthrough() -> void:
 	print("=== 完整流程：放置 → 消耗 → 熄灭 → 续命 ===")
-	var game := make_game()
-	var fire: Object = game.call("service", "fire")
-	var eco: Object = game.call("service", "economy")
+	var game := make_game_basic()
+	var fire: Object = game.call("service", Services.FIRE)
+	var eco: Object = game.call("service", Services.ECONOMY)
 
 	bus().call("emit", Events.BUILDING_PLACED, {
 		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
@@ -211,8 +159,8 @@ func _test_playthrough() -> void:
 	check(bool(fire.call("is_alive", "f1")), "重新亮起")
 
 	print("=== 事件链路：诡火熄灭被订阅者收到 ===")
-	var game2 := make_game()
-	var fire2: Object = game2.call("service", "fire")
+	var game2 := make_game_basic()
+	var fire2: Object = game2.call("service", Services.FIRE)
 	var extinguished: Array = []
 	var record := func(payload: Dictionary) -> void:
 		extinguished.append(str(payload.get("fireId", "")))
@@ -224,8 +172,8 @@ func _test_playthrough() -> void:
 	check(extinguished.has("f1"), "订阅者收到 fire.extinguished")
 
 	print("=== 昼夜驱动：夜晚不改变安全圈判定 ===")
-	var game3 := make_game()
-	var fire3: Object = game3.call("service", "fire")
+	var game3 := make_game_basic()
+	var fire3: Object = game3.call("service", Services.FIRE)
 	var clock: Clock = game3.get("clock")
 	bus().call("emit", Events.BUILDING_PLACED, {
 		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
@@ -238,9 +186,8 @@ func _test_playthrough() -> void:
 
 func _test_survival_loop() -> void:
 	print("=== 生存闭环：抛夹赚诡石续命 ===")
-	var game := make_game()
-	var fire: Object = game.call("service", "fire")
-	var eco: Object = game.call("service", "economy")
+	var game := make_game_basic()
+	var eco: Object = game.call("service", Services.ECONOMY)
 
 	bus().call("emit", Events.BUILDING_PLACED, {
 		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
@@ -277,8 +224,8 @@ func _test_survival_loop() -> void:
 	check(reward < cost, "猴头鬼收益（%.0f）低于夹子造价（%.0f）" % [reward, cost])
 
 	print("=== 诡火长期运行：烧完不会崩 ===")
-	var game2 := make_game()
-	var fire2: Object = game2.call("service", "fire")
+	var game2 := make_game_basic()
+	var fire2: Object = game2.call("service", Services.FIRE)
 	bus().call("emit", Events.BUILDING_PLACED, {
 		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
 	})
@@ -287,15 +234,15 @@ func _test_survival_loop() -> void:
 		game2.call("step", 1.0)
 		if float(fire2.call("radius_of", "f1")) < 0.0:
 			crashed = true
-	check(not crashed, "连续推进 100 步无异常")
+	check(not crashed, "连续推进 160 步无异常")
 	check(not bool(fire2.call("is_alive", "f1")), "燃料早已烧尽")
 
 
 func _test_night_wave() -> void:
 	print("=== 诡潮：整夜流程（2 级诡火） ===")
 	var game := make_game_full()
-	var fire: Object = game.call("service", "fire")
-	var eco: Object = game.call("service", "economy")
+	var fire: Object = game.call("service", Services.FIRE)
+	var eco: Object = game.call("service", Services.ECONOMY)
 	var monsters: Object = game.call("service", Services.MONSTERS)
 	var waves: Object = game.call("service", Services.WAVES)
 	var clock: Clock = game.get("clock")
@@ -350,7 +297,7 @@ func _test_night_wave() -> void:
 func _test_player_integration() -> void:
 	print("=== 角色：移动与安全判定接入真实诡火 ===")
 	var game := make_game_full()
-	var fire: Object = game.call("service", "fire")
+	var fire: Object = game.call("service", Services.FIRE)
 	var player: Object = game.call("service", Services.PLAYER)
 	check(player != null, "player 服务已注册")
 
@@ -373,10 +320,52 @@ func _test_player_integration() -> void:
 	check(is_equal_approx(outside.x, 20.0), "走到了圈外目标点")
 
 	print("=== 角色：圈外不能抛夹，回到圈内可以 ===")
-	var eco: Object = game.call("service", "economy")
+	var eco: Object = game.call("service", Services.ECONOMY)
 	check(not bool(eco.call("throw_trap", outside, Vector3(27, 0, 0))), "人在圈外不能抛夹")
 	player.call("place", Vector3(2, 0, 0))
 	check(bool(eco.call("throw_trap", Vector3(2, 0, 0), Vector3(8, 0, 0))), "回到圈内可以抛夹")
 
-# 主场景本身不在这里测：`_initialize` 阶段场景树还没激活，
-# 主场景的 `_ready` 拿不到 `/root/Bus`。改由 `tests/main_smoke.tscn` 在真实场景树里跑。
+
+func _test_module_loader() -> void:
+	print("=== 模块自动装载 ===")
+	var manifests := ModuleLoader.manifests()
+	check(manifests.size() >= 6, "发现至少 6 个模块清单（实际 %d）" % manifests.size())
+
+	var ids: Array[String] = []
+	for m: Dictionary in manifests:
+		ids.append(str(m.get("id", "")))
+	for expected: String in ["daynight", "fire", "economy", "player", "monsters", "waves"]:
+		check(ids.has(expected), "清单里有 %s" % expected)
+
+	print("=== 清单按 order 升序 ===")
+	var sorted := true
+	var prev := -9999
+	for m: Dictionary in manifests:
+		var order := int(m.get("order", 100))
+		if order < prev:
+			sorted = false
+		prev = order
+	check(sorted, "order 递增")
+
+	print("=== 自动装载能实例化全部模块 ===")
+	var mods := ModuleLoader.instantiate_all()
+	check(mods.size() == manifests.size(), "实例化数量等于清单数量（%d/%d）" % [mods.size(), manifests.size()])
+	var all_modules := true
+	for m: Variant in mods:
+		if not (m is Module):
+			all_modules = false
+	check(all_modules, "实例化的都是 Module 子类")
+
+	print("=== 自动装载后服务齐全 ===")
+	var game := make_game_full()
+	for svc: String in [Services.FIRE, Services.ECONOMY, Services.TRAP, Services.PLAYER, Services.MONSTERS, Services.WAVES]:
+		check(bool(game.call("has_service", svc)), "服务 %s 已注册" % svc)
+
+	print("=== 清单里的 requires 都有对应服务 ===")
+	var missing: Array[String] = []
+	for m: Dictionary in manifests:
+		var requires: Array = m.get("requires", [])
+		for svc: Variant in requires:
+			if not bool(game.call("has_service", str(svc))):
+				missing.append("%s→%s" % [str(m.get("id", "")), str(svc)])
+	check(missing.is_empty(), "所有 requires 都被满足（缺：%s）" % str(missing))

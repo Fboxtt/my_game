@@ -1,0 +1,16 @@
+{
+  "id": "daynight",
+  "name": "昼夜",
+  "entry": "daynight.gd",
+  "order": 10,
+  "contract": "1.2",
+  "provides": [],
+  "requires": [],
+  "emits": [
+    "phase.changed",
+    "day.started",
+    "night.started"
+  ],
+  "subscribes": [],
+  "data": ["data/config/daynight.json"]
+}

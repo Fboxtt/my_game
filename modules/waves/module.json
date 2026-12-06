@@ -1,0 +1,21 @@
+{
+  "id": "waves",
+  "name": "诡潮",
+  "entry": "waves.gd",
+  "order": 60,
+  "contract": "1.2",
+  "provides": ["waves"],
+  "requires": ["fire", "monsters"],
+  "emits": [
+    "wave.started",
+    "wave.ended"
+  ],
+  "subscribes": [
+    "night.started",
+    "phase.changed"
+  ],
+  "data": [
+    "data/config/waves.json",
+    "data/maps/site37.json"
+  ]
+}

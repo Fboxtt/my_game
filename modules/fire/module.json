@@ -1,0 +1,20 @@
+{
+  "id": "fire",
+  "name": "诡火",
+  "entry": "fire.gd",
+  "order": 20,
+  "contract": "1.2",
+  "provides": ["fire"],
+  "requires": [],
+  "emits": [
+    "fire.fuelChanged",
+    "fire.radiusChanged",
+    "fire.extinguished",
+    "building.upgraded"
+  ],
+  "subscribes": [
+    "building.placed",
+    "building.upgraded"
+  ],
+  "data": ["data/buildings/fire.json"]
+}

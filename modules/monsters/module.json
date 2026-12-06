@@ -1,0 +1,20 @@
+{
+  "id": "monsters",
+  "name": "诡物",
+  "entry": "monsters.gd",
+  "order": 50,
+  "contract": "1.2",
+  "provides": ["monsters"],
+  "requires": ["fire"],
+  "emits": [
+    "monster.spawned",
+    "monster.killed",
+    "monster.removed"
+  ],
+  "subscribes": ["phase.changed"],
+  "data": [
+    "data/config/combat.json",
+    "data/monsters/monkey_ghost.json",
+    "data/monsters/flesh_worm.json"
+  ]
+}

@@ -1,0 +1,91 @@
+class_name FakeFire
+extends RefCounted
+## 假的诡火服务（测试用）。
+##
+## 别的模块的测试需要"诡火能力"但不该 import 真的诡火模块时，用它注册成
+## `fire` 服务。只实现别的模块真正调用的那几个方法。
+##
+## 用法：
+##     var fire := FakeFire.new()
+##     fire.add_fire("f1", Vector3.ZERO, 5.0)
+##     var game := make_game([EconomyModule.new()], {"fire": fire})
+
+## 诡火：id -> { "pos", "radius", "alive", "fuel" }
+var fires: Dictionary = {}
+## 记录被抽走的燃料：[fire_id, amount]
+var drained: Array = []
+
+
+## 加一座诡火。fuel 初始等于 radius（够烧一阵）。
+func add_fire(id: String, pos: Vector3 = Vector3.ZERO, radius: float = 5.0, alive: bool = true) -> void:
+	fires[id] = {
+		"pos": pos,
+		"radius": radius,
+		"alive": alive,
+		"fuel": radius,
+	}
+
+
+## 某座诡火是否亮着。
+func set_alive(id: String, alive: bool) -> void:
+	if fires.has(id):
+		(fires[id] as Dictionary)["alive"] = alive
+
+
+func is_safe(pos: Vector3) -> bool:
+	for id: String in fires.keys():
+		var f: Dictionary = fires[id]
+		if not bool(f["alive"]):
+			continue
+		var center: Vector3 = f["pos"]
+		var dx := pos.x - center.x
+		var dz := pos.z - center.z
+		var r := float(f["radius"])
+		if dx * dx + dz * dz <= r * r:
+			return true
+	return false
+
+
+func radius_of(id: String) -> float:
+	if not fires.has(id) or not bool((fires[id] as Dictionary)["alive"]):
+		return 0.0
+	return float((fires[id] as Dictionary)["radius"])
+
+
+func is_alive(id: String) -> bool:
+	return fires.has(id) and bool((fires[id] as Dictionary)["alive"])
+
+
+func fire_ids() -> Array[String]:
+	var result: Array[String] = []
+	for id: String in fires.keys():
+		result.append(id)
+	return result
+
+
+func pos_of(id: String) -> Vector3:
+	if not fires.has(id):
+		return Vector3.ZERO
+	var p: Vector3 = (fires[id] as Dictionary)["pos"]
+	return p
+
+
+## 假诡火不真的烧燃料，加燃料只返回 0。
+func add_fuel(_id: String, _amount: float) -> float:
+	return 0.0
+
+
+## 抽燃料：记录下来，燃料抽干就熄灭。
+func drain_fuel(id: String, amount: float) -> float:
+	if not fires.has(id) or amount <= 0.0:
+		return 0.0
+	var f: Dictionary = fires[id]
+	if not bool(f["alive"]):
+		return 0.0
+	var before := float(f["fuel"])
+	var after := maxf(before - amount, 0.0)
+	f["fuel"] = after
+	drained.append([id, amount])
+	if after <= 0.0:
+		f["alive"] = false
+	return before - after

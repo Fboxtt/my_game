@@ -1,39 +1,25 @@
-extends SceneTree
-## 核心层自测。
-## 运行：godot --headless --path . --script res://tests/core_test.gd
+extends "res://tests/testkit.gd"
+## 核心层自测（总控维护）。
 ##
 ## 注意：`--script` 模式下 autoload 的全局名（Bus/Data）在**编译期**不可见，
 ## 必须用 `bus()` / `data()` 运行时取节点。正式运行时（走场景）可以直接用全局名。
 
-var passes := 0
-var fails := 0
-
-var _bus: Node
-var _data: Node
-
-
-func bus() -> Node:
-	if _bus == null:
-		_bus = root.get_node("Bus")
-	return _bus
-
-
-func data() -> Node:
-	if _data == null:
-		_data = root.get_node("Data")
-	return _data
+func _run() -> void:
+	_test_clock()
+	_test_clock_boundaries()
+	_test_rng_determinism()
+	_test_rng_range()
+	_test_bus_basic()
+	_test_bus_dedup()
+	_test_bus_self_off()
+	_test_registries()
+	_test_contract()
+	_test_data_loading()
+	_test_data_json_numbers()
+	_test_data_missing()
 
 
-func check(cond: bool, label: String) -> void:
-	if cond:
-		passes += 1
-		print("  PASS ", label)
-	else:
-		fails += 1
-		print("  FAIL ", label)
-
-
-func _initialize() -> void:
+func _test_clock() -> void:
 	print("=== 时钟 ===")
 	var clock := Clock.new({"dayLength": 100.0, "duskStart": 0.5, "nightStart": 0.6, "dawnStart": 0.95})
 	check(clock.day == 1, "初始是第 1 天")
@@ -49,7 +35,15 @@ func _initialize() -> void:
 	check(clock.day == 2, "推进到第 2 天")
 	check(is_equal_approx(clock.progress, 0.0), "跨天后进度归零")
 
+	print("=== 时钟：倒计时与时刻 ===")
+	clock.progress = 0.3
+	check(clock.seconds_until_night() > 0.0, "白天能算出距离入夜的秒数")
+	check(is_equal_approx(clock.hour(), 7.2), "hour() 把进度换算成小时")
+
+
+func _test_clock_boundaries() -> void:
 	print("=== 时钟：分界点 ===")
+	var clock := Clock.new({"dayLength": 100.0, "duskStart": 0.5, "nightStart": 0.6, "dawnStart": 0.95})
 	clock.progress = 0.3
 	check(clock.phase() == Clock.PHASE_DAY, "0.3 是白天")
 	clock.progress = 0.55
@@ -60,6 +54,13 @@ func _initialize() -> void:
 	check(clock.phase() == Clock.PHASE_DAY, "0.98 黎明后算白天")
 	check(clock.is_night() == false, "is_night 与 phase 一致")
 
+	print("=== 时钟：dayLength 为 0 不推进 ===")
+	var zero := Clock.new({"dayLength": 0.0})
+	check(not zero.advance(10.0), "dayLength 为 0 时不跨天")
+	check(is_equal_approx(zero.progress, 0.0), "进度不变")
+
+
+func _test_rng_determinism() -> void:
 	print("=== 随机数确定性 ===")
 	var a := Rng.new(42)
 	var b := Rng.new(42)
@@ -76,6 +77,14 @@ func _initialize() -> void:
 			differs = true
 	check(differs, "不同种子产生不同序列")
 
+	print("=== 随机数：重新播种 ===")
+	var d := Rng.new(1)
+	d.reseed(42)
+	var e := Rng.new(42)
+	check(is_equal_approx(d.next(), e.next()), "reseed 后与同种子新实例一致")
+
+
+func _test_rng_range() -> void:
 	print("=== 随机数边界 ===")
 	var r := Rng.new(7)
 	var in_range := true
@@ -94,7 +103,11 @@ func _initialize() -> void:
 
 	check(r.pick([]) == null, "pick 空数组返回 null")
 	check(r.pick([1, 2, 3]) != null, "pick 非空数组返回元素")
+	check(r.chance(1.0), "chance(1.0) 必中")
+	check(not r.chance(0.0), "chance(0.0) 必不中")
 
+
+func _test_bus_basic() -> void:
 	print("=== 事件总线 ===")
 	bus().call("reset")
 	var received: Array = []
@@ -112,6 +125,13 @@ func _initialize() -> void:
 	bus().call("emit", "test.event", {"v": 3})
 	check(received.size() == 2, "取消订阅后不再收到")
 
+	print("=== 事件总线：统计与查询 ===")
+	var counts: Dictionary = bus().get("emit_counts")
+	check(int(counts.get("test.event", 0)) == 3, "emit_counts 统计发布次数（含取消订阅后的）")
+	check(int(bus().call("handler_count", "test.event")) == 0, "取消后订阅者为 0")
+
+
+func _test_bus_dedup() -> void:
 	print("=== 事件总线：重复订阅 ===")
 	# 注意：GDScript 的 lambda 按**值**捕获局部变量，回调里改局部变量不会影响外部。
 	# 要在回调里累积状态，必须用数组/字典（引用类型）或成员变量。
@@ -125,6 +145,12 @@ func _initialize() -> void:
 	bus().call("emit", "dup")
 	check(int(counter[0]) == 1, "同一 handler 重复订阅只触发一次")
 
+	print("=== 事件总线：订阅者列表 ===")
+	var events: Array = bus().call("subscribed_events")
+	check(events.has("dup"), "subscribed_events 含已订阅的事件")
+
+
+func _test_bus_self_off() -> void:
 	print("=== 事件总线：回调里取消订阅 ===")
 	# 注意：lambda 里直接引用自己（`var self_off: Callable` 再在回调里用它）
 	# 拿到的是初始空值，off 的不是同一个 Callable。
@@ -141,24 +167,55 @@ func _initialize() -> void:
 	bus().call("emit", "selfoff")
 	check(int(n[0]) == 1, "回调里取消订阅不会破坏遍历")
 
+
+func _test_registries() -> void:
 	print("=== 事件登记表 ===")
 	check(Events.is_known(Events.MONSTER_KILLED), "已登记的事件可识别")
 	check(not Events.is_known("not.registered"), "未登记的事件被拒绝")
 	check(Events.fields_of(Events.MONSTER_KILLED).has("guishi"), "monster.killed 要求 guishi 字段")
-	check(Events.is_known(Events.TRAP_SPRUNG), "捕兽夹事件已登记")
+	check(Events.fields_of(Events.TRAP_SPRUNG).has("monsterKind"), "trap.sprung 要求 monsterKind 字段")
+	check(Events.is_known(Events.MONSTER_REMOVED), "monster.removed 已登记")
+	check(Events.fields_of("not.registered").is_empty(), "未登记的事件没有字段要求")
 
 	print("=== 服务登记表 ===")
 	check(Services.is_known(Services.FIRE), "fire 服务已登记")
+	check(Services.is_known(Services.PLAYER), "player 服务已登记")
 	check(not Services.is_known("nonexistent"), "未登记的服务被拒绝")
+	check(Services.ALL.has(Services.WAVES), "ALL 含 waves")
 
+
+func _test_contract() -> void:
+	print("=== 契约版本 ===")
+	check(Contract.is_compatible("1.2"), "同版本兼容")
+	check(Contract.is_compatible("1.0"), "低次版本兼容")
+	check(Contract.is_compatible("^1.2"), "带 ^ 前缀也能解析")
+	check(Contract.is_compatible("1.2.0"), "三段版本号能解析")
+	check(not Contract.is_compatible("2.0"), "主版本不同不兼容")
+	check(not Contract.is_compatible("1.9"), "要求更高次版本不兼容")
+	check(not Contract.is_compatible(""), "空串不兼容")
+	check(not Contract.is_compatible("abc"), "非法版本号不兼容")
+
+
+func _test_data_loading() -> void:
 	print("=== 数据加载 ===")
 	data().call("load_all")
 	check(data().get("errors").is_empty(), "数据校验无错误（%s）" % str(data().get("errors")))
 	check(data().get("buildings").has("fire"), "加载到诡火建筑")
 	check(data().get("monsters").has("monkey_ghost"), "加载到猴头鬼")
 	check(data().get("maps").has("site37"), "加载到地图")
+	check(data().get("config").has("economy"), "加载到经济配置")
+	check(data().get("config").has("waves"), "加载到波次配置")
+	check(data().get("config").has("combat"), "加载到战斗配置")
 
+	print("=== 数据：id 列表 ===")
+	var ids: Array = data().call("ids_of", "monsters")
+	check(ids.has("monkey_ghost"), "ids_of 返回诡物 id")
+	check(data().call("ids_of", "nonexistent").is_empty(), "未知类别返回空")
+
+
+func _test_data_json_numbers() -> void:
 	print("=== 数据：JSON 数字是 float ===")
+	data().call("load_all")
 	var fire: Dictionary = data().call("building", "fire")
 	var levels: Array = fire.get("levels", [])
 	check(levels.size() >= 1, "诡火有等级数据")
@@ -173,11 +230,12 @@ func _initialize() -> void:
 	check(data().call("building_stats", "fire", 99).is_empty(), "不存在的等级返回空")
 	check(data().call("building_stats", "nonexistent", 1).is_empty(), "不存在的建筑返回空")
 
+
+func _test_data_missing() -> void:
 	print("=== 数据：缺失时返回空字典 ===")
+	data().call("load_all")
 	check(data().call("building", "nonexistent").is_empty(), "缺失建筑返回空")
 	check(data().call("monster", "nonexistent").is_empty(), "缺失诡物返回空")
+	check(data().call("map", "nonexistent").is_empty(), "缺失地图返回空")
+	check(data().call("item", "nonexistent").is_empty(), "缺失物品返回空")
 	check(data().call("cfg", "nonexistent").is_empty(), "缺失配置返回空")
-
-	print("")
-	print("通过 %d 项，失败 %d 项" % [passes, fails])
-	quit(1 if fails > 0 else 0)

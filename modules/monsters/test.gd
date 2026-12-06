@@ -1,0 +1,173 @@
+extends "res://tests/testkit.gd"
+## 诡物模块自测。
+##
+## 需要诡火 / 经济能力时用 FakeFire / FakeEconomy，不 import 别的模块。
+
+func _run() -> void:
+	_test_spawn()
+	_test_queries()
+	_test_seek_fire()
+	_test_burn_and_settle()
+	_test_clear_and_dawn()
+	_test_no_target()
+	_test_fire_choice()
+
+
+## 造一个带假诡火（半径 5、中心在原点）和假经济的 Game。
+func _monsters_game() -> Object:
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0)
+	var eco := FakeEconomy.new()
+	return make_game([MonstersModule.new()], {"fire": fire, "economy": eco})
+
+
+func _test_spawn() -> void:
+	print("=== 诡物：生成 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	check(monsters != null, "monsters 服务已注册")
+	check(int(monsters.call("count")) == 0, "初始没有诡物")
+
+	var spawned: Array = []
+	var record := func(payload: Dictionary) -> void:
+		spawned.append(payload)
+	bus().call("on", Events.MONSTER_SPAWNED, record)
+
+	check(str(monsters.call("spawn", "nonexistent_kind", Vector3.ZERO)).is_empty(), "不存在的种类生成失败")
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(10, 0, 0)))
+	check(not id.is_empty(), "生成猴头鬼成功")
+	check(int(monsters.call("count")) == 1, "数量 1")
+	check(spawned.size() == 1, "发出 monster.spawned")
+	check(str(spawned[0]["kind"]) == "monkey_ghost", "事件带种类")
+	var mpos: Vector3 = monsters.call("pos_of", id)
+	check(is_equal_approx(mpos.x, 10.0), "位置正确")
+	check(str(monsters.call("kind_of", id)) == "monkey_ghost", "kind_of 正确")
+	check(str(monsters.call("state_of", id)) == "walk", "初始状态 walk")
+	check(is_equal_approx(float(monsters.call("hp_of", id)), 20.0), "生命取自数据（20）")
+	var ids: Array = monsters.call("ids")
+	check(ids.has(id), "ids 含新生成的 id")
+
+	print("=== 诡物：飞行高度 ===")
+	var worm_id := str(monsters.call("spawn", "flesh_worm", Vector3(0, 0, 12)))
+	var wpos: Vector3 = monsters.call("pos_of", worm_id)
+	check(is_equal_approx(wpos.y, 6.0), "肉虫诡按 altitude 浮在 6 米")
+
+
+func _test_queries() -> void:
+	print("=== 诡物：查询不存在的 id ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	check(str(monsters.call("kind_of", "nope")).is_empty(), "kind_of 返回空")
+	check(str(monsters.call("state_of", "nope")).is_empty(), "state_of 返回空")
+	check(is_equal_approx(float(monsters.call("hp_of", "nope")), 0.0), "hp_of 返回 0")
+	var npos: Vector3 = monsters.call("pos_of", "nope")
+	check(npos.is_equal_approx(Vector3.ZERO), "pos_of 返回原点")
+
+
+func _test_seek_fire() -> void:
+	print("=== 诡物：趋光移动 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var fake: FakeFire = game.call("service", Services.FIRE)
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(10, 0, 0)))
+	game.call("step", 1.0)
+	var p: Vector3 = monsters.call("pos_of", id)
+	check(is_equal_approx(p.x, 10.0 - 2.2), "1 秒走 2.2 米（朝诡火）")
+	check(is_equal_approx(p.y, 0.0), "地面诡物高度不变")
+
+	print("=== 诡物：贴上诡火就抽燃料 ===")
+	game.call("step", 5.0)
+	game.call("step", 0.1)
+	check(str(monsters.call("state_of", id)) == "attack", "贴上后状态 attack")
+	check(fake.drained.size() > 0, "调用了 drain_fuel")
+
+
+func _test_burn_and_settle() -> void:
+	print("=== 诡物：光圈灼烧致死并结算 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var eco: Object = game.call("service", Services.ECONOMY)
+	var killed: Array = []
+	var kill_record := func(payload: Dictionary) -> void:
+		killed.append(payload)
+	bus().call("on", Events.MONSTER_KILLED, kill_record)
+
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(10, 0, 0)))
+	var g_before := float(eco.call("get_guishi"))
+	# 必须按固定步长推进：一次 step(10) 只是一个逻辑步，
+	# 诡物还没走进光圈就被搬到火中心，灼烧判定根本没机会发生。
+	# 从 10 米外走进半径 5 米的光圈要 2.3 秒，20 点血每秒烧 6 点。
+	for i: int in 100:
+		game.call("step", 0.1)
+	check(int(monsters.call("count")) == 0, "烧死后移除")
+	check(str(monsters.call("kind_of", id)).is_empty(), "烧死后查不到这只")
+	check(killed.size() == 1, "发出 monster.killed")
+	if killed.size() > 0:
+		check(str(killed[0]["kind"]) == "monkey_ghost", "事件带种类")
+		check(is_equal_approx(float(killed[0]["guishi"]), 1.0), "事件带诡石收益")
+	check(is_equal_approx(float(eco.call("get_guishi")), g_before + 1.0), "击杀入账 1 诡石")
+
+
+func _test_clear_and_dawn() -> void:
+	print("=== 诡物：清场不算击杀 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var eco: Object = game.call("service", Services.ECONOMY)
+	var removed: Array = []
+	var remove_record := func(payload: Dictionary) -> void:
+		removed.append(str(payload.get("reason", "")))
+	bus().call("on", Events.MONSTER_REMOVED, remove_record)
+
+	monsters.call("spawn", "monkey_ghost", Vector3(20, 0, 0))
+	monsters.call("spawn", "flesh_worm", Vector3(-20, 0, 0))
+	check(int(monsters.call("count")) == 2, "生成 2 只")
+	var g := float(eco.call("get_guishi"))
+	monsters.call("clear", "test")
+	check(int(monsters.call("count")) == 0, "清场后数量 0")
+	check(removed.size() == 2, "每只都发出 monster.removed")
+	check(removed.has("test"), "事件带原因")
+	check(is_equal_approx(float(eco.call("get_guishi")), g), "清场不给诡石")
+
+	print("=== 诡物：天亮撤退 ===")
+	monsters.call("spawn", "monkey_ghost", Vector3(20, 0, 0))
+	monsters.call("spawn", "flesh_worm", Vector3(-20, 0, 0))
+	bus().call("emit", Events.PHASE_CHANGED, {"phase": Clock.PHASE_DAY, "day": 2})
+	check(int(monsters.call("count")) == 0, "天亮后全部撤退")
+	check(removed.has("dawn"), "撤退原因是 dawn")
+
+	print("=== 诡物：入夜不触发撤退 ===")
+	monsters.call("spawn", "monkey_ghost", Vector3(20, 0, 0))
+	bus().call("emit", Events.PHASE_CHANGED, {"phase": Clock.PHASE_NIGHT, "day": 2})
+	check(int(monsters.call("count")) == 1, "入夜时诡物留着")
+
+
+func _test_no_target() -> void:
+	print("=== 诡物：没有亮着的诡火时原地不动 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var fake: FakeFire = game.call("service", Services.FIRE)
+	fake.set_alive("f1", false)
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(20, 0, 0)))
+	game.call("step", 1.0)
+	var p: Vector3 = monsters.call("pos_of", id)
+	check(is_equal_approx(p.x, 20.0), "无目标时不动")
+	check(str(monsters.call("state_of", id)) == "walk", "状态保持 walk")
+
+
+func _test_fire_choice() -> void:
+	print("=== 诡物：选最近的亮着的诡火 ===")
+	var fire := FakeFire.new()
+	fire.add_fire("near", Vector3.ZERO, 5.0)
+	fire.add_fire("far", Vector3(40, 0, 0), 5.0)
+	var mm := MonstersModule.new()
+	var game := make_game([mm], {"fire": fire, "economy": FakeEconomy.new()})
+	var m: Object = game.call("service", Services.MONSTERS)
+	var id := str(m.call("spawn", "monkey_ghost", Vector3(30, 0, 0)))
+	game.call("step", 0.1)
+	var entry: Dictionary = mm.monsters[id]
+	check(str(entry["targetFire"]) == "far", "选更近的诡火")
+
+	fire.set_alive("far", false)
+	game.call("step", 0.1)
+	entry = mm.monsters[id]
+	check(str(entry["targetFire"]) == "near", "近的灭了改选另一座")

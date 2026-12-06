@@ -2,6 +2,9 @@
 .godot/
 *.translation
 
+# tools/node.sh 检出的节点工作区（临时，不入库）
+.nodes/
+
 # 导出产物
 export/
 build/

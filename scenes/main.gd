@@ -49,17 +49,11 @@ func _ready() -> void:
 	_compute_map_extent()
 
 	# 1. 装配逻辑模块（顺序：被依赖的先装）
+	#    模块清单来自各模块目录的 module.json，order 小的先装。
+	#    新增模块不需要改这里——只要在自己目录放 module.json。
 	game.call("bind", bus, data)
 	game.call("init_runtime", 20261206)
-	var mods: Array = [
-		FireModule.new(),
-		DayNightModule.new(),
-		EconomyModule.new(),
-		PlayerModule.new(),
-		MonstersModule.new(),
-		WavesModule.new(),
-	]
-	game.call("install", mods)
+	game.call("install", ModuleLoader.instantiate_all())
 
 	# 2. 先订阅事件，再放初始诡火——否则放置时的表现回调收不到，
 	#    诡火的模型和光圈就不会被创建。

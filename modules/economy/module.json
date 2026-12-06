@@ -1,0 +1,20 @@
+{
+  "id": "economy",
+  "name": "诡石经济与捕兽夹",
+  "entry": "economy.gd",
+  "order": 30,
+  "contract": "1.2",
+  "provides": ["economy", "trap"],
+  "requires": ["fire"],
+  "emits": [
+    "resource.changed",
+    "trap.thrown",
+    "trap.sprung",
+    "trap.reeled",
+    "trap.cleared",
+    "trap.expired",
+    "monster.killed"
+  ],
+  "subscribes": ["monster.killed"],
+  "data": ["data/config/economy.json"]
+}

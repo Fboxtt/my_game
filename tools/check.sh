@@ -62,7 +62,35 @@ echo "刷新类缓存..."
 
 run_step "边界与契约" "res://tools/check.gd"
 run_step "核心层" "res://tests/core_test.gd"
-run_step "模块" "res://tests/modules_test.gd"
+run_step "所有权与提交规范" "res://tools/guard.gd"
+
+# 模块自测：自动发现 modules/*/test.gd。
+# 模块负责人在自己目录里放 test.gd 就够了，不需要改这个脚本。
+echo ""
+echo "########## 模块自测"
+module_fail=0
+module_count=0
+for test_file in modules/*/test.gd; do
+  [ -f "$test_file" ] || continue
+  module_name="$(basename "$(dirname "$test_file")")"
+  module_count=$((module_count + 1))
+  out="$("$GODOT" --headless --path . --script "res://$test_file" 2>&1)"
+  code=$?
+  echo "--- $module_name"
+  echo "$out" | grep -E "FAIL|通过 [0-9]+ 项|SCRIPT ERROR|Parse Error" || true
+  if [ "$code" -ne 0 ] || echo "$out" | grep -q "SCRIPT ERROR\|Parse Error\|Failed to load script"; then
+    echo ">>> 模块 $module_name 自测失败"
+    module_fail=1
+    fail=1
+  fi
+done
+if [ "$module_count" -eq 0 ]; then
+  echo ">>> 没有找到任何 modules/*/test.gd"
+  fail=1
+elif [ "$module_fail" -eq 0 ]; then
+  echo ">>> 模块自测 通过（$module_count 个模块）"
+fi
+
 if [ "$FAST" -eq 0 ]; then
   run_step "集成" "res://tests/integration_test.gd"
 fi
