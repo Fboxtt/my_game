@@ -158,6 +158,8 @@ func _build_ui_checks() -> void:
 	check((main.get("building_nodes") as Dictionary).has(tid), "箭塔模型已创建")
 	check(str(main.get("_place_def")).is_empty(), "建完自动退出放置模式")
 	check(main.get("_place_preview") == null, "退出放置模式后预览圈清掉")
+	var rows: Dictionary = main.get("building_rows")
+	check(rows.has(tid), "建筑列表出现该塔")
 
 	# 同位置再放：校验失败、不扣钱、仍留在放置模式
 	main.call("_start_place", "arrow_tower")
@@ -169,8 +171,8 @@ func _build_ui_checks() -> void:
 	main.call("_cancel_place")
 	check(str(main.get("_place_def")).is_empty(), "右键/Esc 能取消放置")
 
-	# 升级：扣钱 → 弹三选一 → 选完才升级
-	main.call("_on_upgrade_building", tid)
+	# 升级：真的按列表里的"升级"按钮 → 弹三选一 → 选完才升级
+	(rows[tid]["upgrade"] as Button).pressed.emit()
 	check(int(build.call("level_of", tid)) == 1, "选词条前等级不变")
 	var pending: Dictionary = build.call("pending_perks")
 	check(pending.has(tid), "升级弹出三选一")
@@ -179,8 +181,9 @@ func _build_ui_checks() -> void:
 		build.call("choose_perk", str((options[0] as Dictionary).get("id", "")))
 	check(int(build.call("level_of", tid)) == 2, "选完词条后升到 2 级")
 
-	# 拆除：服务与表现层一起移除
-	main.call("_on_remove_building", tid)
+	# 拆除：按列表里的"拆除"按钮，服务与表现层一起移除
+	rows = main.get("building_rows")
+	(rows[tid]["remove"] as Button).pressed.emit()
 	check(not (build.call("ids") as Array).has(tid), "拆除后建筑移除")
 	check(not (main.get("building_nodes") as Dictionary).has(tid), "拆除后模型移除")
 
