@@ -8,7 +8,7 @@
 > **面数上限以 [`docs/PERF_BUDGET.md`](PERF_BUDGET.md) 为准**（同屏 100 模型、4060 跑 60 帧、
 > 手机跑 30 帧）——每个模型要出桌面版和手机版两套面数。
 > **减面与 LOD 的实现方式**见 [`docs/QUALITY_SETTINGS.md`](QUALITY_SETTINGS.md)。
-> **怎么生成模型（会动 / 静态两条管线）**见 [`docs/ASSET_PIPELINE.md`](ASSET_PIPELINE.md)。
+> **怎么生成模型、怎么动（骨架 vs 变换）**见 [`docs/ART_STYLE.md`](ART_STYLE.md) 第 5、7 节。
 
 ## 0. 摆放位置的基准事实
 
@@ -172,7 +172,7 @@ assets/cursors/<资产ID>.png               鼠标光标（2D，尺寸按实际�
 | 在 `manifest.json` 的 `spec.parts` 里声明 | 逻辑层据此驱动 |
 | 只有链式有机形变才用骨骼 | **我们的建筑没有这种需求** |
 
-**完整的两条管线（会动 / 静态）见 [`docs/ASSET_PIPELINE.md`](ASSET_PIPELINE.md)。**
+**完整的运动规则与生成管线见 [`docs/ART_STYLE.md`](ART_STYLE.md) 第 5、7 节。**
 
 ### 规则四：地块的碰撞
 
@@ -236,7 +236,7 @@ assets/cursors/<资产ID>.png               鼠标光标（2D，尺寸按实际�
 会转动的部件（弩机、炮管、诡眼、风塔叶片）做成**独立子节点**并用标准名
 （`turret` / `barrel` / `eye` / `blade` / `gate` / `flag` / `flame`），
 由逻辑层用 `AnimationPlayer` 或 `Tween` 驱动节点变换。
-详见 0.5 节规则三之二 和 [`docs/ASSET_PIPELINE.md`](ASSET_PIPELINE.md) 第 2 节。
+详见 0.5 节规则三之二 和 [`docs/ART_STYLE.md`](ART_STYLE.md) 第 5.4 节。
 
 **碰撞（强制）**：每个建筑都要 `StaticBody3D` + `BoxShape3D`，在 `obstacle` 层。
 尺寸 = `footprint` 格子数 × 2 米 × `height`。**不要用网格碰撞。**

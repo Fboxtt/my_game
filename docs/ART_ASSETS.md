@@ -6,7 +6,7 @@
 > **本文档只讲精度与取舍。** 每个模型的**名字、用途、摆放位置**见
 > [`docs/ART_ASSET_LIST.md`](ART_ASSET_LIST.md)——那是逐条的完整清单。
 > **风格**（配色、材质、AI 生成提示词）见 [`docs/ART_STYLE.md`](ART_STYLE.md)。
-> **怎么生成模型（会动 / 静态两条管线）**见 [`docs/ASSET_PIPELINE.md`](ASSET_PIPELINE.md)。
+> **怎么生成模型、怎么动（骨架 vs 变换）**见 [`docs/ART_STYLE.md`](ART_STYLE.md) 第 5、7 节。
 
 ## 先看三个硬约束
 
@@ -287,7 +287,7 @@
 - 部件**不参与碰撞**——碰撞盒只包住静态主体
 - 在 `manifest.json` 的 `spec.parts` 里声明子节点名，逻辑层据此驱动
 
-> 完整的会动 / 静态两条管线见 [`docs/ASSET_PIPELINE.md`](ASSET_PIPELINE.md)。
+> 完整的运动规则与生成管线见 [`docs/ART_STYLE.md`](ART_STYLE.md) 第 5、7 节。
 
 **俯视视角的特别提醒**：相机俯角 52°，模型**顶部**是玩家看得最多的面。
 把辨识特征放在头顶和肩部轮廓上，不要放在脚部或正面细节。

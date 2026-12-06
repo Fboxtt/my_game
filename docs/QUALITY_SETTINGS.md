@@ -257,7 +257,7 @@ assets/models/buildings/building_fire_mobile.glb  手机 450 面
 
 所以**建筑可以正常用 Decimate 减面**——它没有骨架。
 
-> 完整的两条管线见 [`docs/ASSET_PIPELINE.md`](ASSET_PIPELINE.md)。
+> 完整的运动规则与生成管线见 [`docs/ART_STYLE.md`](ART_STYLE.md) 第 5、7 节。
 
 ### `manifest.json` 的写法
 
@@ -523,7 +523,7 @@ Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
 |---|---|
 | 本文 | **画质**：档位、减面实现、平台适配 |
 | `docs/PERF_BUDGET.md` | **预算**：面数上限、实例数、骨骼 LOD、帧率目标 |
-| `docs/ASSET_PIPELINE.md` | **管线**：两条 AI 生成管线、每步做什么 |
+| `docs/ART_STYLE.md` | **总纲**：风格、造型、运动（骨架 vs 变换）、生成管线 |
 | `docs/ART_ASSET_LIST.md` | **清单**：模型名字、用途、位置、骨架碰撞 |
 | `docs/ART_STYLE.md` | **风格**：配色、材质、提示词 |
 | `docs/UI_STANDARDS.md` | **界面**：设置面板、主题 |

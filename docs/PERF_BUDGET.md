@@ -283,7 +283,7 @@ Skeleton3D（唯一，60 根骨骼）
 （相机固定、模型不靠近），但要能接受。
 
 **建筑不需要骨骼 LOD** —— 建筑的"动"是刚体变换，走独立子节点 + 变换驱动，
-开销极低。详见 `docs/ASSET_PIPELINE.md` 第 2 节。
+开销极低。详见 `docs/ART_STYLE.md` 第 5.4 节。
 
 ---
 
@@ -374,7 +374,7 @@ Godot 里用 `Performance` 单例（实测可用）：
    （如 `building_fire.glb` 和 `building_fire_mobile.glb`）
 2. **面数上限按第 0 节表格**，超出必须减面
 3. **会动的模型减面必须用 Retopo**，禁止 Decimate / `gltfpack -si`
-   （会破坏关节变形）——见 `docs/ASSET_PIPELINE.md`
+   （会破坏关节变形）——见 `docs/ART_STYLE.md` 第 7.2 节
 4. **建筑一律不用骨架**，会动部件做成独立子节点（`turret` / `barrel` / `eye` / `blade` / `gate` / `flag` / `flame`）
 5. **诡物骨骼数 ≤ 40（桌面）/ 20（手机）**——同屏有 20 只在跑动画
 6. **贴图按第 9 节分辨率**，手机版降一档
@@ -388,7 +388,7 @@ Godot 里用 `Performance` 单例（实测可用）：
 | 文档 | 讲什么 |
 |---|---|
 | 本文 | **性能**：面数预算、实例数、帧率目标、骨骼 LOD、平台差异 |
-| `docs/ASSET_PIPELINE.md` | **管线**：两条 AI 生成管线、每步做什么 |
+| `docs/ART_STYLE.md` | **总纲**：风格、造型、运动（骨架 vs 变换）、生成管线 |
 | `docs/ART_ASSETS.md` | **精度**：档位、屏幕占比取舍（面数以本文为准） |
 | `docs/ART_STYLE.md` | **风格**：配色、材质、提示词 |
 | `docs/ART_ASSET_LIST.md` | **清单**：名字、用途、摆放位置、骨架碰撞 |
