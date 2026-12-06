@@ -511,7 +511,11 @@ func _on_fire_extinguished(payload: Dictionary) -> void:
 	var ring: MeshInstance3D = entry["ring"]
 	light.light_energy = 0.0
 	ring.visible = false
-	_set_hint("诡火熄灭了！投入诡石重新点燃")
+	var fire_svc: Object = game.call("service", Services.FIRE)
+	var reason := str(fire_svc.call("damage_reason_of", id)) if fire_svc != null else ""
+	var why := _extinguish_reason_label(reason)
+	var cost := float(fire_svc.call("repair_cost_of", id)) if fire_svc != null else 0.0
+	_set_hint("诡火熄灭（%s），已损坏！花 %d 诡石修复" % [why, int(cost)])
 
 
 func _on_trap_thrown(payload: Dictionary) -> void:
@@ -659,6 +663,7 @@ func _build_hud() -> void:
 	vbox.add_child(sep)
 
 	hud["btn_fuel"] = _add_button(vbox, "投入诡石 +10", _on_add_fuel)
+	hud["btn_repair"] = _add_button(vbox, "修复诡火", _on_repair_fire)
 	hud["btn_throw"] = _add_button(vbox, "抛捕兽夹（免费）", _on_throw_trap)
 	hud["btn_replace_trap"] = _add_button(vbox, "换新夹子（免费）", _on_replace_trap)
 	hud["btn_reel"] = _add_button(vbox, "拉回", _on_reel)
@@ -870,13 +875,26 @@ func _refresh_hud() -> void:
 
 	var fire: Object = game.call("service", Services.FIRE)
 	if fire != null:
-		(hud["fuel"] as Label).text = "%.1f / %.0f" % [
-			float(fire.call("fuel_of", fire_id)),
-			float(fire.call("capacity_of", fire_id)),
+		var damaged := bool(fire.call("is_damaged", fire_id))
+		var reason := str(fire.call("damage_reason_of", fire_id))
+		var fuel_text := "%.1f / %.0f" % [
+			float(fire.call("fuel_of", fire_id)), float(fire.call("capacity_of", fire_id)),
 		]
-		(hud["radius"] as Label).text = "%.1f 米" % float(fire.call("radius_of", fire_id))
+		if damaged:
+			fuel_text = "已损坏（%s）· %s" % [_extinguish_reason_label(reason), fuel_text]
+		(hud["fuel"] as Label).text = fuel_text
+		(hud["radius"] as Label).text = "%.1f 米%s" % [
+			float(fire.call("radius_of", fire_id)),
+			"（损坏）" if damaged else "",
+		]
 		var bright := float(fire.call("brightness_of", fire_id))
 		(hud["brightness"] as Label).text = "%.1f（挡 %d 阶）" % [bright, int(floorf(bright))]
+		# 修复按钮：只在损坏时亮起，文字带花费；续命按钮损坏时禁用，避免误操作存燃料
+		var repair_btn := hud["btn_repair"] as Button
+		var repair_cost := int(fire.call("repair_cost_of", fire_id))
+		repair_btn.text = "修复诡火（%d 诡石）" % repair_cost
+		repair_btn.disabled = not damaged
+		(hud["btn_fuel"] as Button).disabled = damaged
 
 	var eco: Object = game.call("service", Services.ECONOMY)
 	if eco != null:
@@ -987,6 +1005,21 @@ func _phase_label(phase: String) -> String:
 		Clock.PHASE_NIGHT:
 			return "永夜"
 	return phase
+
+
+func _extinguish_reason_label(reason: String) -> String:
+	match reason:
+		"burnt_out":
+			return "燃料烧尽"
+		"drained":
+			return "被诡物抽干"
+		"pounced":
+			return "被诡物扑灭"
+		"drowned":
+			return "被暴雨浇灭"
+		"bolted":
+			return "被诡王击灭"
+	return reason if not reason.is_empty() else "原因不明"
 
 
 func _state_label(state: String) -> String:
@@ -1326,6 +1359,21 @@ func _on_add_fuel() -> void:
 		_set_hint("投入 1 诡石，燃料 +10")
 	else:
 		_set_hint("诡石不够了")
+
+
+## 修复损坏的诡火：fire 模块内部走 economy.spend 扣费，这里只反馈结果。
+func _on_repair_fire() -> void:
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire == null:
+		return
+	if not bool(fire.call("is_damaged", fire_id)):
+		_set_hint("诡火没坏，不用修")
+		return
+	var cost := int(fire.call("repair_cost_of", fire_id))
+	if not bool(fire.call("repair_fire", fire_id)):
+		_set_hint("诡石不足，修复要 %d 诡石" % cost)
+		return
+	_set_hint("花 %d 诡石修复了诡火，重新亮起" % cost)
 
 
 ## 免费换新捕兽夹：只在 idle 时能换（用完的夹子本来就会自动换，这里给玩家主动权）

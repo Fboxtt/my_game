@@ -169,12 +169,14 @@ func _test_playthrough() -> void:
 	})
 	check(is_equal_approx(float(eco.call("get_guishi")), before + 1.0), "击杀得诡石")
 
-	# 花诡石续命
-	var spent := bool(eco.call("spend", 1.0))
-	check(spent, "花 1 诡石成功")
+	# 熄灭即损坏：加燃料只存着，必须花诡石修复才重燃
 	var added := float(fire.call("add_fuel", "f1", 10.0))
-	check(is_equal_approx(added, 10.0), "加 10 燃料")
-	check(bool(fire.call("is_alive", "f1")), "重新亮起")
+	check(is_equal_approx(added, 10.0), "加 10 燃料（存着）")
+	check(not bool(fire.call("is_alive", "f1")), "损坏后加燃料不重燃")
+	var guishi_pre_repair := float(eco.call("get_guishi"))
+	check(bool(fire.call("repair_fire", "f1")), "修复诡火")
+	check(is_equal_approx(float(eco.call("get_guishi")), guishi_pre_repair - 3.0), "修复扣 3 诡石")
+	check(bool(fire.call("is_alive", "f1")), "修复后重新亮起")
 
 	print("=== 事件链路：诡火熄灭被订阅者收到 ===")
 	var game2 := make_game_basic()

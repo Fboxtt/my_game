@@ -6,9 +6,16 @@ extends Module
 ## 燃料耗尽则光圈熄灭。
 ##
 ## 对外能力（服务名见 core/services.gd）：
-##   - is_safe(pos) -> bool        某位置是否在任意光圈内
-##   - add_fuel(fire_id, amount)   加燃料（超出容量部分丢弃）
-##   - radius_of(fire_id) -> float 当前安全半径，熄灭返回 0
+##   - is_safe(pos) -> bool          某位置是否在任意光圈内
+##   - add_fuel(fire_id, amount)     加燃料（超出容量部分丢弃）；损坏的火只存燃料不重燃
+##   - radius_of(fire_id) -> float   当前安全半径，熄灭返回 0
+##   - is_damaged(fire_id) -> bool   是否已损坏（熄灭即损坏，原著设定）
+##   - repair_fire(fire_id) -> bool  花诡石修复并重燃
+##   - repair_cost_of(fire_id) -> float 修复花费
+##   - damage_reason_of(fire_id) -> String 熄灭原因
+##
+## 熄灭 = 损坏：不能靠加燃料复活，必须花钱修复。玩家投进去的燃料会存着，
+## 修复后立刻能用，避免误操作浪费资源。
 ##
 ## 发出事件：fire.fuelChanged / fire.radiusChanged / fire.extinguished
 ## 订阅事件：building.placed / building.upgraded
@@ -26,7 +33,8 @@ var _brightness_floor: float = 0.5
 
 ## 诡火状态：id -> { "pos": Vector3, "level": int, "fuel": float, "capacity": float,
 ##                  "burn": float, "radius": float, "alive": bool, "radiusMul": float,
-##                  "brightness": float }
+##                  "brightness": float, "damaged": bool, "extinguishReason": String,
+##                  "repairCost": float, "repairFuelRatio": float }
 var fires: Dictionary = {}
 
 
@@ -54,12 +62,8 @@ func tick(dt: float) -> void:
 		var capacity := float(f["capacity"])
 		if fuel <= 0.0:
 			f["fuel"] = 0.0
-			f["alive"] = false
-			f["radius"] = 0.0
-			f["brightness"] = 0.0
+			_extinguish(f, id, "burnt_out")
 			game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": id, "fuel": 0.0, "capacity": capacity})
-			game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": id, "radius": 0.0})
-			game.bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": id})
 			continue
 		f["fuel"] = fuel
 		# 半径随燃料线性收缩到 0：燃料越少光圈越小，制造"燃料不足"的压迫感
@@ -103,15 +107,51 @@ func add_fuel(fire_id: String, amount: float) -> float:
 	var before := float(f["fuel"])
 	var after := minf(before + amount, capacity)
 	f["fuel"] = after
-	# 加燃料可以重新点燃已熄灭的诡火
-	if not bool(f["alive"]) and after > 0.0:
+	# 原著：熄灭即损坏。损坏的火加燃料只是"存着"，不会自己重燃，必须修复。
+	# 没损坏时（例如被抽干前的正常续命）加燃料才直接重燃。
+	if not bool(f["damaged"]) and not bool(f["alive"]) and after > 0.0:
 		f["alive"] = true
 	var added := after - before
-	f["radius"] = float(f["fullRadius"]) * clampf(after / capacity, 0.0, 1.0)
-	_refresh_brightness(f)
+	if bool(f["damaged"]):
+		# 损坏态：光圈与亮度保持 0，等修复后再按存着的燃料点亮
+		f["radius"] = 0.0
+		f["brightness"] = 0.0
+	else:
+		f["radius"] = float(f["fullRadius"]) * clampf(after / capacity, 0.0, 1.0)
+		_refresh_brightness(f)
 	game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": fire_id, "fuel": after, "capacity": capacity})
 	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": fire_id, "radius": float(f["radius"])})
 	return added
+
+
+## 修复损坏的诡火并重燃。走 economy.spend() 扣诡石，失败则不修、不发事件。
+## 修复后至少恢复到 repairFuelRatio 的燃料，避免"修了还是黑的"死局。
+## 玩家此前投进去的燃料会保留，所以修复后通常比最低值更高。
+func repair_fire(fire_id: String) -> bool:
+	if not fires.has(fire_id):
+		return false
+	var f: Dictionary = fires[fire_id]
+	if not bool(f["damaged"]):
+		return false
+	var cost := float(f["repairCost"])
+	var eco: Object = game.call("service", Services.ECONOMY)
+	if eco != null and not bool(eco.call("spend", cost)):
+		return false
+	if eco == null:
+		# 单模块自测没有经济服务：只验证修复状态机，跳过扣费
+		pass
+	f["damaged"] = false
+	f["extinguishReason"] = ""
+	var capacity := float(f["capacity"])
+	var min_fuel := capacity * float(f["repairFuelRatio"])
+	var fuel := maxf(float(f["fuel"]), min_fuel)
+	f["fuel"] = fuel
+	f["alive"] = fuel > 0.0
+	f["radius"] = float(f["fullRadius"]) * clampf(fuel / maxf(capacity, 0.0001), 0.0, 1.0)
+	_refresh_brightness(f)
+	game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": fire_id, "fuel": fuel, "capacity": capacity})
+	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": fire_id, "radius": float(f["radius"])})
+	return true
 
 
 ## 抽走燃料（诡物攻击诡火时用）。燃料归零则熄灭。返回实际抽走的量。
@@ -131,11 +171,7 @@ func drain_fuel(fire_id: String, amount: float) -> float:
 	var old_radius := float(f["radius"])
 	game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": fire_id, "fuel": after, "capacity": capacity})
 	if after <= 0.0:
-		f["alive"] = false
-		f["radius"] = 0.0
-		f["brightness"] = 0.0
-		game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": fire_id, "radius": 0.0})
-		game.bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": fire_id})
+		_extinguish(f, fire_id, "drained")
 		return before
 	f["radius"] = float(f["fullRadius"]) * clampf(after / capacity, 0.0, 1.0)
 	_refresh_brightness(f)
@@ -189,6 +225,27 @@ func is_alive(fire_id: String) -> bool:
 	return bool(f["alive"])
 
 
+## 诡火是否已损坏（熄灭即损坏）。
+func is_damaged(fire_id: String) -> bool:
+	if not fires.has(fire_id):
+		return false
+	return bool((fires[fire_id] as Dictionary)["damaged"])
+
+
+## 熄灭原因：burnt_out / drained / pounced / drowned / bolted / 空（未熄灭）。
+func damage_reason_of(fire_id: String) -> String:
+	if not fires.has(fire_id):
+		return ""
+	return str((fires[fire_id] as Dictionary)["extinguishReason"])
+
+
+## 修复花费。
+func repair_cost_of(fire_id: String) -> float:
+	if not fires.has(fire_id):
+		return 0.0
+	return float((fires[fire_id] as Dictionary)["repairCost"])
+
+
 ## 所有诡火 id。
 func fire_ids() -> Array[String]:
 	var result: Array[String] = []
@@ -233,6 +290,17 @@ func upgrade(fire_id: String, new_level: int) -> bool:
 
 
 # ---------- 内部 ----------
+
+## 统一熄灭入口：置损坏态、记原因、清光圈与亮度、发事件。
+func _extinguish(f: Dictionary, id: String, reason: String) -> void:
+	f["alive"] = false
+	f["radius"] = 0.0
+	f["brightness"] = 0.0
+	f["damaged"] = true
+	f["extinguishReason"] = reason
+	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": id, "radius": 0.0})
+	game.bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": id})
+
 
 func _on_building_placed(payload: Dictionary) -> void:
 	if str(payload.get("defId", "")) != DEF_ID:
@@ -280,6 +348,10 @@ func _place(id: String, pos: Vector3, level: int) -> void:
 		"alive": false,
 		"radiusMul": 1.0,
 		"brightness": 0.0,
+		"damaged": false,
+		"extinguishReason": "",
+		"repairCost": 0.0,
+		"repairFuelRatio": 0.15,
 	}
 	fires[id] = f
 	_apply_stats(f, stats, false)
@@ -301,15 +373,22 @@ func _apply_stats(f: Dictionary, stats: Dictionary, keep_ratio: bool) -> void:
 		radius *= float(mods.get("radiusMul", 1.0))
 	f["capacity"] = capacity
 	f["burn"] = float(stats.get("burnPerSec", 0.2))
+	f["repairCost"] = float(stats.get("repairCost", 3.0))
+	f["repairFuelRatio"] = clampf(float(stats.get("repairFuelRatio", 0.15)), 0.0, 1.0)
 	f["fullRadius"] = radius
 	if keep_ratio and old_capacity > 0.0:
 		# 升级后按原比例换算燃料，避免升级瞬间光圈跳变
 		f["fuel"] = clampf(old_fuel / old_capacity, 0.0, 1.0) * capacity
 	else:
 		f["fuel"] = capacity
-	f["alive"] = float(f["fuel"]) > 0.0
-	f["radius"] = radius * clampf(float(f["fuel"]) / capacity, 0.0, 1.0)
-	_refresh_brightness(f)
+	# 损坏态不会因升级/加燃料而复活——只有 repair_fire 能修复（原著：熄灭即损坏）
+	f["alive"] = float(f["fuel"]) > 0.0 and not bool(f["damaged"])
+	if bool(f["damaged"]):
+		f["radius"] = 0.0
+		f["brightness"] = 0.0
+	else:
+		f["radius"] = radius * clampf(float(f["fuel"]) / capacity, 0.0, 1.0)
+		_refresh_brightness(f)
 
 
 ## 亮度 = 该等级满亮度 × (亮度地板 + (1-地板) × 燃料比例)。

@@ -164,6 +164,15 @@ func _view_checks() -> void:
 	check(int(main.get("_restart_confirm_deadline")) == 0, "确认超时后状态复位")
 	check(restart_btn != null and restart_btn.text == "重启游戏", "确认超时后按钮文字还原")
 
+	# 修复按钮：诡火完好时禁用，文字带修复价
+	var repair_btn: Button = hud_label("btn_repair") as Button
+	check(repair_btn != null, "HUD 有修复诡火按钮")
+	check(repair_btn != null and repair_btn.disabled, "诡火完好时修复按钮禁用")
+	check(repair_btn != null and repair_btn.text.contains("诡石"), "修复按钮显示花费")
+	main.call("_on_repair_fire")
+	var hint: Label = main.get("_hint") as Label
+	check(hint != null and hint.text.contains("没坏"), "完好的火点修复给出提示")
+
 
 func _input_checks() -> void:
 	_view_checks()

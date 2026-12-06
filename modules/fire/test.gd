@@ -13,6 +13,7 @@ func _run() -> void:
 	_test_ignores_other_buildings()
 	_test_upgrade()
 	_test_drain()
+	_test_repair_cost()
 	_test_brightness()
 
 
@@ -81,11 +82,21 @@ func _test_extinguish_and_reignite() -> void:
 	check(not bool(fire.call("is_alive", "f1")), "燃料烧尽后熄灭")
 	check(is_equal_approx(float(fire.call("radius_of", "f1")), 0.0), "熄灭后半径为 0")
 	check(not bool(fire.call("is_safe", Vector3.ZERO)), "熄灭后原点也不安全")
+	check(bool(fire.call("is_damaged", "f1")), "熄灭即损坏（原著设定）")
+	check(str(fire.call("damage_reason_of", "f1")) == "burnt_out", "熄灭原因记为燃尽")
 
-	print("=== 诡火：重新点燃 ===")
+	print("=== 诡火：损坏后加燃料不重燃 ===")
 	var added := float(fire.call("add_fuel", "f1", 10.0))
-	check(is_equal_approx(added, 10.0), "加 10 燃料")
-	check(bool(fire.call("is_alive", "f1")), "加燃料后重新亮起")
+	check(is_equal_approx(added, 10.0), "加 10 燃料（存着）")
+	check(not bool(fire.call("is_alive", "f1")), "损坏的火加燃料不会自己亮起")
+	check(is_equal_approx(float(fire.call("radius_of", "f1")), 0.0), "损坏时半径仍为 0")
+
+	print("=== 诡火：修复后重燃 ===")
+	check(bool(fire.call("repair_fire", "f1")), "修复成功")
+	check(not bool(fire.call("is_damaged", "f1")), "修复后不再损坏")
+	check(str(fire.call("damage_reason_of", "f1")).is_empty(), "修复后原因清空")
+	check(bool(fire.call("is_alive", "f1")), "修复后重新亮起")
+	check(is_equal_approx(float(fire.call("fuel_of", "f1")), 10.0), "存着的燃料保留")
 	check(float(fire.call("radius_of", "f1")) > 0.0, "重新亮起后有半径")
 
 	print("=== 诡火：容量上限 ===")
@@ -217,7 +228,8 @@ func _test_brightness() -> void:
 	check(is_equal_approx(float(fire.call("brightness_of", "f1")), 0.0), "熄灭后亮度 0")
 
 	fire.call("add_fuel", "f1", 30.0)
-	check(is_equal_approx(float(fire.call("brightness_of", "f1")), 1.0), "重新点燃恢复亮度 1")
+	fire.call("repair_fire", "f1")
+	check(is_equal_approx(float(fire.call("brightness_of", "f1")), 1.0), "修复重燃恢复亮度 1")
 	check(bool(fire.call("upgrade", "f1", 2)), "升到 2 级")
 	check(is_equal_approx(float(fire.call("brightness_of", "f1")), 2.0), "2 级满燃料亮度 2")
 	check(bool(fire.call("upgrade", "f1", 3)), "升到 3 级")
@@ -227,6 +239,7 @@ func _test_brightness() -> void:
 	print("=== 诡火：低燃料时亮度降档 ===")
 	fire.call("drain_fuel", "f1", 999.0)
 	fire.call("add_fuel", "f1", 20.0)  # 3 级容量 200，10% 燃料
+	fire.call("repair_fire", "f1")
 	var low := float(fire.call("brightness_of", "f1"))
 	check(low > 1.5 and low < 3.0, "3 级低燃料亮度降到 %.2f（仍能挡 1 阶）" % low)
 	check(int(floorf(low)) == 1, "低燃料时威慑档位掉到 1")
@@ -262,3 +275,33 @@ func _test_drain() -> void:
 	fire.call("add_fuel", "f1", 10.0)
 	check(is_equal_approx(float(fire.call("drain_fuel", "f1", -5.0)), 0.0), "负数无效")
 	check(is_equal_approx(float(fire.call("drain_fuel", "f1", 0.0)), 0.0), "0 无效")
+
+
+func _test_repair_cost() -> void:
+	print("=== 诡火：修复成本与假经济服务 ===")
+	var fire_mod := FireModule.new()
+	var eco := FakeEconomy.new()
+	eco.guishi = 2.0  # 不够 1 级修复价 3
+	var game := make_game([fire_mod], {"economy": eco})
+	var fire: Object = game.call("service", Services.FIRE)
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
+	})
+	check(is_equal_approx(float(fire.call("repair_cost_of", "f1")), 3.0), "1 级修复价 3（与建造价对齐）")
+
+	fire.call("drain_fuel", "f1", 999.0)
+	check(bool(fire.call("is_damaged", "f1")), "抽干后损坏")
+	check(not bool(fire.call("repair_fire", "f1")), "诡石不足时修复失败")
+	check(bool(fire.call("is_damaged", "f1")), "修复失败后仍损坏")
+	check(is_equal_approx(float(eco.call("get_guishi")), 2.0), "修复失败不扣钱")
+
+	eco.call("add", 2.0)
+	check(bool(fire.call("repair_fire", "f1")), "凑够 4 诡石后修复成功")
+	check(is_equal_approx(float(eco.call("get_guishi")), 1.0), "修复扣 3 诡石")
+	check(bool(fire.call("is_alive", "f1")), "修复后重新亮起")
+	# 修复保底燃料：1 级容量 30 × 15% = 4.5
+	check(float(fire.call("fuel_of", "f1")) >= 4.5, "修复后至少 15% 燃料，不会修了还是黑的")
+	check(not bool(fire.call("repair_fire", "f1")), "完好的火不能重复修复")
+
+	bus().call("emit", Events.BUILDING_UPGRADED, {"id": "f1", "defId": "fire", "level": 3})
+	check(is_equal_approx(float(fire.call("repair_cost_of", "f1")), 50.0), "3 级修复价 50")
