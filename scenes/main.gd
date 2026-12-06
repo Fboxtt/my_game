@@ -46,7 +46,7 @@ var _hint: Label
 var _hud_scroll: ScrollContainer
 ## 分辨率下拉
 var _resolution_option: OptionButton
-var _resolution_index: int = 1
+var _resolution_index: int = 3
 var _display_cfg: Dictionary = {}
 
 ## 相机：角度固定（pitch/yaw 不变），缩放只沿视线推拉距离
