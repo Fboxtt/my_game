@@ -42,6 +42,22 @@ var hud: Dictionary = {}
 var settlement: Dictionary = {}
 ## 面板底部的一行提示（操作结果）
 var _hint: Label
+## HUD 滚动容器：内容超出视口时滚动，按钮不会被挤出屏幕
+var _hud_scroll: ScrollContainer
+## 分辨率下拉
+var _resolution_option: OptionButton
+var _resolution_index: int = 1
+var _display_cfg: Dictionary = {}
+
+## 相机：角度固定（pitch/yaw 不变），缩放只沿视线推拉距离
+var _cam_target: Vector3 = Vector3.ZERO
+var _cam_pitch: float = 0.0
+var _cam_yaw: float = 0.0
+var _cam_dist: float = 66.0
+var _cam_base_dist: float = 66.0
+var _zoom_min: float = 24.0
+var _zoom_max: float = 132.0
+var _zoom_step: float = 0.88
 
 ## 建造交互状态
 ## 当前放置的建筑 defId（arrow_tower / spike），为空表示普通操作模式
@@ -159,6 +175,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key.pressed and key.keycode == KEY_ESCAPE and not _place_def.is_empty():
 			_cancel_place()
 			return
+		if key.pressed and (key.keycode == KEY_EQUAL or key.keycode == KEY_KP_ADD):
+			_zoom_by(_zoom_step)
+			get_viewport().set_input_as_handled()
+			return
+		if key.pressed and (key.keycode == KEY_MINUS or key.keycode == KEY_KP_SUBTRACT):
+			_zoom_by(1.0 / _zoom_step)
+			get_viewport().set_input_as_handled()
+			return
 		if _is_move_key(key.keycode):
 			if key.pressed:
 				_held_move_keys[key.keycode] = true
@@ -169,6 +193,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton):
 		return
 	var mb: InputEventMouseButton = event
+	# 滚轮只缩放视野，不当作地面点击（放置模式也不消费）
+	if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+		_zoom_by(_zoom_step)
+		get_viewport().set_input_as_handled()
+		return
+	if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		_zoom_by(1.0 / _zoom_step)
+		get_viewport().set_input_as_handled()
+		return
 	if not mb.pressed:
 		return
 	# 放置模式优先消费左右键：左键落地，右键取消（不抛夹）
@@ -206,8 +239,18 @@ func _build_scene() -> void:
 	add_child(sun)
 	add_child(world_env)
 
-	# 相机
+	# 相机：角度固定，只记下参数供缩放时重算位置
 	cam = SceneBuilder.create_camera(style)
+	var cam_cfg: Dictionary = style.get("camera", {})
+	var target: Array = cam_cfg.get("target", [0, 0, 0])
+	_cam_target = Vector3(float(target[0]), float(target[1]), float(target[2]))
+	_cam_pitch = deg_to_rad(float(cam_cfg.get("pitchDeg", 52.0)))
+	_cam_yaw = deg_to_rad(float(cam_cfg.get("yawDeg", 0.0)))
+	_cam_base_dist = float(cam_cfg.get("distance", 66.0))
+	_cam_dist = _cam_base_dist
+	_zoom_min = maxf(4.0, float(cam_cfg.get("zoomMin", _cam_base_dist * 0.4)))
+	_zoom_max = maxf(_zoom_min + 1.0, float(cam_cfg.get("zoomMax", _cam_base_dist * 2.0)))
+	_zoom_step = clampf(float(cam_cfg.get("zoomStep", 0.88)), 0.5, 0.99)
 	add_child(cam)
 	cam.make_current()
 
@@ -221,6 +264,29 @@ func _build_scene() -> void:
 		var asset_id := str(player.call("get_asset_id"))
 		var p: Vector3 = player.call("position")
 		actors.setup_player(asset_id, p)
+
+
+## 固定视角缩放：只改沿视线的距离，pitch/yaw 与目标点保持不变。
+func _apply_camera_zoom() -> void:
+	if cam == null:
+		return
+	var offset := Vector3(
+		sin(_cam_yaw) * cos(_cam_pitch) * _cam_dist,
+		sin(_cam_pitch) * _cam_dist,
+		cos(_cam_yaw) * cos(_cam_pitch) * _cam_dist
+	)
+	cam.look_at_from_position(_cam_target + offset, _cam_target, Vector3.UP)
+
+
+## factor < 1 放大（相机靠近），> 1 缩小。范围来自 style.json。
+func _zoom_by(factor: float) -> void:
+	var next := clampf(_cam_dist * factor, _zoom_min, _zoom_max)
+	if is_equal_approx(next, _cam_dist):
+		return
+	_cam_dist = next
+	_apply_camera_zoom()
+	var pct := int(round(100.0 * _cam_base_dist / maxf(_cam_dist, 0.01)))
+	_set_hint("视野 %d%%（滚轮 / +/- 缩放）" % pct)
 
 
 func _load_style() -> Dictionary:
@@ -539,12 +605,26 @@ func _build_hud() -> void:
 	add_child(layer)
 
 	var panel := PanelContainer.new()
-	panel.position = Vector2(16, 16)
+	panel.name = "HudPanel"
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	panel.offset_left = 16
+	panel.offset_top = 16
 	layer.add_child(panel)
 
+	# 内容比屏幕高时滚动，保证底部操作按钮永远够得着
+	var scroll := ScrollContainer.new()
+	scroll.name = "HudScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = true
+	panel.add_child(scroll)
+	_hud_scroll = scroll
+	hud["hud_scroll"] = scroll
+
 	var vbox := VBoxContainer.new()
+	vbox.name = "HudRows"
 	vbox.custom_minimum_size = Vector2(260, 0)
-	panel.add_child(vbox)
+	scroll.add_child(vbox)
 
 	hud["day"] = _add_row(vbox, "天数")
 	hud["phase"] = _add_row(vbox, "时段")
@@ -607,6 +687,39 @@ func _build_hud() -> void:
 	_hint.modulate = Color(1, 1, 1, 0.75)
 	vbox.add_child(_hint)
 
+	# 视野与分辨率：固定角度，只缩放；分辨率预设来自 data/config/display.json
+	var sep4 := HSeparator.new()
+	vbox.add_child(sep4)
+	var view_row := HBoxContainer.new()
+	vbox.add_child(view_row)
+	var zoom_out := _add_button(view_row, "-", func() -> void: _zoom_by(1.0 / _zoom_step))
+	zoom_out.custom_minimum_size = Vector2(34, 0)
+	var zoom_in := _add_button(view_row, "+", func() -> void: _zoom_by(_zoom_step))
+	zoom_in.custom_minimum_size = Vector2(34, 0)
+	_display_cfg = game.data().call("cfg", "display")
+	var presets: Array = _display_cfg.get("presets", [])
+	_resolution_option = OptionButton.new()
+	_resolution_option.custom_minimum_size = Vector2(150, 0)
+	for entry: Dictionary in presets:
+		_resolution_option.add_item(str(entry.get("label", "?")))
+	if not presets.is_empty() and DisplayServer.get_name() != "headless":
+		var saved_cfg := ConfigFile.new()
+		if saved_cfg.load("user://display.cfg") == OK:
+			var saved := int(saved_cfg.get_value("display", "preset", _resolution_index))
+			if saved >= 0 and saved < presets.size():
+				_resolution_index = saved
+	_resolution_option.selected = _resolution_index
+	_resolution_option.item_selected.connect(_on_resolution_selected)
+	view_row.add_child(_resolution_option)
+	hud["resolution"] = _resolution_option
+	hud["btn_zoom_in"] = zoom_in
+	hud["btn_zoom_out"] = zoom_out
+
+	get_viewport().size_changed.connect(_layout_hud)
+	_layout_hud()
+	if not presets.is_empty() and DisplayServer.get_name() != "headless":
+		apply_resolution(_resolution_index)
+
 
 func _build_settlement() -> void:
 	var layer := CanvasLayer.new()
@@ -661,6 +774,43 @@ func _add_button(parent: Control, text: String, handler: Callable) -> Button:
 func _set_hint(text: String) -> void:
 	if _hint != null:
 		_hint.text = text
+
+
+## 视口变化时重排：滚动区高度 = 视口高度 - 上下留白，底部按钮不会被挤出去。
+func _layout_hud() -> void:
+	if _hud_scroll == null:
+		return
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var h := maxf(220.0, vp.y - 32.0)
+	_hud_scroll.custom_minimum_size = Vector2(292, h)
+
+
+func _on_resolution_selected(index: int) -> void:
+	apply_resolution(index)
+
+
+## 运行时切换分辨率；全屏预设的 width/height 为 0。
+## headless 下不碰真实窗口，只更新状态，方便自动化断言。
+func apply_resolution(index: int) -> void:
+	var presets: Array = _display_cfg.get("presets", [])
+	if index < 0 or index >= presets.size():
+		return
+	_resolution_index = index
+	var preset: Dictionary = presets[index]
+	var w := int(preset.get("width", 0))
+	var h := int(preset.get("height", 0))
+	if DisplayServer.get_name() != "headless":
+		var win := get_window()
+		if w <= 0 or h <= 0:
+			win.mode = Window.MODE_FULLSCREEN
+		else:
+			win.mode = Window.MODE_WINDOWED
+			win.size = Vector2i(w, h)
+		var saved_cfg := ConfigFile.new()
+		saved_cfg.set_value("display", "preset", index)
+		saved_cfg.save("user://display.cfg")
+	_layout_hud()
+	_set_hint("分辨率：%s" % str(preset.get("label", "?")))
 
 
 func _refresh_hud() -> void:

@@ -116,7 +116,42 @@ func _physics_process(_delta: float) -> void:
 			get_tree().quit(1 if fails > 0 else 0)
 
 
+func _view_checks() -> void:
+	print("=== 主场景：视野与分辨率 ===")
+	var scroll: Variant = hud_label("hud_scroll")
+	check(scroll is ScrollContainer, "HUD 有滚动容器")
+	check((scroll as ScrollContainer).custom_minimum_size.y > 0, "滚动区高度跟随视口")
+	var cam: Camera3D = main.get("cam")
+	check(cam != null, "相机存在")
+	var dist_before: float = float(main.get("_cam_dist"))
+	var pitch: float = float(main.get("_cam_pitch"))
+	var pos_before: Vector3 = cam.global_position
+
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	main.call("_unhandled_input", wheel)
+	check(float(main.get("_cam_dist")) < dist_before, "滚轮向上拉近视野")
+	check(not cam.global_position.is_equal_approx(pos_before), "相机位置随缩放改变")
+	var dir: Vector3 = (main.get("_cam_target") as Vector3) - cam.global_position
+	check(is_equal_approx(asin(clampf(dir.normalized().y, -1.0, 1.0)), -pitch),
+		"缩放后俯仰角不变（固定视角）")
+
+	var key := InputEventKey.new()
+	key.keycode = KEY_MINUS
+	key.pressed = true
+	main.call("_unhandled_input", key)
+	check(is_equal_approx(float(main.get("_cam_dist")), dist_before), "减号键还原视野距离")
+
+	var option: OptionButton = hud_label("resolution")
+	check(option != null and option.item_count == 5, "分辨率下拉有 5 个预设")
+	main.call("apply_resolution", 2)
+	check(int(main.get("_resolution_index")) == 2, "切换分辨率后状态更新")
+	main.call("apply_resolution", 1)
+
+
 func _input_checks() -> void:
+	_view_checks()
 	print("=== 主场景：输入 ===")
 	var hit: Variant = main.call("_pick_ground", Vector2(640, 360))
 	check(hit != null and hit is Vector3, "屏幕点能投到地面")
