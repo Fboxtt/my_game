@@ -1,50 +1,59 @@
 {
-  "version": 1,
+  "version": 2,
   "description": "协作规则：谁可以改哪些路径、提交该怎么标注。默认拒绝——没在这里列出的路径，只有总控（integration）能改。",
+  "engine": "godot-4.5",
   "mainBranch": "main",
   "branchPrefix": "agent/",
   "owners": {
     "integration": ["**"],
     "fire": ["modules/fire/**"],
     "daynight": ["modules/daynight/**"],
-    "build": ["modules/build/**"],
     "economy": ["modules/economy/**"],
+    "build": ["modules/build/**"],
     "monsters": ["modules/monsters/**"],
     "waves": ["modules/waves/**"],
     "render": ["render/**"],
     "assets": ["assets/**"],
     "data": ["data/**"]
   },
-  "anyone": ["proposals/**"],
-  "generated": ["package-lock.json"],
-  "note": "generated 里的文件由工具重新生成，工作区里的改动不计入越界；但提交里带上它们仍然会被拦。",
+  "anyone": ["proposals/**", "worldbook/**"],
+  "generated": [".godot/**", "*.import", "*.uid"],
+  "note": "generated 里的文件由 Godot 自动生成，不计入越界。",
   "eventOwners": {
-    "time.tick": "core",
-    "time.phaseChanged": "daynight",
-    "entity.added": "integration",
-    "entity.removed": "integration",
     "building.placed": "build",
     "building.upgraded": "build",
-    "building.destroyed": "build",
+    "building.removed": "build",
     "fire.fuelChanged": "fire",
     "fire.radiusChanged": "fire",
     "fire.extinguished": "fire",
-    "monster.spawned": "monsters",
-    "monster.killed": "monsters",
-    "wave.started": "waves",
-    "wave.ended": "waves",
+    "phase.changed": "daynight",
+    "day.started": "daynight",
+    "night.started": "daynight",
     "resource.changed": "economy",
     "trap.thrown": "economy",
     "trap.sprung": "economy",
     "trap.reeled": "economy",
     "trap.cleared": "economy",
-    "trap.expired": "economy"
+    "trap.expired": "economy",
+    "monster.spawned": "monsters",
+    "monster.killed": "monsters",
+    "wave.started": "waves",
+    "wave.ended": "waves",
+    "game.started": "core",
+    "game.over": "core"
+  },
+  "serviceOwners": {
+    "fire": "fire",
+    "economy": "economy",
+    "trap": "economy",
+    "build": "build",
+    "waves": "waves"
   },
   "commits": {
-    "pattern": "^(module|global|fix)\\(([a-z0-9_-]+)\\): .{4,}$",
+    "pattern": "^(module|global|fix|data|asset)\\(([a-z0-9_-]+)\\): .{4,}$",
     "types": {
       "module": {
-        "meaning": "模块修改：新增或调整自己模块的功能与内容",
+        "meaning": "模块修改：新增或调整自己模块的功能",
         "scopeMustBeOwner": true,
         "onlyOwner": null
       },
@@ -53,21 +62,29 @@
         "scopeMustBeOwner": true,
         "onlyOwner": null
       },
+      "data": {
+        "meaning": "数值与内容：只改 data/ 下的 JSON",
+        "scopeMustBeOwner": true,
+        "onlyOwner": null
+      },
+      "asset": {
+        "meaning": "美术资产：只换模型、贴图、风格参数",
+        "scopeMustBeOwner": true,
+        "onlyOwner": null
+      },
       "global": {
-        "meaning": "总体修改：契约、核心、工具、根配置、入口、集成测试等跨模块内容",
+        "meaning": "总体修改：契约、核心、工具、根配置、主场景、测试、文档等跨模块内容",
         "scopeMustBeOwner": false,
         "onlyOwner": "integration",
         "scopes": [
-          "contracts",
           "core",
           "tools",
           "config",
-          "app",
+          "scenes",
           "tests",
           "worldbook",
           "docs",
-          "deps",
-          "build"
+          "migrate"
         ]
       }
     }

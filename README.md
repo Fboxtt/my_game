@@ -2,143 +2,106 @@
 
 《我在永夜打造庇护所》同人 3D 生存游戏。逻辑是真 3D，相机角度固定（2.5D 观感）。
 
-> ## ⚠️ 技术栈已变更：迁移到 Godot
->
-> **本项目已决定改用 Godot 开发。** 下面这份文档描述的是**已废弃的 TypeScript + Three.js 方案**，其中的 `npm` 命令、目录结构、工具链均已删除，**不要照着执行**。
->
-> 保留它只是为了留存设计思路：数据驱动、契约冻结、目录即上下文边界、模块只走事件通信——这些原则与引擎无关，迁移到 Godot 时应当沿用。
->
-> **仍然有效的部分**：`worldbook/`（小说设定）、`data/**/*.json`（数值与内容）、`assets/manifest.json` + `assets/style.json`（资产清单与风格参数）。
->
-> 待办：按 Godot 的目录与资源体系重写本文件与 `AGENTS.md`。
-
-## 开发目的
-
-这个项目要**长期迭代**，并且由**多个 AI 并行开发**。所以架构优先解决三件事：
-
-1. **省 token**：目录即上下文边界。每个模块一份 `MODULE.md`，契约层极短且稳定，小说设定拆成 `worldbook/` 小文件，AI 只读它需要的那几十行。
-2. **多 AI 并行不打架**：一个仓库、一套代码，每个 AI 拿一个完整副本 + 独立分支；谁能改哪些路径由 `ownership.json` 声明，机器强制检查，越界就拒绝合并。
-3. **换内容不碰代码**：建筑、诡物、物品、地图是纯 JSON；美术靠 `assets/manifest.json` 映射，缺模型自动用占位体；数值不写死在逻辑里。
+**核心一句话**：黑夜降临，诡物肆虐，只有诡火的光圈内是安全的——守住火、攒诡石、建防线、扛过诡潮。
 
 ## 技术栈
 
-TypeScript（严格模式）+ Three.js + Vite，浏览器运行；Zod 做数据校验，Vitest 跑无头测试。逻辑按固定步长推进，和渲染帧率解耦，所以模拟是确定性的——AI 改完能自己跑测试和数值模拟验证，不用截图看。
+**Godot 4.5 + GDScript**，3D 渲染（Forward+）。数据驱动 + 固定步长模拟。
+
+之前用过 TypeScript + Three.js，代码已全部移除（见文末"历史"）。当前只有 Godot。
+
+## 开发目的
+
+这个项目要**长期迭代**。架构优先解决三件事：
+
+1. **省 token**：目录即上下文边界。每个模块一份 `MODULE.md`，契约层极短且稳定，小说设定拆成 `worldbook/` 小文件，AI 只读它需要的那几十行。
+2. **改内容不碰代码**：建筑、诡物、物品、地图是纯 JSON；美术靠 `assets/manifest.json` 映射，缺模型自动用占位体；数值不写死在逻辑里。
+3. **AI 能自己验证**：逻辑按固定步长推进、与渲染解耦，所以能无头跑测试和数值模拟——AI 改完自己跑，不用截图看。
 
 ## 快速开始
 
 ```bash
-npm ci               # 按 lock 安装依赖（不要用 npm install，它可能重写 lock）
-npm run dev          # 打开 http://localhost:5173/
-npm run check        # 全量校验：越界 + 提交规范 + 边界 + 契约 + 类型 + 测试
-npm run dashboard -- --serve    # 协同看板：http://localhost:4173/
+# 首次：刷新 Godot 的全局类缓存（新增 class_name 脚本后也要跑）
+godot --headless --path . --import
+
+# 全量校验（边界/契约 + 核心层 + 模块 + 集成）
+bash tools/check.sh
+
+# 只跑快速校验（跳过集成测试）
+bash tools/check.sh --fast
+
+# 运行游戏
+godot --path .
 ```
 
-## 仓库结构
+找不到 `godot` 时用环境变量指定：
 
-```
-contracts/     契约层：共享类型、事件定义、服务接口、数据 Schema（冻结，仅总控可改）
-core/          核心层：事件总线、世界、时钟、随机数、模块调度（冻结）
-modules/       玩法模块，一个模块一个 AI，各自带 MODULE.md 与自测
-  fire/          诡火安全圈、燃料、熄灭
-  daynight/      昼夜时段切换
-data/          纯内容 JSON：建筑、诡物、物品、地图、配置（自动发现，加文件即生效）
-assets/        美术：manifest 清单、style 风格参数、模型、占位体
-render/        Three.js 渲染层：只读世界状态，不写游戏数据
-app/           入口：组装数据、核心、模块、渲染
-tests/         集成测试：跨模块对不对得上
-tools/         总控脚本：校验、合并、看板、运行节点
-worldbook/     小说设定，按主题拆成小文件
-tasks/         任务单（总控派活用）
-proposals/     冻结区改动提案
+```bash
+GODOT=/h/tools/godot/Godot_v4.5.1-stable_win64_console.exe bash tools/check.sh
 ```
 
-模块之间**只通过事件总线通信**，事件清单在 `contracts/src/events.ts`；需要同步调用时用契约层登记的服务（`contracts/src/services.ts`）。
-
-## 多 AI 协同
-
-### 一个仓库，多个完整副本
+## 目录
 
 ```
-H:\game_self\
-├── integration\      main 分支 · 总控 AI：合并各分支、跑总测试、发布
-├── ai-fire\          agent/fire 分支 · 完整代码副本，可独立安装、测试、运行
-├── ai-daynight\      agent/daynight 分支
-├── ai-render\        agent/render 分支
-├── ai-assets\        agent/assets 分支
-└── ai-data\          agent/data 分支
+project.godot            Godot 项目配置（autoload：Bus / Data / Game）
+core/                    核心层 · 冻结区
+  events.gd              事件登记表（契约）
+  services.gd            服务登记表（契约）
+  module.gd              模块基类
+  event_bus.gd           事件总线（autoload）
+  data.gd                数据加载与校验（autoload）
+  game.gd                主控：装配模块、推进固定步长、服务登记（autoload）
+  clock.gd  rng.gd       时钟与确定性随机数
+modules/                 玩法模块 · 一个目录一个负责人
+  fire/                  诡火：安全圈、燃料、升级
+  daynight/              昼夜
+  economy/               诡石账本 + 捕兽夹
+render/                  3D 表现层：占位体工厂、场景构建（只读状态）
+scenes/                  主场景与 HUD
+data/                    纯 JSON 内容：建筑、诡物、地图、配置
+assets/                  manifest.json（ID→规格）、style.json（相机/光照）
+worldbook/               小说设定，按主题拆成 13 个小文件
+tests/                   core_test / modules_test / integration_test
+tools/                   check.gd（边界契约校验）、check.sh（一键全量）
+ownership.json           路径所有权（谁能改哪些目录）
+proposals/               契约变更提案
+tasks/                   任务单模板
 ```
 
-所有副本共用同一个远程仓库。每个副本都是完整一套代码，所以任何节点都能单独跑起来看效果。
+## 核心设计
 
-### 边界靠机器强制
+**数据是唯一事实源。** `data/**/*.json` 保留 JSON，**不转成 Godot Resource（.tres）**。理由：数值改动 diff 清晰、AI 填表成本最低、多人并行时冲突好解。校验在加载时做一次。
 
-`ownership.json` 声明每个节点能改的路径（默认拒绝）。三条自动检查：
+**模块之间只走事件或服务。** 模块不 import 别的模块，需要别人的能力就监听它发的事件，或取用 `core/services.gd` 里登记的服务。加新模块不用改老模块。
 
-- **越界检查**：`npm run check:ownership`，改到别人的路径直接报错
-- **提交规范**：`npm run verify:commits`，每条提交必须标注类型
-- **架构边界**：模块不许 import 别的模块，只许走事件和契约服务
+**逻辑不依赖渲染。** 模块只持有状态、不碰节点；`render/` 订阅事件、读世界状态，不写回游戏数据。所以能无头测试。
 
-### 提交类型（强制）
+**契约冻结。** `core/events.gd` 与 `core/services.gd` 只有总控能改，模块要改走 `proposals/` 提案。
 
-| 格式 | 用途 | 谁能提 |
+## 已实现
+
+| 模块 | 状态 | 说明 |
 |---|---|---|
-| `module(<模块名>): 描述` | 模块修改：功能或内容 | 该模块节点 |
-| `fix(<模块名>): 描述` | 修 bug | 该模块节点；总控可代修 |
-| `global(<范围>): 描述` | 总体修改：契约、核心、工具、配置、入口 | 只有总控 |
+| 诡火 | ✅ | 安全圈随燃料线性收缩、熄灭与重燃、3 级升级（保留燃料比例）、3 个升级词条数据已备 |
+| 昼夜 | ✅ | 白昼/黄昏/永夜三阶段，跨天事件 |
+| 诡石经济 | ✅ | 账本、击杀入账、余额守卫 |
+| 捕兽夹 | ✅ | 完整状态机：抛夹→咬钩→拉回→补刀，含超时落空、耐久损坏 |
+| 3D 表现 | ✅ | 占位体地形与建筑、固定相机、诡火点光源+地面光环、HUD |
 
-### 合并流程（总控）
+**已验证的数值事实**：捕兽夹单靠自身入不敷出（夹子造价 3，猴头鬼收益 1）。它不是赚钱手段，真正的收入要靠箭塔击杀和更高阶诡物——这条已写进集成测试，避免以后误调数值。
 
-```bash
-npm run sync            # 拉取所有分支
-npm run status          # 看每个节点领先多少、有没有越界和提交问题
-npm run merge -- --all  # 逐个合并 + 跑总测试，失败自动回滚该分支
-npm run publish         # 把 main 推到远端
-```
+## 下一步
 
-各节点 `git fetch origin main && git rebase origin/main` 拿到合并结果，继续开发。没有远程推送权限时（本机多副本），节点可以用 `git fetch local main && git rebase FETCH_HEAD`——`local` 远端指向本机的 integration 副本。
+1. **建造与升级树**：放置建筑、升级三选一、箭塔射击
+2. **诡潮与诡物 AI**：波次调度、诡物趋光、箭塔目标选择
+3. **农田与异宝**
 
-## 可视化看板
-
-```bash
-npm run dashboard              # 生成静态快照 dashboard/index.html
-npm run dashboard -- --serve   # 可交互：http://localhost:4173/
-```
-
-看板内容：节点状态（领先提交、改动文件、越界、提交问题、冲突风险）、模块功能（职责、发出/监听的事件、服务、契约兼容性、测试数）、兼容性问题汇总（事件断链、契约不兼容、资产缺失、合并冲突风险），以及事件与服务图谱。`--serve` 模式下可以直接在页面上运行任意节点、触发同步与合并。
-
-## 常用命令
-
-| 命令 | 作用 |
-|---|---|
-| `npm run check` | 全量校验，提交前必跑 |
-| `npm run check:fast` | 只查规则，跳过类型与测试 |
-| `npx vitest run modules/fire` | 只跑某个模块的测试 |
-| `npm run run -- fire dev` | 一键运行某个节点的副本（多节点可同时跑，端口自动分配） |
-| `npm run new-agent -- waves --paths "modules/waves/**"` | 新建一个节点 |
-| `npm run status` | 各节点状态与合并建议 |
-
-## 新增东西怎么加
-
-| 想加 | 做法 |
-|---|---|
-| 一个新模块 | 建 `modules/<名字>/`（`src/index.ts`、`tests/`、`MODULE.md`、`package.json`），别名自动扫描；在 `ownership.json` 登记所有权；`npm run new-agent -- <名字>` |
-| 一个新建筑 / 诡物 / 物品 | 往 `data/buildings` 等目录丢一个 JSON，自动发现并校验；资产 ID 要在 `assets/manifest.json` 登记 |
-| 换美术模型 | 改 `assets/manifest.json` 里对应 ID 的 `path`；规格（尺寸、朝向、锚点、动画名）也在那里，缺模型时自动用占位体 |
-| 整体换风格 | 改 `assets/style.json`（调色板、光照、雾、相机角度） |
-| 新事件 / 新服务 | 写 `proposals/` 提案，总控改契约并升版本号 |
-
-## 路线图
-
-小说前 20 章的最小闭环优先，之后按模块铺开：
-
-1. **已就绪**：诡火安全圈 + 燃料 + 熄灭；昼夜时段；固定相机 3D 渲染（占位体）；地图字符画生成地形
-2. **下一步**：诡石经济与捕兽夹、建造与升级树、诡潮波次与诡物 AI、农田与异宝
-3. **之后**：绞肉机立体防线（高打低）、养殖与工坊、NPC 站点与坊市、势力与战争
-
-设定细节查 `worldbook/`；完整剧情与游戏化提取见 `worldbook/00-总览.md`。
+美术到位后：把 `assets/manifest.json` 里对应条目的 `kind` 改成 `model` 并填 `file`，渲染层会优先加载真实模型，失败回退占位体——代码一行不用改。
 
 ## 参与开发
 
 先读 `AGENTS.md`（全局规则，一页读完），再读你要负责的 `MODULE.md`。
 
-给 AI 用的上手包在 `skills/yongye-game-dev/`：项目定位、三条硬规则、日常循环、常见任务、报错排查，加一份模块脚手架。也可以直接装到 WorkBuddy 里用（`H:/game_self/yongye-game-dev.zip`）。
+## 历史
+
+曾用 TypeScript + Three.js + Vite 实现（提交 `d320019` 之前）。因改用 Godot，代码与工具链已全部移除，保留 `worldbook/`、`data/**/*.json`、`assets/*.json` 与协作规则。完整历史在 GitHub `Fboxtt/my_game.git`，需要时 `git checkout d320019 -- <路径>` 取回。

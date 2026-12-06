@@ -1,0 +1,31 @@
+class_name Services
+## 服务登记表（契约层 · 冻结区）
+##
+## 模块之间除了事件，还可以通过"服务"取用对方的能力（同步调用）。
+## 服务名必须在这里登记，避免两个模块对同一个名字有不同理解。
+##
+## **只有总控能改这个文件。** 需要新服务就写提案（`proposals/`）。
+
+## 诡火：安全圈判定、加油、查半径
+const FIRE := "fire"
+
+## 经济：诡石账本
+const ECONOMY := "economy"
+
+## 捕兽夹：抛夹、拉回、补刀
+const TRAP := "trap"
+
+## 建造：放置与升级建筑
+const BUILD := "build"
+
+## 诡潮：波次调度
+const WAVES := "waves"
+
+
+## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES]
+
+
+## 服务名是否已登记。
+static func is_known(service_name: String) -> bool:
+	return ALL.has(service_name)

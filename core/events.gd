@@ -1,0 +1,92 @@
+class_name Events
+## 事件登记表（契约层 · 冻结区）
+##
+## 所有跨模块事件必须在这里登记。事件名是模块之间的约定，
+## 载荷字段是契约的一部分——改了会影响所有订阅者。
+##
+## **只有总控能改这个文件。** 模块需要新事件就写提案（`proposals/`）。
+##
+## 结构：事件名 -> 字段名数组。校验器按这里检查模块发出的载荷。
+
+## 建筑
+const BUILDING_PLACED := "building.placed"
+const BUILDING_UPGRADED := "building.upgraded"
+const BUILDING_REMOVED := "building.removed"
+
+## 诡火
+const FIRE_FUEL_CHANGED := "fire.fuelChanged"
+const FIRE_RADIUS_CHANGED := "fire.radiusChanged"
+const FIRE_EXTINGUISHED := "fire.extinguished"
+
+## 昼夜与天气
+const PHASE_CHANGED := "phase.changed"
+const DAY_STARTED := "day.started"
+const NIGHT_STARTED := "night.started"
+
+## 资源
+const RESOURCE_CHANGED := "resource.changed"
+
+## 捕兽夹
+const TRAP_THROWN := "trap.thrown"
+const TRAP_SPRUNG := "trap.sprung"
+const TRAP_REELED := "trap.reeled"
+const TRAP_CLEARED := "trap.cleared"
+const TRAP_EXPIRED := "trap.expired"
+
+## 诡物
+const MONSTER_SPAWNED := "monster.spawned"
+const MONSTER_KILLED := "monster.killed"
+
+## 诡潮
+const WAVE_STARTED := "wave.started"
+const WAVE_ENDED := "wave.ended"
+
+## 游戏流程
+const GAME_STARTED := "game.started"
+const GAME_OVER := "game.over"
+
+
+## 事件名 -> 载荷字段名数组。校验器据此检查。
+const DEFS: Dictionary = {
+	BUILDING_PLACED: ["id", "defId", "pos", "level"],
+	BUILDING_UPGRADED: ["id", "defId", "level"],
+	BUILDING_REMOVED: ["id"],
+
+	FIRE_FUEL_CHANGED: ["fireId", "fuel", "capacity"],
+	FIRE_RADIUS_CHANGED: ["fireId", "radius"],
+	FIRE_EXTINGUISHED: ["fireId"],
+
+	PHASE_CHANGED: ["phase", "day"],
+	DAY_STARTED: ["day"],
+	NIGHT_STARTED: ["day"],
+
+	RESOURCE_CHANGED: ["key", "value", "delta"],
+
+	TRAP_THROWN: ["id", "from", "to"],
+	TRAP_SPRUNG: ["id", "monsterKind"],
+	TRAP_REELED: ["id", "pos"],
+	TRAP_CLEARED: ["id", "guishi"],
+	TRAP_EXPIRED: ["id", "reason"],
+
+	MONSTER_SPAWNED: ["id", "kind", "pos"],
+	MONSTER_KILLED: ["id", "kind", "pos", "guishi"],
+
+	WAVE_STARTED: ["wave", "count"],
+	WAVE_ENDED: ["wave", "survived"],
+
+	GAME_STARTED: [],
+	GAME_OVER: ["reason"],
+}
+
+
+## 事件名是否已登记。
+static func is_known(event: String) -> bool:
+	return DEFS.has(event)
+
+
+## 某事件要求的所有字段名。
+static func fields_of(event: String) -> Array:
+	if not DEFS.has(event):
+		return []
+	var fields: Array = DEFS[event]
+	return fields

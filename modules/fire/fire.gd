@@ -1,0 +1,245 @@
+class_name FireModule
+extends Module
+## 诡火模块：安全圈、燃料消耗、升级。
+##
+## 核心规则（来自原著）：黑夜一到诡物肆虐，只有诡火光圈内是安全的。
+## 燃料耗尽则光圈熄灭。
+##
+## 对外能力（服务名见 core/services.gd）：
+##   - is_safe(pos) -> bool        某位置是否在任意光圈内
+##   - add_fuel(fire_id, amount)   加燃料（超出容量部分丢弃）
+##   - radius_of(fire_id) -> float 当前安全半径，熄灭返回 0
+##
+## 发出事件：fire.fuelChanged / fire.radiusChanged / fire.extinguished
+## 订阅事件：building.placed / building.upgraded
+##
+## 数值全部来自 `data/buildings/fire.json`，不写死在代码里。
+
+const DEF_ID := "fire"
+
+## 诡火状态：id -> { "pos": Vector3, "level": int, "fuel": float, "capacity": float,
+##                  "burn": float, "radius": float, "alive": bool, "radiusMul": float }
+var fires: Dictionary = {}
+
+
+func _init() -> void:
+	module_name = Services.FIRE
+
+
+func setup(game: Object) -> void:
+	super.setup(game)
+	game.register_service(Services.FIRE, self)
+	game.bus().call("on", Events.BUILDING_PLACED, _on_building_placed)
+	game.bus().call("on", Events.BUILDING_UPGRADED, _on_building_upgraded)
+
+
+func tick(dt: float) -> void:
+	var ids: Array = fires.keys()
+	for id: String in ids:
+		var f: Dictionary = fires[id]
+		if not bool(f["alive"]):
+			continue
+		var fuel := float(f["fuel"]) - float(f["burn"]) * dt
+		var capacity := float(f["capacity"])
+		if fuel <= 0.0:
+			f["fuel"] = 0.0
+			f["alive"] = false
+			f["radius"] = 0.0
+			game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": id, "fuel": 0.0, "capacity": capacity})
+			game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": id, "radius": 0.0})
+			game.bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": id})
+			continue
+		f["fuel"] = fuel
+		# 半径随燃料线性收缩到 0：燃料越少光圈越小，制造"燃料不足"的压迫感
+		var full_radius := float(f["fullRadius"])
+		var ratio := clampf(fuel / capacity, 0.0, 1.0)
+		var new_radius := full_radius * ratio
+		var old_radius := float(f["radius"])
+		f["radius"] = new_radius
+		game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": id, "fuel": fuel, "capacity": capacity})
+		# 半径变化超过 0.01 米才发事件，避免每步都刷
+		if absf(new_radius - old_radius) > 0.01:
+			game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": id, "radius": new_radius})
+
+
+# ---------- 对外服务 ----------
+
+## 该位置是否在任意诡火的安全圈内。
+func is_safe(pos: Vector3) -> bool:
+	for id: String in fires.keys():
+		var f: Dictionary = fires[id]
+		if not bool(f["alive"]):
+			continue
+		var center: Vector3 = f["pos"]
+		# 只比较水平距离：光圈是地面上的圆
+		var dx := pos.x - center.x
+		var dz := pos.z - center.z
+		if dx * dx + dz * dz <= float(f["radius"]) * float(f["radius"]):
+			return true
+	return false
+
+
+## 往指定诡火加燃料。超出容量的部分丢弃。返回实际加入的量。
+func add_fuel(fire_id: String, amount: float) -> float:
+	if not fires.has(fire_id):
+		return 0.0
+	var f: Dictionary = fires[fire_id]
+	if amount <= 0.0:
+		return 0.0
+	var capacity := float(f["capacity"])
+	var before := float(f["fuel"])
+	var after := minf(before + amount, capacity)
+	f["fuel"] = after
+	# 加燃料可以重新点燃已熄灭的诡火
+	if not bool(f["alive"]) and after > 0.0:
+		f["alive"] = true
+	var added := after - before
+	f["radius"] = float(f["fullRadius"]) * clampf(after / capacity, 0.0, 1.0)
+	game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": fire_id, "fuel": after, "capacity": capacity})
+	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": fire_id, "radius": float(f["radius"])})
+	return added
+
+
+## 指定诡火当前的安全半径。熄灭了返回 0。
+func radius_of(fire_id: String) -> float:
+	if not fires.has(fire_id):
+		return 0.0
+	var f: Dictionary = fires[fire_id]
+	if not bool(f["alive"]):
+		return 0.0
+	return float(f["radius"])
+
+
+## 指定诡火当前的燃料量。
+func fuel_of(fire_id: String) -> float:
+	if not fires.has(fire_id):
+		return 0.0
+	var f: Dictionary = fires[fire_id]
+	return float(f["fuel"])
+
+
+## 指定诡火的容量。
+func capacity_of(fire_id: String) -> float:
+	if not fires.has(fire_id):
+		return 0.0
+	var f: Dictionary = fires[fire_id]
+	return float(f["capacity"])
+
+
+## 诡火是否还亮着。
+func is_alive(fire_id: String) -> bool:
+	if not fires.has(fire_id):
+		return false
+	var f: Dictionary = fires[fire_id]
+	return bool(f["alive"])
+
+
+## 所有诡火 id。
+func fire_ids() -> Array[String]:
+	var result: Array[String] = []
+	for id: String in fires.keys():
+		result.append(id)
+	return result
+
+
+## 诡火位置。
+func pos_of(fire_id: String) -> Vector3:
+	if not fires.has(fire_id):
+		return Vector3.ZERO
+	var f: Dictionary = fires[fire_id]
+	var p: Vector3 = f["pos"]
+	return p
+
+
+## 诡火等级。
+func level_of(fire_id: String) -> int:
+	if not fires.has(fire_id):
+		return 0
+	var f: Dictionary = fires[fire_id]
+	return int(f["level"])
+
+
+## 升级诡火到指定等级。等级不高于当前则无变化。
+func upgrade(fire_id: String, new_level: int) -> bool:
+	if not fires.has(fire_id):
+		return false
+	var f: Dictionary = fires[fire_id]
+	var cur := int(f["level"])
+	if new_level <= cur:
+		return false
+	var stats := _stats_for(new_level)
+	if stats.is_empty():
+		return false
+	f["level"] = new_level
+	_apply_stats(f, stats, true)
+	game.bus().call("emit", Events.BUILDING_UPGRADED, {"id": fire_id, "defId": DEF_ID, "level": new_level})
+	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": fire_id, "radius": float(f["radius"])})
+	return true
+
+
+# ---------- 内部 ----------
+
+func _on_building_placed(payload: Dictionary) -> void:
+	if str(payload.get("defId", "")) != DEF_ID:
+		return
+	var id := str(payload.get("id", ""))
+	if id.is_empty():
+		return
+	var level := int(payload.get("level", 1))
+	var pos: Vector3 = payload.get("pos", Vector3.ZERO)
+	_place(id, pos, level)
+
+
+func _on_building_upgraded(payload: Dictionary) -> void:
+	if str(payload.get("defId", "")) != DEF_ID:
+		return
+	var id := str(payload.get("id", ""))
+	var level := int(payload.get("level", 1))
+	# 自己发的升级事件不重复处理
+	if fires.has(id) and int((fires[id] as Dictionary)["level"]) >= level:
+		return
+	upgrade(id, level)
+
+
+func _place(id: String, pos: Vector3, level: int) -> void:
+	var stats := _stats_for(level)
+	if stats.is_empty():
+		push_error("诡火 %d 级数据缺失，无法放置 %s" % [level, id])
+		return
+	var f := {
+		"pos": pos,
+		"level": level,
+		"fuel": 0.0,
+		"capacity": 0.0,
+		"burn": 0.0,
+		"fullRadius": 0.0,
+		"radius": 0.0,
+		"alive": false,
+		"radiusMul": 1.0,
+	}
+	fires[id] = f
+	_apply_stats(f, stats, false)
+	game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": id, "fuel": float(f["fuel"]), "capacity": float(f["capacity"])})
+	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": id, "radius": float(f["radius"])})
+
+
+## 应用某等级的属性。upgrade 时保留燃料比例。
+func _apply_stats(f: Dictionary, stats: Dictionary, keep_ratio: bool) -> void:
+	var old_capacity := float(f["capacity"])
+	var old_fuel := float(f["fuel"])
+	var capacity := float(stats.get("capacity", 30.0))
+	var radius := float(stats.get("radius", 5.0)) * float(f["radiusMul"])
+	f["capacity"] = capacity
+	f["burn"] = float(stats.get("burnPerSec", 0.2))
+	f["fullRadius"] = radius
+	if keep_ratio and old_capacity > 0.0:
+		# 升级后按原比例换算燃料，避免升级瞬间光圈跳变
+		f["fuel"] = clampf(old_fuel / old_capacity, 0.0, 1.0) * capacity
+	else:
+		f["fuel"] = capacity
+	f["alive"] = float(f["fuel"]) > 0.0
+	f["radius"] = radius * clampf(float(f["fuel"]) / capacity, 0.0, 1.0)
+
+
+func _stats_for(level: int) -> Dictionary:
+	return game.data().call("building_stats", DEF_ID, level)
