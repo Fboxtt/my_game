@@ -3,9 +3,9 @@
   "name": "诡物",
   "entry": "monsters.gd",
   "order": 50,
-  "contract": "1.2",
+  "contract": "1.3",
   "provides": ["monsters"],
-  "requires": ["fire"],
+  "requires": ["fire", "player", "nav"],
   "emits": [
     "monster.spawned",
     "monster.killed",

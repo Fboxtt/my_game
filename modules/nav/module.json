@@ -1,0 +1,12 @@
+{
+  "id": "nav",
+  "name": "网格寻路",
+  "entry": "nav.gd",
+  "order": 5,
+  "contract": "1.3",
+  "provides": ["nav"],
+  "requires": [],
+  "emits": [],
+  "subscribes": [],
+  "data": ["data/config/nav.json", "data/maps/site37.json"]
+}

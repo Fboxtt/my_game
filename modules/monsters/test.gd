@@ -11,6 +11,8 @@ func _run() -> void:
 	_test_clear_and_dawn()
 	_test_no_target()
 	_test_fire_choice()
+	_test_damage()
+	_test_attack_player()
 
 
 ## 造一个带假诡火（半径 5、中心在原点）和假经济的 Game。
@@ -152,6 +154,69 @@ func _test_no_target() -> void:
 	var p: Vector3 = monsters.call("pos_of", id)
 	check(is_equal_approx(p.x, 20.0), "无目标时不动")
 	check(str(monsters.call("state_of", id)) == "walk", "状态保持 walk")
+
+
+func _test_damage() -> void:
+	print("=== 诡物：受伤接口 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var eco: Object = game.call("service", Services.ECONOMY)
+	var killed: Array = []
+	var record := func(payload: Dictionary) -> void:
+		killed.append(str(payload.get("id", "")))
+	bus().call("on", Events.MONSTER_KILLED, record)
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(10, 0, 0)))
+
+	check(bool(monsters.call("damage", id, 5.0)), "damage 成功")
+	check(is_equal_approx(float(monsters.call("hp_of", id)), 15.0), "掉血 5")
+	check(killed.is_empty(), "没死不发击杀事件")
+	check(bool(monsters.call("damage", id, 20.0)), "致命伤害成功")
+	check(killed.size() == 1, "只发一次 monster.killed")
+	check(not bool(monsters.call("damage", id, 5.0)), "已死亡的对象再伤害返回 false")
+	check(killed.size() == 1, "重复伤害不重复发事件")
+	check(is_equal_approx(float(eco.call("get_guishi")), 11.0), "击杀诡石入账")
+
+
+func _test_attack_player() -> void:
+	print("=== 诡物：追击圈外玩家 ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0)
+	var player := FakePlayer.new()
+	player.place(Vector3(10, 0, 0))
+	player.set_safe(false)
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(), "player": player,
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(14, 0, 0)))
+	game.call("step", 0.1)
+	check(str(monsters.call("state_of", id)) == "chase", "附近玩家在圈外 → chase")
+	check((monsters.call("pos_of", id) as Vector3).x < 14.0, "朝玩家移动")
+	for i: int in range(20):
+		game.call("step", 0.1)
+	check(str(monsters.call("state_of", id)) == "hit", "贴上玩家 → hit")
+	check(player.damage_calls > 0, "调用了 player.damage")
+	check(player.hp() < 20.0, "玩家掉血")
+
+	print("=== 诡物：玩家躲进光圈后改回趋光 ===")
+	var hp_before: float = player.hp()
+	player.set_safe(true)
+	game.call("step", 0.1)
+	check(str(monsters.call("state_of", id)) != "chase", "玩家在圈内不追")
+	check(str(monsters.call("state_of", id)) != "hit", "玩家在圈内不打")
+	check(is_equal_approx(player.hp(), hp_before), "圈内玩家不掉血")
+	var pos_now: Vector3 = monsters.call("pos_of", id)
+	check(pos_now.x > 1.0, "诡物仍在趋光路上，没停在圈外发呆")
+
+	print("=== 诡物：玩家死亡后不再攻击 ===")
+	player.set_safe(false)
+	player.set_hp(0.1)
+	game.call("step", 0.1)
+	check(player.is_dead(), "玩家死亡")
+	var calls := player.damage_calls
+	game.call("step", 0.1)
+	check(player.damage_calls == calls, "死后不再被攻击")
+	check(str(monsters.call("state_of", id)) == "walk", "回到趋光状态")
 
 
 func _test_fire_choice() -> void:

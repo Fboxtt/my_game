@@ -1,33 +1,29 @@
 class_name PlayerModule
 extends Module
-## 玩家角色模块：位置与移动。
+## 玩家角色模块：位置、移动、生命值。
 ##
-## 只管"人在哪、往哪走"。不做寻路（直线移动），不碰节点。
-## 表现由 render/ 每帧读 `position()` 画出来。
+## 有 nav 服务时沿寻路结果走，没有则直线走（兼容单模块测试）。
+## 受伤只由本模块改 hp：诡物通过 player.damage() 施加伤害，
+## 本模块发 player.hurt / player.died，失败结算监听 player.died。
 ##
 ## 对外能力（服务名见 core/services.gd）：
-##   - position() -> Vector3        当前位置
-##   - move_to(target) -> bool      设移动目标
-##   - stop()                       停下
-##   - is_moving() -> bool          是否在走
-##   - target_pos() -> Vector3      当前移动目标
-##   - is_safe() -> bool            是否在诡火光圈内（取用 fire 服务）
-##   - place(pos)                   直接摆位（开局用，不算移动）
+##   position / move_to / stop / is_moving / target_pos / is_safe / place
+##   hp / max_hp / damage / is_dead / move_speed / get_asset_id
 ##
-## 不发事件：位置是高频状态，渲染层每帧读即可，不走事件总线。
-##
-## 数值来自 `data/config/player.json`（speed / assetId）。
+## 数值来自 data/config/player.json（speed / maxHp / assetId）。
 
-## 当前位置
 var pos: Vector3 = Vector3.ZERO
-## 移动目标
 var target: Vector3 = Vector3.ZERO
-## 是否正在移动
 var moving: bool = false
-## 移动速度（米/秒）
 var speed: float = 4.0
-## 角色资产 ID（渲染层用）
 var asset_id: String = "player_survivor"
+
+var _hp: float = 20.0
+var _max_hp: float = 20.0
+var dead: bool = false
+
+var _path: Array[Vector3] = []
+var _path_index: int = 0
 
 
 func _init() -> void:
@@ -40,50 +36,78 @@ func setup(game: Object) -> void:
 	var cfg: Dictionary = game.data().call("cfg", "player")
 	speed = float(cfg.get("speed", 4.0))
 	asset_id = str(cfg.get("assetId", "player_survivor"))
+	_max_hp = float(cfg.get("maxHp", 20.0))
+	_hp = _max_hp
+	dead = false
 
 
 func tick(dt: float) -> void:
-	if not moving:
+	if not moving or dead:
 		return
-	# 只在水平面移动：角色贴地
-	var to := Vector3(target.x - pos.x, 0.0, target.z - pos.z)
-	var dist := to.length()
-	var step := speed * dt
-	if dist <= step:
-		# 到了（含"一步跨到"的情况，避免停在目标前面一点）
-		pos = Vector3(target.x, pos.y, target.z)
-		moving = false
-		return
-	pos += to / dist * step
+	var remaining := speed * dt
+	while remaining > 0.0 and moving:
+		var waypoint: Vector3 = target
+		if not _path.is_empty():
+			if _path_index >= _path.size():
+				_clear_path()
+				moving = false
+				break
+			waypoint = _path[_path_index]
+		var to := Vector3(waypoint.x - pos.x, 0.0, waypoint.z - pos.z)
+		var dist := to.length()
+		if dist <= remaining:
+			pos = Vector3(waypoint.x, pos.y, waypoint.z)
+			remaining -= dist
+			if _path.is_empty():
+				moving = false
+			else:
+				_path_index += 1
+				if _path_index >= _path.size():
+					_clear_path()
+					moving = false
+		else:
+			pos += to / dist * remaining
+			remaining = 0.0
 
 
-# ---------- 对外服务 ----------
+# ---------- 位置服务 ----------
 
-## 当前位置。
 func position() -> Vector3:
 	return pos
 
 
-## 设移动目标。已经在该点则不算移动。成功返回 true。
+## 设移动目标。有 nav 时走路径；不可达则原地不动。成功返回 true。
 func move_to(p: Vector3) -> bool:
+	if dead:
+		return false
 	target = Vector3(p.x, pos.y, p.z)
+	var nav: Object = game.call("service", Services.NAV)
+	if nav != null:
+		var found: Array = nav.call("find_path", pos, target)
+		_path.clear()
+		for value: Variant in found:
+			var wp: Vector3 = value
+			_path.append(wp)
+		_path_index = 0
+		moving = not _path.is_empty()
+		if not moving:
+			target = pos
+		return moving
 	var to := Vector3(target.x - pos.x, 0.0, target.z - pos.z)
 	moving = to.length() > 0.001
 	return moving
 
 
-## 立刻停下。
 func stop() -> void:
 	moving = false
 	target = pos
+	_clear_path()
 
 
-## 是否正在移动。
 func is_moving() -> bool:
 	return moving
 
 
-## 当前移动目标。
 func target_pos() -> Vector3:
 	return target
 
@@ -93,6 +117,7 @@ func place(p: Vector3) -> void:
 	pos = p
 	target = p
 	moving = false
+	_clear_path()
 
 
 ## 是否在诡火光圈内。诡火服务不在时返回 false。
@@ -103,11 +128,44 @@ func is_safe() -> bool:
 	return bool(fire.call("is_safe", pos))
 
 
-## 移动速度。
 func move_speed() -> float:
 	return speed
 
 
-## 角色资产 ID。
 func get_asset_id() -> String:
 	return asset_id
+
+
+# ---------- 生命服务 ----------
+
+func hp() -> float:
+	return _hp
+
+
+func max_hp() -> float:
+	return _max_hp
+
+
+func is_dead() -> bool:
+	return dead
+
+
+## 受伤。死亡只发一次 player.died。source 是稳定字符串（如 "monster"）。
+func damage(amount: float, source: String = "unknown") -> bool:
+	if dead or amount <= 0.0:
+		return false
+	_hp = maxf(_hp - amount, 0.0)
+	game.bus().call("emit", Events.PLAYER_HURT, {
+		"hp": _hp, "maxHp": _max_hp, "amount": amount, "source": source,
+	})
+	if _hp <= 0.0:
+		dead = true
+		game.bus().call("emit", Events.PLAYER_DIED, {"reason": source})
+	return true
+
+
+# ---------- 内部 ----------
+
+func _clear_path() -> void:
+	_path.clear()
+	_path_index = 0

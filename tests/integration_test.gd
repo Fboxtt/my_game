@@ -313,11 +313,12 @@ func _test_player_integration() -> void:
 	check(is_equal_approx(p.x, 3.0), "角色走到目标点")
 
 	print("=== 角色：走出光圈就不安全 ===")
-	player.call("move_to", Vector3(20, 0, 0))
+	# 目标留在地图内：接入寻路后地图外的点不可达，角色会停在原地
+	player.call("move_to", Vector3(13, 0, 1))
 	game.call("step", 10.0)
 	check(not bool(player.call("is_safe")), "走出光圈后不安全")
 	var outside: Vector3 = player.call("position")
-	check(is_equal_approx(outside.x, 20.0), "走到了圈外目标点")
+	check(is_equal_approx(outside.x, 13.0), "走到了圈外目标点（实际 x=%.1f）" % outside.x)
 
 	print("=== 角色：圈外不能抛夹，回到圈内可以 ===")
 	var eco: Object = game.call("service", Services.ECONOMY)

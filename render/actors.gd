@@ -61,6 +61,15 @@ func on_monster_removed(payload: Dictionary) -> void:
 	_free_monster(str(payload.get("id", "")))
 
 
+## 清空表现层节点（重开时用）。事件订阅仍由主场景重新绑定。
+func clear() -> void:
+	for id: String in _monsters.keys():
+		_free_monster(id)
+	if _player != null and is_instance_valid(_player):
+		(_player as Node).queue_free()
+	_player = null
+
+
 ## 每帧同步位置。monsters_service / player_service 为空时跳过对应部分。
 func sync(monsters_service: Object, player_service: Object, delta: float) -> void:
 	# 指数插值系数：帧率无关

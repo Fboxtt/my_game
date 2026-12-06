@@ -8,6 +8,7 @@ func _run() -> void:
 	_test_horizontal_only()
 	_test_stop_and_place()
 	_test_safe()
+	_test_health()
 
 
 func _player_game() -> Object:
@@ -87,6 +88,39 @@ func _test_stop_and_place() -> void:
 	check(not bool(player.call("is_moving")), "place 清掉移动状态")
 	var p6: Vector3 = player.call("position")
 	check(p6.is_equal_approx(Vector3(3, 0, 3)), "place 直接摆位")
+
+
+func _test_health() -> void:
+	print("=== 玩家：生命与受伤 ===")
+	var game := _player_game()
+	var player: Object = game.call("service", Services.PLAYER)
+	check(is_equal_approx(float(player.call("hp")), 20.0), "初始生命 20")
+	check(is_equal_approx(float(player.call("max_hp")), 20.0), "最大生命 20")
+	check(not bool(player.call("is_dead")), "初始没死")
+
+	var hurt: Array = []
+	var died: Array = []
+	var hurt_record := func(payload: Dictionary) -> void:
+		hurt.append(payload)
+	var die_record := func(payload: Dictionary) -> void:
+		died.append(str(payload.get("reason", "")))
+	bus().call("on", Events.PLAYER_HURT, hurt_record)
+	bus().call("on", Events.PLAYER_DIED, die_record)
+
+	check(bool(player.call("damage", 5.0, "monster")), "受伤成功")
+	check(is_equal_approx(float(player.call("hp")), 15.0), "掉血 5")
+	check(hurt.size() == 1, "发出 player.hurt")
+	if hurt.size() > 0:
+		var p: Dictionary = hurt[0]
+		check(p.has("hp") and p.has("maxHp") and p.has("amount") and p.has("source"), "hurt 载荷字段齐全")
+	check(not bool(player.call("damage", 0.0, "monster")), "0 伤害无效")
+
+	check(bool(player.call("damage", 20.0, "monster")), "致命伤害成功")
+	check(is_equal_approx(float(player.call("hp")), 0.0), "生命归零")
+	check(bool(player.call("is_dead")), "死亡状态正确")
+	check(died.size() == 1 and died[0] == "monster", "死亡事件带 reason")
+	check(not bool(player.call("damage", 5.0, "monster")), "死后不再受伤")
+	check(died.size() == 1, "死亡事件只发一次")
 
 
 func _test_safe() -> void:

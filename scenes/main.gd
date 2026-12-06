@@ -25,6 +25,8 @@ var world_env: WorldEnvironment
 var cam: Camera3D
 var actors: ActorView
 var fire_nodes: Dictionary = {}  # 诡火 id -> { "light": OmniLight3D, "ring": MeshInstance3D }
+var building_nodes: Dictionary = {}  # 建筑 id -> Node3D
+var fire_id: String = "fire_main"
 
 ## 地图半宽（世界坐标），用来把点击位置夹回地图内
 var _half_x: float = 15.0
@@ -32,6 +34,8 @@ var _half_z: float = 15.0
 
 ## HUD 元素
 var hud: Dictionary = {}
+## 结算界面
+var settlement: Dictionary = {}
 ## 面板底部的一行提示（操作结果）
 var _hint: Label
 
@@ -57,7 +61,25 @@ func _ready() -> void:
 
 	# 2. 先订阅事件，再放初始诡火——否则放置时的表现回调收不到，
 	#    诡火的模型和光圈就不会被创建。
+	_bind_events()
+
+	# 3. 走 build 服务放初始诡火（免费），角色站在火旁边
+	_place_initial_fire()
+
+	# 4. 构建场景（地形、光照、相机、角色与诡物）
+	_build_scene()
+
+	# 5. HUD 与结算界面
+	_build_hud()
+	_build_settlement()
+	_refresh_hud()
+
+
+## 集中订阅全部事件；重开时 bus.reset() 后会重新调用这里。
+func _bind_events() -> void:
+	var bus: Node = get_node("/root/Bus")
 	bus.call("on", Events.BUILDING_PLACED, _on_building_placed)
+	bus.call("on", Events.BUILDING_REMOVED, _on_building_removed)
 	bus.call("on", Events.FIRE_RADIUS_CHANGED, _on_fire_radius_changed)
 	bus.call("on", Events.FIRE_EXTINGUISHED, _on_fire_extinguished)
 	bus.call("on", Events.TRAP_THROWN, _on_trap_thrown)
@@ -69,24 +91,29 @@ func _ready() -> void:
 	bus.call("on", Events.MONSTER_REMOVED, _on_monster_removed)
 	bus.call("on", Events.WAVE_STARTED, _on_wave_started)
 	bus.call("on", Events.WAVE_ENDED, _on_wave_ended)
+	bus.call("on", Events.PERK_OFFERED, _on_perk_offered)
+	bus.call("on", Events.PERK_CHOSEN, _on_perk_chosen)
+	bus.call("on", Events.GAME_OVER, _on_game_over)
 
-	# 3. 放一座初始诡火（地图里的 F 位置），角色站在火旁边
+
+## 初始诡火走统一的 build 服务；失败时退回直接发事件，保证场景仍能起来。
+func _place_initial_fire() -> void:
 	var fire_pos: Variant = SceneBuilder.find_cell(map_def, "F")
-	if fire_pos != null:
-		var pos: Vector3 = fire_pos
-		bus.call("emit", Events.BUILDING_PLACED, {
-			"id": "fire_main", "defId": "fire", "pos": pos, "level": 1,
+	if fire_pos == null:
+		return
+	var pos: Vector3 = fire_pos
+	var build: Object = game.call("service", Services.BUILD)
+	if build != null and bool(build.call("place_with_id", "fire_main", "fire", pos, 1, false)):
+		fire_id = "fire_main"
+	else:
+		fire_id = "fire_main"
+		get_node("/root/Bus").call("emit", Events.BUILDING_PLACED, {
+			"id": fire_id, "defId": "fire", "pos": pos, "level": 1,
 		})
-		var player: Object = game.call("service", Services.PLAYER)
-		if player != null:
-			player.call("place", pos + Vector3(1.5, 0, 0))
-
-	# 4. 构建场景（地形、光照、相机、角色与诡物）
-	_build_scene()
-
-	# 5. HUD
-	_build_hud()
-	_refresh_hud()
+	var player: Object = game.call("service", Services.PLAYER)
+	if player != null:
+		# 开局站在火心：光圈缩小时仍能撑到燃料见底，先触发 fire_out
+		player.call("place", pos)
 
 
 func _physics_process(delta: float) -> void:
@@ -206,6 +233,7 @@ func _on_building_placed(payload: Dictionary) -> void:
 	var node := ProxyFactory.create(asset_id)
 	node.position = pos
 	add_child(node)
+	building_nodes[id] = node
 
 	if def_id == "fire":
 		var light := SceneBuilder.create_fire_light(Color(1.0, 0.7, 0.28))
@@ -215,6 +243,119 @@ func _on_building_placed(payload: Dictionary) -> void:
 		ring.position = pos + Vector3(0, 0.15, 0)
 		add_child(ring)
 		fire_nodes[id] = {"light": light, "ring": ring, "pos": pos}
+
+
+func _on_building_removed(payload: Dictionary) -> void:
+	var id := str(payload.get("id", ""))
+	if building_nodes.has(id):
+		var node: Variant = building_nodes[id]
+		building_nodes.erase(id)
+		if node != null and is_instance_valid(node):
+			(node as Node).queue_free()
+	if fire_nodes.has(id):
+		var entry: Dictionary = fire_nodes[id]
+		for obj: Variant in [entry.get("light"), entry.get("ring")]:
+			if obj != null and is_instance_valid(obj):
+				(obj as Node).queue_free()
+		fire_nodes.erase(id)
+
+
+func _on_perk_offered(payload: Dictionary) -> void:
+	if not hud.has("perk_box"):
+		return
+	var box: VBoxContainer = hud["perk_box"]
+	for child: Node in box.get_children():
+		child.queue_free()
+	var title := Label.new()
+	title.text = "升级三选一："
+	box.add_child(title)
+	var options: Array = payload.get("options", [])
+	for option: Variant in options:
+		var entry: Dictionary = option
+		var perk_id := str(entry.get("id", ""))
+		var text := "%s（%s）" % [str(entry.get("name", perk_id)), str(entry.get("rarity", "common"))]
+		var btn := Button.new()
+		btn.text = text
+		var pick := func() -> void: _choose_perk(perk_id)
+		btn.pressed.connect(pick)
+		box.add_child(btn)
+	box.visible = not options.is_empty()
+
+
+func _on_perk_chosen(_payload: Dictionary) -> void:
+	if not hud.has("perk_box"):
+		return
+	var box: VBoxContainer = hud["perk_box"]
+	for child: Node in box.get_children():
+		child.queue_free()
+	box.visible = false
+
+
+func _choose_perk(perk_id: String) -> void:
+	var build: Object = game.call("service", Services.BUILD)
+	if build != null:
+		build.call("choose_perk", perk_id)
+
+
+func _on_game_over(payload: Dictionary) -> void:
+	if settlement.is_empty():
+		return
+	var go: Object = game.call("service", Services.GAMEOVER)
+	var data_report: Dictionary = go.call("summary") if go != null else {}
+	var reason := str(payload.get("reason", data_report.get("reason", "")))
+	var reason_text := "诡火熄灭" if reason == "fire_out" else "角色死亡"
+	var label: Label = settlement["label"]
+	label.text = "游戏结束：%s\n存活天数：%d\n击杀：%d\n诡石：%.0f" % [
+		reason_text,
+		int(data_report.get("day", 1)),
+		int(data_report.get("kills", 0)),
+		float(data_report.get("guishi", 0.0)),
+	]
+	var layer: CanvasLayer = settlement["layer"]
+	layer.visible = true
+	_set_hint("游戏结束，可点击重新开始")
+
+
+func _restart_game() -> void:
+	var bus: Node = get_node("/root/Bus")
+	var data_node: Node = get_node("/root/Data")
+	var layer: CanvasLayer = settlement.get("layer")
+	if layer != null:
+		layer.visible = false
+	game.call("shutdown")
+	bus.call("reset")
+	_clear_presentation()
+	game.call("bind", bus, data_node)
+	game.call("init_runtime", 20261206)
+	game.call("install", ModuleLoader.instantiate_all())
+	_bind_events()
+	_place_initial_fire()
+	var player: Object = game.call("service", Services.PLAYER)
+	if player != null and actors != null:
+		var asset_id := str(player.call("get_asset_id"))
+		var p: Vector3 = player.call("position")
+		actors.setup_player(asset_id, p)
+	_refresh_hud()
+	_set_hint("新的一局开始")
+
+
+func _clear_presentation() -> void:
+	for id: String in building_nodes.keys():
+		var node: Variant = building_nodes[id]
+		if node != null and is_instance_valid(node):
+			(node as Node).queue_free()
+	building_nodes.clear()
+	for id: String in fire_nodes.keys():
+		var entry: Dictionary = fire_nodes[id]
+		for obj: Variant in [entry.get("light"), entry.get("ring")]:
+			if obj != null and is_instance_valid(obj):
+				(obj as Node).queue_free()
+	fire_nodes.clear()
+	if actors != null:
+		actors.call("clear")
+	var trap_node := get_node_or_null("TrapPrey")
+	if trap_node != null:
+		trap_node.queue_free()
 
 
 func _on_fire_radius_changed(payload: Dictionary) -> void:
@@ -351,6 +492,7 @@ func _build_hud() -> void:
 	hud["wave"] = _add_row(vbox, "诡潮")
 	hud["monsters"] = _add_row(vbox, "诡物")
 	hud["player"] = _add_row(vbox, "角色")
+	hud["hp"] = _add_row(vbox, "生命")
 
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
@@ -363,6 +505,11 @@ func _build_hud() -> void:
 	var sep2 := HSeparator.new()
 	vbox.add_child(sep2)
 
+	hud["perk_box"] = VBoxContainer.new()
+	var perk_box: VBoxContainer = hud["perk_box"]
+	perk_box.visible = false
+	vbox.add_child(perk_box)
+
 	_hint = Label.new()
 	_hint.text = "左键点地面移动，右键点地面抛夹"
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -370,6 +517,35 @@ func _build_hud() -> void:
 	_hint.add_theme_font_size_override("font_size", 12)
 	_hint.modulate = Color(1, 1, 1, 0.75)
 	vbox.add_child(_hint)
+
+
+func _build_settlement() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "Settlement"
+	layer.visible = false
+	add_child(layer)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+
+	var panel := PanelContainer.new()
+	center.add_child(panel)
+	var vbox := VBoxContainer.new()
+	panel.add_child(vbox)
+
+	var label := Label.new()
+	label.text = "游戏结束"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.custom_minimum_size = Vector2(280, 0)
+	vbox.add_child(label)
+
+	var btn := Button.new()
+	btn.text = "重新开始"
+	btn.pressed.connect(_restart_game)
+	vbox.add_child(btn)
+
+	settlement = {"layer": layer, "label": label, "button": btn}
 
 
 func _add_row(parent: Control, title: String) -> Label:
@@ -409,10 +585,10 @@ func _refresh_hud() -> void:
 	var fire: Object = game.call("service", Services.FIRE)
 	if fire != null:
 		(hud["fuel"] as Label).text = "%.1f / %.0f" % [
-			float(fire.call("fuel_of", "fire_main")),
-			float(fire.call("capacity_of", "fire_main")),
+			float(fire.call("fuel_of", fire_id)),
+			float(fire.call("capacity_of", fire_id)),
 		]
-		(hud["radius"] as Label).text = "%.1f 米" % float(fire.call("radius_of", "fire_main"))
+		(hud["radius"] as Label).text = "%.1f 米" % float(fire.call("radius_of", fire_id))
 
 	var eco: Object = game.call("service", Services.ECONOMY)
 	if eco != null:
@@ -446,6 +622,9 @@ func _refresh_hud() -> void:
 		var safe := bool(player.call("is_safe"))
 		(hud["player"] as Label).text = "在光圈内" if safe else "在圈外！"
 		(hud["player"] as Label).modulate = Color(1, 1, 1) if safe else Color(1.0, 0.45, 0.4)
+		(hud["hp"] as Label).text = "%.0f / %.0f" % [
+			float(player.call("hp")), float(player.call("max_hp")),
+		]
 
 
 func _phase_label(phase: String) -> String:
@@ -495,7 +674,7 @@ func _on_add_fuel() -> void:
 	if eco == null or fire == null:
 		return
 	if bool(eco.call("spend", 1.0)):
-		fire.call("add_fuel", "fire_main", 10.0)
+		fire.call("add_fuel", fire_id, 10.0)
 		_set_hint("投入 1 诡石，燃料 +10")
 	else:
 		_set_hint("诡石不够了")
@@ -508,8 +687,8 @@ func _on_throw_trap() -> void:
 	if player == null or fire == null:
 		return
 	var from: Vector3 = player.call("position")
-	var center: Vector3 = fire.call("pos_of", "fire_main")
-	var radius := float(fire.call("radius_of", "fire_main"))
+	var center: Vector3 = fire.call("pos_of", fire_id)
+	var radius := float(fire.call("radius_of", fire_id))
 	var offset := Vector3(from.x - center.x, 0.0, from.z - center.z)
 	var d := offset.length()
 	var out := Vector3(1, 0, 0)
