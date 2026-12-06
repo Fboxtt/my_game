@@ -11,6 +11,7 @@ func _run() -> void:
 	_test_fire_out()
 	_test_player_dead()
 	_test_summary()
+	_test_victory()
 
 
 func _test_fire_out() -> void:
@@ -70,3 +71,25 @@ func _test_summary() -> void:
 	check(int(s["kills"]) == 1, "击杀数来自 monster.killed")
 	check(is_equal_approx(float(s["guishi"]), 11.0), "诡石来自 economy（10+1）")
 	check(str(s["reason"]) == "player_dead", "失败原因正确")
+
+
+func _test_victory() -> void:
+	print("=== 胜利：撑到目标天数 ===")
+	var game := _make_go_game()
+	var go: Object = game.call("service", Services.GAMEOVER)
+	var over: Array = []
+	bus().call("on", Events.GAME_OVER, func(p: Dictionary) -> void: over.append(str(p.get("reason", ""))))
+	bus().call("emit", Events.DAY_STARTED, {"day": 3})
+	check(not bool(go.call("is_over")), "第 3 天不算胜利")
+	check(not bool(go.call("won")), "未结算时 won 为假")
+	bus().call("emit", Events.DAY_STARTED, {"day": 8})
+	check(bool(go.call("is_over")), "第 8 天触发结算")
+	check(bool(go.call("won")), "won 为真")
+	check(over.size() == 1 and str(over[0]) == "victory", "发出 game.over(victory)")
+	check(not bool(game.call("is_running")) if game.has_method("is_running") else true, "游戏停止")
+	bus().call("emit", Events.DAY_STARTED, {"day": 9})
+	check(over.size() == 1, "胜利后不重复结算")
+
+	print("=== 胜利后失败不再覆盖 ===")
+	bus().call("emit", Events.PLAYER_DIED, {"reason": "monster"})
+	check(over.size() == 1 and str(over[0]) == "victory", "已胜利不会被失败覆盖")

@@ -11,7 +11,8 @@
     "fire.extinguished",
     "phase.changed",
     "player.died",
-    "monster.killed"
+    "monster.killed",
+    "day.started"
   ],
-  "data": []
+  "data": ["data/config/gameover.json"]
 }

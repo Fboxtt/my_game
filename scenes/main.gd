@@ -427,9 +427,12 @@ func _on_game_over(payload: Dictionary) -> void:
 	var go: Object = game.call("service", Services.GAMEOVER)
 	var data_report: Dictionary = go.call("summary") if go != null else {}
 	var reason := str(payload.get("reason", data_report.get("reason", "")))
-	var reason_text := "诡火熄灭" if reason == "fire_out" else "角色死亡"
+	var won := reason == "victory"
+	var reason_text := "胜利：撑过永夜" if won else (
+		"诡火熄灭" if reason == "fire_out" else "角色死亡"
+	)
 	var label: Label = settlement["label"]
-	label.text = "游戏结束：%s\n存活天数：%d\n击杀：%d\n诡石：%.0f" % [
+	label.text = "%s\n存活天数：%d\n击杀：%d\n诡石：%.0f" % [
 		reason_text,
 		int(data_report.get("day", 1)),
 		int(data_report.get("kills", 0)),
