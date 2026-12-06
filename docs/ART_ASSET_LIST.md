@@ -7,6 +7,7 @@
 > **风格**（暗黑写实配色、材质、AI 生成提示词）见 [`docs/ART_STYLE.md`](ART_STYLE.md)。
 > **面数上限以 [`docs/PERF_BUDGET.md`](PERF_BUDGET.md) 为准**（同屏 100 模型、4060 跑 60 帧、
 > 手机跑 30 帧）——每个模型要出桌面版和手机版两套面数。
+> **减面与 LOD 的实现方式**见 [`docs/QUALITY_SETTINGS.md`](QUALITY_SETTINGS.md)。
 
 ## 0. 摆放位置的基准事实
 
