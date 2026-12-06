@@ -39,11 +39,12 @@
     },
     "building_fire": {
       "kind": "model",
+      "file": "res://assets/models/building_fire.glb",
       "spec": {
         "size": [1.2, 1.2, 1.2],
         "anchor": [0, 0, 0],
         "facing": "+x",
-        "scale": 1,
+        "scale": 1.096,
         "anims": ["idle"],
         "proxy": "cone",
         "color": "#ffb347"
@@ -63,11 +64,12 @@
     },
     "building_arrow_tower": {
       "kind": "model",
+      "file": "res://assets/models/building_arrow_tower.glb",
       "spec": {
         "size": [1.6, 4, 1.6],
         "anchor": [0, 0, 0],
         "facing": "+x",
-        "scale": 1,
+        "scale": 2.108,
         "anims": ["idle", "attack"],
         "proxy": "cylinder",
         "color": "#7a6a55"
