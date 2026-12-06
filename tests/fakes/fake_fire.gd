@@ -17,13 +17,22 @@ var drained: Array = []
 
 
 ## 加一座诡火。fuel 初始等于 radius（够烧一阵）。
-func add_fire(id: String, pos: Vector3 = Vector3.ZERO, radius: float = 5.0, alive: bool = true) -> void:
+## brightness 默认 0：老测试仍按"诡物能进圈灼烧"跑；需要验证威慑时显式传值。
+func add_fire(id: String, pos: Vector3 = Vector3.ZERO, radius: float = 5.0,
+		alive: bool = true, brightness: float = 0.0) -> void:
 	fires[id] = {
 		"pos": pos,
 		"radius": radius,
 		"alive": alive,
 		"fuel": radius,
+		"brightness": brightness,
 	}
+
+
+## 改亮度（测试用）。
+func set_brightness(id: String, brightness: float) -> void:
+	if fires.has(id):
+		(fires[id] as Dictionary)["brightness"] = brightness
 
 
 ## 某座诡火是否亮着。
@@ -54,6 +63,13 @@ func radius_of(id: String) -> float:
 
 func is_alive(id: String) -> bool:
 	return fires.has(id) and bool((fires[id] as Dictionary)["alive"])
+
+
+## 当前亮度；熄灭为 0。
+func brightness_of(id: String) -> float:
+	if not fires.has(id) or not bool((fires[id] as Dictionary)["alive"]):
+		return 0.0
+	return float((fires[id] as Dictionary)["brightness"])
 
 
 func fire_ids() -> Array[String]:

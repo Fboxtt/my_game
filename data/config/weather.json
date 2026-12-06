@@ -1,0 +1,14 @@
+{
+  "rainChance": 0.35,
+  "windStrength": 1.2,
+  "clear": {
+    "speedMul": 1.0,
+    "burnMul": 1.0,
+    "visibilityMul": 1.0
+  },
+  "rain": {
+    "speedMul": 1.25,
+    "burnMul": 1.3,
+    "visibilityMul": 0.65
+  }
+}

@@ -3,10 +3,15 @@ extends Module
 ## 诡物模块：生成、趋光/追人移动、光圈灼烧、攻击诡火与玩家、死亡结算、天亮撤退。
 ##
 ## 核心规则（来自原著）：诡物怕光。夜里诡物从圈外扑向诡火，
-## 进到光圈里会被灼烧，贴近诡火就抽燃料；圈外的玩家会被追击，光圈内免疫。
+## 但光够亮就进不去——诡火亮度 >= 诡物品级时，诡物被挡在光圈外；
+## 亮度不足时才能进圈，进圈会被灼烧，贴近诡火就抽燃料。
+## 圈外的玩家会被追击；玩家所在光圈亮度够挡住该品级才免疫。
 ##
 ## 对外能力（服务名见 core/services.gd）：
-##   spawn / count / ids / pos_of / kind_of / hp_of / state_of / damage / clear
+##   spawn / count / ids / pos_of / kind_of / hp_of / state_of / tier_of /
+##   repelled_count / damage / clear
+##
+## 状态：walk / attack / chase / hit / repelled（被亮度挡在圈外）
 ##
 ## 发出事件：monster.spawned / monster.killed / monster.removed
 ## 订阅事件：phase.changed（天亮撤退）
@@ -18,6 +23,7 @@ const STATE_WALK := "walk"
 const STATE_ATTACK := "attack"
 const STATE_CHASE := "chase"
 const STATE_HIT := "hit"
+const STATE_REPELLED := "repelled"
 
 var monsters: Dictionary = {}
 var _next_id: int = 1
@@ -26,6 +32,8 @@ var _attack_range: float = 1.5
 var _fire_drain: float = 0.5
 var _chase_radius: float = 8.0
 var _player_range: float = 1.5
+## 被挡在光圈外时停在圈边多远处，避免贴着边界抖动
+var _repel_standoff: float = 0.35
 
 
 func _init() -> void:
@@ -41,6 +49,7 @@ func setup(game: Object) -> void:
 	_fire_drain = float(combat.get("fireDrainPerSec", 0.5))
 	_chase_radius = float(combat.get("chaseRadius", 8.0))
 	_player_range = float(combat.get("playerAttackRange", _attack_range))
+	_repel_standoff = maxf(float(combat.get("repelStandOff", 0.35)), 0.0)
 	game.bus().call("on", Events.PHASE_CHANGED, _on_phase_changed)
 
 
@@ -49,22 +58,49 @@ func tick(dt: float) -> void:
 		return
 	var fire: Object = game.call("service", Services.FIRE)
 	var player: Object = game.call("service", Services.PLAYER)
+	var weather: Object = game.call("service", Services.WEATHER)
+	var speed_mul := 1.0
+	var wind := Vector2.ZERO
+	if weather != null:
+		speed_mul = maxf(float(weather.call("speed_mul")), 0.01)
+		wind = weather.call("wind")
 	var ids: Array = monsters.keys()
 	for id: String in ids:
 		if not monsters.has(id):
 			continue
 		var m: Dictionary = monsters[id]
 		var pos: Vector3 = m["pos"]
+		var tier := float(m["tier"])
 
-		# 1) 光圈灼烧：进了光圈就掉血
-		if fire != null and bool(fire.call("is_safe", pos)):
+		# 0) 雨天飞行诡物被风吹偏（地面诡物不受影响）
+		if weather != null and bool(m["flying"]) and wind != Vector2.ZERO:
+			pos.x += wind.x * dt * 0.5
+			pos.z += wind.y * dt * 0.5
+			m["pos"] = pos
+
+		# 1) 亮度威慑：站在亮度 >= 自己品级的光圈里是不允许的；
+		#    若火刚升级/刚补满燃料，把已经闯进来的诡物推到圈外。
+		if _repelled_by(fire, pos, tier):
+			var blocker := _blocking_fire(fire, pos, tier)
+			if not blocker.is_empty():
+				var center: Vector3 = fire.call("pos_of", blocker)
+				var radius := _radius_of(fire, blocker)
+				var d := _flat_distance(pos, center)
+				if d < radius:
+					_step_away(m, center, radius - d + _repel_standoff)
+			m["state"] = STATE_REPELLED
+			continue
+
+		# 2) 光圈灼烧：只有亮度低于自己品级的光圈才烧得到
+		if fire != null and _weak_light_at(fire, pos, tier):
 			m["hp"] = float(m["hp"]) - _light_burn * dt
 			if float(m["hp"]) <= 0.0:
 				_kill(id, m)
 				continue
 
-		# 2) 圈外遇玩家：追击/攻击。光圈内玩家免疫（怕光）
-		if player != null and not bool(player.call("is_dead")) and not bool(player.call("is_safe")):
+		# 3) 圈外遇玩家：追击/攻击。玩家所在光圈够亮挡住该品级才免疫
+		if player != null and not bool(player.call("is_dead")) \
+				and not _player_protected(player, tier, fire):
 			var ppos: Vector3 = player.call("position")
 			var pdist := _flat_distance(pos, ppos)
 			if pdist <= _chase_radius:
@@ -73,13 +109,13 @@ func tick(dt: float) -> void:
 					player.call("damage", float(m["attack"]) * dt, "monster")
 				else:
 					m["state"] = STATE_CHASE
-					_step_toward(m, ppos, float(m["speed"]) * dt)
+					_step_toward(m, ppos, float(m["speed"]) * dt * speed_mul)
 				continue
 
 		if fire == null:
 			continue
 
-		# 3) 找最近且还亮着的诡火
+		# 4) 找最近且还亮着的诡火
 		var target_id := _nearest_alive_fire(fire, pos)
 		m["targetFire"] = target_id
 		if target_id.is_empty():
@@ -88,16 +124,32 @@ func tick(dt: float) -> void:
 
 		var center: Vector3 = fire.call("pos_of", target_id)
 		var dist := _flat_distance(pos, center)
+		var radius := _radius_of(fire, target_id)
+		var bright := _brightness_of(fire, target_id)
+		var boundary := radius + _repel_standoff
 
-		# 4) 贴上了：抽燃料
+		# 5) 亮度够：停在光圈外，进不去也抽不到燃料
+		if radius > 0.0 and bright >= tier and dist <= boundary:
+			if dist < radius:
+				_step_away(m, center, radius - dist + _repel_standoff)
+			m["state"] = STATE_REPELLED
+			continue
+
+		# 6) 贴上了：抽燃料（只有亮度不足时才可能走到这一步）
 		if dist <= _attack_range:
 			m["state"] = STATE_ATTACK
 			fire.call("drain_fuel", target_id, _fire_drain * dt)
 			continue
 
-		# 5) 没贴上：趋光移动
+		# 7) 没贴上：趋光移动。被挡时最多走到边界，别越过再被推来推去
+		var step := float(m["speed"]) * dt * speed_mul
+		if radius > 0.0 and bright >= tier:
+			step = minf(step, maxf(dist - boundary, 0.0))
+		if step <= 0.0:
+			m["state"] = STATE_REPELLED
+			continue
 		m["state"] = STATE_WALK
-		_step_toward(m, center, float(m["speed"]) * dt)
+		_step_toward(m, center, step)
 
 
 # ---------- 对外服务 ----------
@@ -119,6 +171,8 @@ func spawn(kind: String, pos: Vector3) -> String:
 		"maxHp": hp,
 		"speed": float(def.get("speed", 2.0)),
 		"attack": float(def.get("attack", 1.0)),
+		## 品级：1 低级、2 中级、3 高阶。诡火亮度 >= 品级就进不了光圈
+		"tier": float(def.get("tier", 1.0)),
 		"flying": bool(def.get("flying", false)) or float(def.get("altitude", 0.0)) > 0.0,
 		"state": STATE_WALK,
 		"targetFire": "",
@@ -154,7 +208,7 @@ func kind_of(id: String) -> String:
 	return str((monsters[id] as Dictionary)["kind"])
 
 
-## 状态：walk / attack / chase / hit。不存在返回空。
+## 状态：walk / attack / chase / hit / repelled。不存在返回空。
 func state_of(id: String) -> String:
 	if not monsters.has(id):
 		return ""
@@ -165,6 +219,22 @@ func hp_of(id: String) -> float:
 	if not monsters.has(id):
 		return 0.0
 	return float((monsters[id] as Dictionary)["hp"])
+
+
+## 诡物品级（1 低级 / 2 中级 / 3 高阶）。
+func tier_of(id: String) -> float:
+	if not monsters.has(id):
+		return 0.0
+	return float((monsters[id] as Dictionary)["tier"])
+
+
+## 当前被亮度挡在光圈外的诡物数量（HUD 用）。
+func repelled_count() -> int:
+	var n := 0
+	for id: String in monsters.keys():
+		if str((monsters[id] as Dictionary)["state"]) == STATE_REPELLED:
+			n += 1
+	return n
 
 
 ## 造成伤害。死亡时只发一次 monster.killed，供箭塔/地刺调用。
@@ -246,6 +316,77 @@ func _step_toward(m: Dictionary, target: Vector3, step: float) -> void:
 	m["pathIndex"] = idx
 	if idx >= path.size():
 		m["path"] = []
+
+
+## 兼容没有 brightness_of 的假服务：视为亮度 0（老行为：能进圈）。
+func _brightness_of(fire: Object, fire_id: String) -> float:
+	if fire == null or not fire.has_method("brightness_of"):
+		return 0.0
+	return maxf(float(fire.call("brightness_of", fire_id)), 0.0)
+
+
+func _radius_of(fire: Object, fire_id: String) -> float:
+	if fire == null:
+		return 0.0
+	return maxf(float(fire.call("radius_of", fire_id)), 0.0)
+
+
+## 位置是否落在某座亮度 >= 品级的诡火圈内。
+func _repelled_by(fire: Object, pos: Vector3, tier: float) -> bool:
+	return not _blocking_fire(fire, pos, tier).is_empty()
+
+
+## 返回把该位置挡住的那座诡火 id，没有则空。
+func _blocking_fire(fire: Object, pos: Vector3, tier: float) -> String:
+	if fire == null:
+		return ""
+	for id: String in fire.call("fire_ids"):
+		if not bool(fire.call("is_alive", id)):
+			continue
+		if _brightness_of(fire, id) < tier:
+			continue
+		var radius := _radius_of(fire, id)
+		var center: Vector3 = fire.call("pos_of", id)
+		if _flat_distance(pos, center) <= radius:
+			return id
+	return ""
+
+
+## 位置是否落在某座亮度低于品级的诡火圈内（这种圈才烧得到）。
+func _weak_light_at(fire: Object, pos: Vector3, tier: float) -> bool:
+	if fire == null:
+		return false
+	for id: String in fire.call("fire_ids"):
+		if not bool(fire.call("is_alive", id)):
+			continue
+		if _brightness_of(fire, id) >= tier:
+			continue
+		var radius := _radius_of(fire, id)
+		var center: Vector3 = fire.call("pos_of", id)
+		if _flat_distance(pos, center) <= radius:
+			return true
+	return false
+
+
+## 玩家所在位置若有亮度够的光圈护着，这只诡物就碰不到他。
+func _player_protected(player: Object, tier: float, fire: Object) -> bool:
+	if not bool(player.call("is_safe")):
+		return false
+	return _repelled_by(fire, player.call("position"), tier)
+
+
+## 直接沿水平面远离某点（不走寻路，用于把诡物推出光圈）。
+func _step_away(m: Dictionary, center: Vector3, step: float) -> void:
+	var pos: Vector3 = m["pos"]
+	var away := Vector3(pos.x - center.x, 0.0, pos.z - center.z)
+	var d := away.length()
+	if d <= 0.0001:
+		# 正好站在火心：随便选个方向推出去
+		away = Vector3.RIGHT
+		d = 1.0
+	pos += away / d * step
+	m["pos"] = pos
+	m["path"] = []
 
 
 func _nearest_alive_fire(fire: Object, pos: Vector3) -> String:

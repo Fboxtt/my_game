@@ -3,5 +3,7 @@
   "attackRange": 1.5,
   "fireDrainPerSec": 0.5,
   "chaseRadius": 8,
-  "playerAttackRange": 1.5
+  "playerAttackRange": 1.5,
+  "brightnessFuelFloor": 0.5,
+  "repelStandOff": 0.35
 }

@@ -70,6 +70,8 @@ func _ready() -> void:
 	check(bool(game.call("has_service", Services.MONSTERS)), "装上了诡物模块")
 	check(bool(game.call("has_service", Services.WAVES)), "装上了诡潮模块")
 	check(bool(game.call("has_service", Services.LOOT)), "装上了异宝模块")
+	check(bool(game.call("has_service", Services.FARM)), "装上了农田模块")
+	check(bool(game.call("has_service", Services.WEATHER)), "装上了天气模块")
 
 	var actors: Node = main.get("actors")
 	check(actors != null, "表现层已创建")
@@ -132,6 +134,7 @@ func _input_checks() -> void:
 	# 方向键：按下持续朝屏幕方向走，松开停下
 	_keyboard_checks()
 	_build_ui_checks()
+	_farm_ui_checks()
 
 
 ## 方向键走的是输入链路 + player.move_to，不靠真的按住键盘。
@@ -219,6 +222,52 @@ func _build_ui_checks() -> void:
 	elif current < baseline:
 		eco.call("add", baseline - current)
 	check(is_equal_approx(float(eco.call("get_guishi")), baseline), "建造测试账目复原")
+
+
+## 农田交互：按钮 → 放置 3×3 农田 → 列表里的种植按钮真按下 → 拆除。
+func _farm_ui_checks() -> void:
+	print("=== 主场景：农田交互 ===")
+	var build: Object = game.call("service", Services.BUILD)
+	var farm: Object = game.call("service", Services.FARM)
+	var eco: Object = game.call("service", Services.ECONOMY)
+	check(farm != null, "装上了农田模块")
+	check((hud_label("btn_build_farm") as Button) != null, "有建造农田按钮")
+	var baseline := float(eco.call("get_guishi"))
+	eco.call("add", 100.0)
+
+	main.call("_start_place", "farm")
+	main.call("_try_place", Vector3(9, 0, 9))
+	var fid := ""
+	for id: Variant in build.call("ids"):
+		if str(build.call("def_of", str(id))) == "farm":
+			fid = str(id)
+	check(not fid.is_empty(), "农田放置成功")
+	if fid.is_empty():
+		return
+	check((farm.call("plots", fid) as Array).size() == 4, "1 级农田 4 块地")
+	var rows: Dictionary = main.get("building_rows")
+	check(rows.has(fid), "建筑列表出现农田")
+
+	var before := float(eco.call("get_guishi"))
+	(rows[fid]["plant"] as Button).pressed.emit()
+	var states: Array = farm.call("plots", fid)
+	check(str((states[0] as Dictionary).get("cropId", "")) == "mushroom", "列表种植按钮真的种下作物")
+	check(is_equal_approx(float(eco.call("get_guishi")), before - 2.0), "种植扣 2 诡石")
+
+	rows = main.get("building_rows")
+	(rows[fid]["remove"] as Button).pressed.emit()
+	check((farm.call("plots", fid) as Array).is_empty(), "拆除后农田地块清空")
+	var current := float(eco.call("get_guishi"))
+	if current > baseline:
+		eco.call("spend", current - baseline)
+	elif current < baseline:
+		eco.call("add", baseline - current)
+	check(is_equal_approx(float(eco.call("get_guishi")), baseline), "农田测试账目复原")
+
+
+func hud_label(key: String) -> Variant:
+	var hud: Dictionary = main.get("hud")
+	return hud.get(key, null)
 
 
 ## 入夜前续命：点两次"投入诡石"。
@@ -309,7 +358,9 @@ func _start_failure_cycle() -> void:
 
 func _failure_cycle_checks() -> void:
 	print("=== 主场景：不续命 → 失败结算 ===")
-	check(_over_reason == "fire_out", "入夜火全灭触发 fire_out（实际 %s）" % _over_reason)
+	# 亮度不足后高阶诡物能进圈扑人：火灭与角色死亡都可能先发生
+	check(_over_reason == "fire_out" or _over_reason == "player_dead",
+		"入夜不续命触发失败结算（实际 %s）" % _over_reason)
 	var go: Object = game.call("service", Services.GAMEOVER)
 	check(bool(go.call("is_over")), "失败状态可查询")
 	var s: Dictionary = go.call("summary")
@@ -320,7 +371,8 @@ func _failure_cycle_checks() -> void:
 	check(layer.visible, "结算画面显示")
 	var text := label.text
 	check(text.contains("存活天数") and text.contains("击杀") and text.contains("诡石"), "结算画面显示天数/击杀/诡石/原因")
-	check(text.contains("诡火熄灭"), "失败原因被翻译成人话")
+	var reason_text := "诡火熄灭" if _over_reason == "fire_out" else "角色死亡"
+	check(text.contains(reason_text), "失败原因被翻译成人话（%s）" % reason_text)
 	check(not bool(game.get("running")), "失败后逻辑停止")
 
 	print("")

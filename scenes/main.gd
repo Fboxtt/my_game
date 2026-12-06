@@ -15,7 +15,8 @@ extends Node3D
 ##   - 鼠标右键点地面：朝那一点抛捕兽夹（要求人在光圈内、落点在圈外、距离 1~8 米）
 ##   - 左上面板按钮：投入诡石续命、抛夹、拉回、补刀
 ##   - 左上面板"建造"按钮：进入放置模式，左键点地面落建筑，右键/Esc 取消；
-##     下方建筑列表可对每座建筑升级（弹三选一）或拆除
+##     下方建筑列表可对每座建筑升级（弹三选一）或拆除；
+##     农田行另有"种植/收获/施肥"，尸体来自击杀
 
 const MAP_ID := "site37"
 
@@ -106,6 +107,9 @@ func _bind_events() -> void:
 	bus.call("on", Events.MONSTER_KILLED, _on_monster_killed)
 	bus.call("on", Events.MONSTER_REMOVED, _on_monster_removed)
 	bus.call("on", Events.LOOT_DROPPED, _on_loot_dropped)
+	bus.call("on", Events.CROP_READY, _on_crop_ready)
+	bus.call("on", Events.CROP_HARVESTED, _on_crop_harvested)
+	bus.call("on", Events.WEATHER_CHANGED, _on_weather_changed)
 	bus.call("on", Events.WAVE_STARTED, _on_wave_started)
 	bus.call("on", Events.WAVE_ENDED, _on_wave_ended)
 	bus.call("on", Events.PERK_OFFERED, _on_perk_offered)
@@ -129,7 +133,7 @@ func _place_initial_fire() -> void:
 		})
 	var player: Object = game.call("service", Services.PLAYER)
 	if player != null:
-		# 开局站在火心：光圈缩小时仍能撑到燃料见底，先触发 fire_out
+		# 开局站在火心：亮度够时先撑住，燃料见底才会被诡物扑到
 		player.call("place", pos)
 
 
@@ -513,6 +517,12 @@ func _update_lighting() -> void:
 		Clock.PHASE_NIGHT:
 			target_energy = 0.05
 			target_ambient = 0.08
+	# 雨天可见度下降：光照与环境光一起按比例压暗
+	var weather: Object = game.call("service", Services.WEATHER)
+	if weather != null:
+		var vis := clampf(float(weather.call("visibility_mul")), 0.1, 1.0)
+		target_energy *= vis
+		target_ambient *= vis
 	# 平滑过渡，避免阶段切换时跳变
 	sun.light_energy = lerpf(sun.light_energy, target_energy, 0.05)
 	if world_env != null and world_env.environment != null:
@@ -540,6 +550,7 @@ func _build_hud() -> void:
 	hud["phase"] = _add_row(vbox, "时段")
 	hud["fuel"] = _add_row(vbox, "燃料")
 	hud["radius"] = _add_row(vbox, "安全半径")
+	hud["brightness"] = _add_row(vbox, "亮度/威慑")
 	hud["guishi"] = _add_row(vbox, "诡石")
 	hud["trap"] = _add_row(vbox, "捕兽夹")
 	hud["wave"] = _add_row(vbox, "诡潮")
@@ -547,6 +558,8 @@ func _build_hud() -> void:
 	hud["player"] = _add_row(vbox, "角色")
 	hud["hp"] = _add_row(vbox, "生命")
 	hud["loot"] = _add_row(vbox, "异宝")
+	hud["farm"] = _add_row(vbox, "农田")
+	hud["weather"] = _add_row(vbox, "天气")
 
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
@@ -568,6 +581,10 @@ func _build_hud() -> void:
 		vbox, "建造地刺（%d）" % int(_def_cost("spike")),
 		func() -> void: _start_place("spike")
 	)
+	hud["btn_build_farm"] = _add_button(
+		vbox, "建造农田（%d）" % int(_def_cost("farm")),
+		func() -> void: _start_place("farm")
+	)
 	hud["buildings_box"] = VBoxContainer.new()
 	vbox.add_child(hud["buildings_box"])
 
@@ -580,7 +597,7 @@ func _build_hud() -> void:
 	vbox.add_child(perk_box)
 
 	_hint = Label.new()
-	_hint.text = "左键点地面移动，右键点地面抛夹"
+	_hint.text = "亮度够高诡物进不了光圈；方向键/WASD 移动，右键抛夹"
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.custom_minimum_size = Vector2(240, 0)
 	_hint.add_theme_font_size_override("font_size", 12)
@@ -658,6 +675,8 @@ func _refresh_hud() -> void:
 			float(fire.call("capacity_of", fire_id)),
 		]
 		(hud["radius"] as Label).text = "%.1f 米" % float(fire.call("radius_of", fire_id))
+		var bright := float(fire.call("brightness_of", fire_id))
+		(hud["brightness"] as Label).text = "%.1f（挡 %d 阶）" % [bright, int(floorf(bright))]
 
 	var eco: Object = game.call("service", Services.ECONOMY)
 	if eco != null:
@@ -674,17 +693,24 @@ func _refresh_hud() -> void:
 	var waves: Object = game.call("service", Services.WAVES)
 	if waves != null:
 		if bool(waves.call("is_active")):
-			(hud["wave"] as Label).text = "第 %d 夜（待出 %d/%d）" % [
+			var extra := "波间休整" if bool(waves.call("resting")) else ""
+			(hud["wave"] as Label).text = "第 %d 夜 %d/%d 波（待出 %d/%d）%s" % [
 				int(waves.call("current_wave")),
+				int(waves.call("sub_wave")),
+				int(waves.call("sub_wave_count")),
 				int(waves.call("pending_count")),
 				int(waves.call("total_count")),
+				extra,
 			]
 		else:
 			(hud["wave"] as Label).text = "平静"
 
 	var monsters: Object = game.call("service", Services.MONSTERS)
 	if monsters != null:
-		(hud["monsters"] as Label).text = "%d 只" % int(monsters.call("count"))
+		var repelled := int(monsters.call("repelled_count"))
+		(hud["monsters"] as Label).text = "%d 只（挡在圈外 %d）" % [
+			int(monsters.call("count")), repelled,
+		]
 
 	var player: Object = game.call("service", Services.PLAYER)
 	if player != null:
@@ -703,10 +729,30 @@ func _refresh_hud() -> void:
 			"（最高 %s）" % best if not best.is_empty() else "",
 		]
 
+	var weather: Object = game.call("service", Services.WEATHER)
+	if weather != null:
+		var w: Vector2 = weather.call("wind")
+		(hud["weather"] as Label).text = "%s（风 %.1f,%.1f）" % [
+			"雨" if str(weather.call("kind_of")) == "rain" else "晴", w.x, w.y,
+		]
+
+	var farm: Object = game.call("service", Services.FARM)
+	if farm != null:
+		var farms_ready := 0
+		var build_obj: Object = game.call("service", Services.BUILD)
+		if build_obj != null:
+			for bid: Variant in build_obj.call("ids"):
+				if str(build_obj.call("def_of", str(bid))) == "farm":
+					farms_ready += int(farm.call("ready_count", str(bid)))
+		(hud["farm"] as Label).text = "熟 %d，尸体 %d" % [
+			farms_ready, int(farm.call("corpse_count")),
+		]
+
 	# 建造按钮：放置模式中锁住，游戏结束后也不能再建
 	var can_build := bool(game.get("running")) and _place_def.is_empty()
 	(hud["btn_build_tower"] as Button).disabled = not can_build
 	(hud["btn_build_spike"] as Button).disabled = not can_build
+	(hud["btn_build_farm"] as Button).disabled = not can_build
 	_refresh_building_list()
 	_refresh_building_labels()
 
@@ -844,6 +890,50 @@ func _on_refuel_building(building_id: String) -> void:
 		_set_hint("诡石不够，补不了供能")
 
 
+func _on_plant_building(building_id: String) -> void:
+	var farm: Object = game.call("service", Services.FARM)
+	if farm == null:
+		return
+	if bool(farm.call("plant", building_id)):
+		_set_hint("种下作物，等它长大")
+	else:
+		_set_hint("种不了：没有空地或诡石不够")
+
+
+func _on_harvest_building(building_id: String) -> void:
+	var farm: Object = game.call("service", Services.FARM)
+	if farm == null:
+		return
+	var result: Dictionary = farm.call("harvest", building_id)
+	if result.is_empty():
+		_set_hint("还没有成熟的作物")
+	else:
+		_set_hint("收获 +%.0f 诡石" % float(result.get("yield", 0.0)))
+
+
+func _on_fertilize_building(building_id: String) -> void:
+	var farm: Object = game.call("service", Services.FARM)
+	if farm != null and bool(farm.call("fertilize", building_id)):
+		_set_hint("尸体施肥，作物长得更快了")
+	else:
+		_set_hint("没有尸体，或这块地没有生长中的作物")
+
+
+func _on_weather_changed(payload: Dictionary) -> void:
+	var rain := str(payload.get("kind", "")) == "rain"
+	_set_hint("今天是%s天，诡物%s" % [
+		"雨" if rain else "晴", "更躁动，火也烧得更快" if rain else "安分些",
+	])
+
+
+func _on_crop_ready(payload: Dictionary) -> void:
+	_set_hint("农田熟了：%s" % str(payload.get("cropId", "")))
+
+
+func _on_crop_harvested(_payload: Dictionary) -> void:
+	_refresh_building_labels()
+
+
 func _on_remove_building(building_id: String) -> void:
 	var build: Object = game.call("service", Services.BUILD)
 	if build != null and bool(build.call("remove", building_id)):
@@ -890,6 +980,19 @@ func _refresh_building_list() -> void:
 			fuel.text = "供能"
 			fuel.pressed.connect(func() -> void: _on_refuel_building(bid))
 			row.add_child(fuel)
+		elif def_id == "farm":
+			var plant_btn := Button.new()
+			plant_btn.text = "种植"
+			plant_btn.pressed.connect(func() -> void: _on_plant_building(bid))
+			row.add_child(plant_btn)
+			var harvest_btn := Button.new()
+			harvest_btn.text = "收获"
+			harvest_btn.pressed.connect(func() -> void: _on_harvest_building(bid))
+			row.add_child(harvest_btn)
+			var fertilize_btn := Button.new()
+			fertilize_btn.text = "施肥"
+			fertilize_btn.pressed.connect(func() -> void: _on_fertilize_building(bid))
+			row.add_child(fertilize_btn)
 
 		var up := Button.new()
 		var full := level >= _def_max_level(def_id)
@@ -904,10 +1007,15 @@ func _refresh_building_list() -> void:
 		row.add_child(rm)
 
 		box.add_child(row)
-		building_rows[bid] = {
+		var entry: Dictionary = {
 			"row": row, "label": label, "upgrade": up, "remove": rm,
 			"defId": def_id, "level": level,
 		}
+		if def_id == "farm":
+			entry["plant"] = row.get_child(1)
+			entry["harvest"] = row.get_child(2)
+			entry["fertilize"] = row.get_child(3)
+		building_rows[bid] = entry
 	_refresh_building_labels()
 
 
@@ -923,6 +1031,10 @@ func _refresh_building_labels() -> void:
 		var text := "%s Lv%d" % [_def_name(def_id), int(entry["level"])]
 		if def_id == "arrow_tower":
 			text += " 供能%d" % int(build.call("ammo_of", bid))
+		elif def_id == "farm":
+			var farm: Object = game.call("service", Services.FARM)
+			if farm != null:
+				text += " 熟%d" % int(farm.call("ready_count", bid))
 		label.text = text
 
 

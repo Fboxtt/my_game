@@ -1,0 +1,23 @@
+{
+  "id": "farm",
+  "name": "农田与作物",
+  "entry": "farm.gd",
+  "order": 17,
+  "contract": "1.5",
+  "provides": ["farm"],
+  "requires": ["economy"],
+  "emits": [
+    "crop.ready",
+    "crop.harvested"
+  ],
+  "subscribes": [
+    "building.placed",
+    "building.upgraded",
+    "building.removed",
+    "monster.killed"
+  ],
+  "data": [
+    "data/config/farm.json",
+    "data/buildings/farm.json"
+  ]
+}

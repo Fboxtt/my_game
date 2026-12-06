@@ -49,6 +49,18 @@
         "color": "#ffb347"
       }
     },
+    "building_farm": {
+      "kind": "model",
+      "spec": {
+        "size": [6, 0.3, 6],
+        "anchor": [0, 0, 0],
+        "facing": "+x",
+        "scale": 1,
+        "anims": [],
+        "proxy": "box",
+        "color": "#4b6b3a"
+      }
+    },
     "building_arrow_tower": {
       "kind": "model",
       "spec": {
@@ -83,6 +95,18 @@
         "anims": ["idle", "fly", "die"],
         "proxy": "sphere",
         "color": "#9ab04a"
+      }
+    },
+    "monster_fake_person_ghost": {
+      "kind": "model",
+      "spec": {
+        "size": [0.8, 1.8, 0.8],
+        "anchor": [0, 0, 0],
+        "facing": "+x",
+        "scale": 1,
+        "anims": ["idle", "walk", "attack", "die"],
+        "proxy": "capsule",
+        "color": "#6f4a8a"
       }
     },
     "player_survivor": {

@@ -13,6 +13,7 @@ func _run() -> void:
 	_test_ignores_other_buildings()
 	_test_upgrade()
 	_test_drain()
+	_test_brightness()
 
 
 func _test_place_and_burn() -> void:
@@ -200,6 +201,35 @@ func _test_upgrade() -> void:
 	# 重复的旧等级事件不应回退
 	bus().call("emit", Events.BUILDING_UPGRADED, {"id": "f1", "defId": "fire", "level": 2})
 	check(int(fire.call("level_of", "f1")) == 3, "旧等级事件不回退")
+
+
+func _test_brightness() -> void:
+	print("=== 诡火：亮度随等级与燃料变化 ===")
+	var game := make_game([FireModule.new()])
+	var fire: Object = game.call("service", Services.FIRE)
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
+	})
+	check(is_equal_approx(float(fire.call("brightness_of", "f1")), 1.0), "1 级满燃料亮度 1")
+	fire.call("drain_fuel", "f1", 15.0)
+	check(is_equal_approx(float(fire.call("brightness_of", "f1")), 0.75), "半燃料亮度 0.75")
+	fire.call("drain_fuel", "f1", 15.0)
+	check(is_equal_approx(float(fire.call("brightness_of", "f1")), 0.0), "熄灭后亮度 0")
+
+	fire.call("add_fuel", "f1", 30.0)
+	check(is_equal_approx(float(fire.call("brightness_of", "f1")), 1.0), "重新点燃恢复亮度 1")
+	check(bool(fire.call("upgrade", "f1", 2)), "升到 2 级")
+	check(is_equal_approx(float(fire.call("brightness_of", "f1")), 2.0), "2 级满燃料亮度 2")
+	check(bool(fire.call("upgrade", "f1", 3)), "升到 3 级")
+	check(is_equal_approx(float(fire.call("brightness_of", "f1")), 3.0), "3 级满燃料亮度 3")
+	check(is_equal_approx(float(fire.call("brightness_of", "nonexistent")), 0.0), "不存在的诡火亮度 0")
+
+	print("=== 诡火：低燃料时亮度降档 ===")
+	fire.call("drain_fuel", "f1", 999.0)
+	fire.call("add_fuel", "f1", 20.0)  # 3 级容量 200，10% 燃料
+	var low := float(fire.call("brightness_of", "f1"))
+	check(low > 1.5 and low < 3.0, "3 级低燃料亮度降到 %.2f（仍能挡 1 阶）" % low)
+	check(int(floorf(low)) == 1, "低燃料时威慑档位掉到 1")
 
 
 func _test_drain() -> void:

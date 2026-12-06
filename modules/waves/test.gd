@@ -10,6 +10,7 @@ func _run() -> void:
 	_test_early_end()
 	_test_phase_end()
 	_test_no_fire()
+	_test_multi_wave()
 
 
 func _waves_game() -> Object:
@@ -39,6 +40,9 @@ func _test_night_start() -> void:
 	check(bool(waves.call("is_active")), "入夜后开波")
 	check(int(waves.call("current_wave")) == 1, "波次号 = 第 1 夜")
 	check(int(waves.call("total_count")) == 3, "首夜 3 只（firstWaveCount）")
+	check(int(waves.call("sub_wave")) == 1, "从第一小波开始")
+	check(int(waves.call("sub_wave_count")) == 3, "每晚 3 小波")
+	check(not bool(waves.call("resting")), "开波时没有休整")
 	check(int(waves.call("pending_count")) == 3, "待出 3")
 	check(started.size() == 1, "发出 wave.started")
 	check(int(started[0]["count"]) == 3, "事件带数量")
@@ -56,7 +60,11 @@ func _test_spawn_interval() -> void:
 	check(int(m.count()) == 1, "场上 1 只")
 	check(int(waves.call("pending_count")) == 2, "待出 2")
 	game.call("step", 4.0)
-	check(int(waves.call("spawned_count")) == 2, "4 秒后出第二只")
+	check(bool(waves.call("resting")), "本小波放完进入波间休整")
+	check(int(waves.call("spawned_count")) == 1, "休整期间不出怪")
+	game.call("step", 16.0)
+	check(int(waves.call("sub_wave")) == 2, "休整结束进入第二小波")
+	check(int(waves.call("spawned_count")) == 2, "第二小波出第二只")
 	check(m.spawned_kinds.size() == 2, "诡物服务被调用了 2 次")
 
 	print("=== 诡潮：落点在光圈外 ===")
@@ -92,9 +100,9 @@ func _test_early_end() -> void:
 	bus().call("on", Events.WAVE_ENDED, end_record)
 
 	bus().call("emit", Events.NIGHT_STARTED, {"day": 1})
-	for i: int in 12:
+	for i: int in 60:
 		game.call("step", 1.0)
-	check(int(waves.call("pending_count")) == 0, "12 秒后已放完")
+	check(int(waves.call("pending_count")) == 0, "60 秒后已放完")
 	m.clear("test")
 	game.call("step", 0.1)
 	check(not bool(waves.call("is_active")), "放完且场上无怪时收波")
@@ -103,7 +111,7 @@ func _test_early_end() -> void:
 
 	print("=== 诡潮：放完但还有怪在场上不收波 ===")
 	bus().call("emit", Events.NIGHT_STARTED, {"day": 1})
-	for i: int in 12:
+	for i: int in 60:
 		game.call("step", 1.0)
 	check(bool(waves.call("is_active")), "场上还有诡物时波次继续")
 
@@ -143,3 +151,26 @@ func _test_no_fire() -> void:
 	bus().call("emit", Events.PHASE_CHANGED, {"phase": Clock.PHASE_DAY, "day": 2})
 	check(not bool(waves.call("is_active")), "天亮收波")
 	check(not bool(ended[ended.size() - 1]["survived"]), "诡火灭了算没撑过")
+
+
+func _test_multi_wave() -> void:
+	print("=== 诡潮：每夜三波、波间休整 ===")
+	var game := _waves_game()
+	var waves: Object = game.call("service", Services.WAVES)
+	var m: FakeMonsters = game.call("service", Services.MONSTERS)
+	var started: Array = []
+	var ended: Array = []
+	bus().call("on", Events.WAVE_STARTED, func(p: Dictionary) -> void: started.append(p))
+	bus().call("on", Events.WAVE_ENDED, func(p: Dictionary) -> void: ended.append(p))
+	bus().call("emit", Events.NIGHT_STARTED, {"day": 2})
+
+	for i: int in 60:
+		game.call("step", 1.0)
+	check(int(waves.call("sub_wave")) == 3, "推进到第三小波")
+	check(started.size() == 3, "三个小波各发一次 wave.started（%d）" % started.size())
+	if started.size() >= 3:
+		check(int((started[2] as Dictionary).get("subWave", 0)) == 3, "事件带小波号")
+	m.clear("test")
+	game.call("step", 0.1)
+	check(not bool(waves.call("is_active")), "全部放完且死光后收波")
+	check(ended.size() == 1, "一整夜只发一次 wave.ended")

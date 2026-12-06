@@ -42,7 +42,10 @@
     "phase.changed": "daynight",
     "day.started": "daynight",
     "night.started": "daynight",
+    "weather.changed": "weather",
     "resource.changed": "economy",
+    "crop.ready": "farm",
+    "crop.harvested": "farm",
     "trap.thrown": "economy",
     "trap.sprung": "economy",
     "trap.reeled": "economy",
@@ -67,7 +70,9 @@
     "player": "player",
     "nav": "nav",
     "gameover": "gameover",
-    "loot": "loot"
+    "loot": "loot",
+    "farm": "farm",
+    "weather": "weather"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset)\\(([a-z0-9_-]+)\\): .{4,}$",

@@ -13,6 +13,7 @@ func _run() -> void:
 	_test_fire_choice()
 	_test_damage()
 	_test_attack_player()
+	_test_light_repel()
 
 
 ## 造一个带假诡火（半径 5、中心在原点）和假经济的 Game。
@@ -180,7 +181,8 @@ func _test_damage() -> void:
 func _test_attack_player() -> void:
 	print("=== 诡物：追击圈外玩家 ===")
 	var fire := FakeFire.new()
-	fire.add_fire("f1", Vector3.ZERO, 5.0)
+	# 真实 1 级诡火亮度 1，刚好挡住 1 阶猴头鬼
+	fire.add_fire("f1", Vector3.ZERO, 5.0, true, 1.0)
 	var player := FakePlayer.new()
 	player.place(Vector3(10, 0, 0))
 	player.set_safe(false)
@@ -200,6 +202,7 @@ func _test_attack_player() -> void:
 
 	print("=== 诡物：玩家躲进光圈后改回趋光 ===")
 	var hp_before: float = player.hp()
+	player.place(Vector3(4, 0, 0))
 	player.set_safe(true)
 	game.call("step", 0.1)
 	check(str(monsters.call("state_of", id)) != "chase", "玩家在圈内不追")
@@ -210,13 +213,78 @@ func _test_attack_player() -> void:
 
 	print("=== 诡物：玩家死亡后不再攻击 ===")
 	player.set_safe(false)
+	# 贴到诡物身边（圈外）：这里没有亮光护着，诡物才打得到
+	player.place((monsters.call("pos_of", id) as Vector3) + Vector3(0.5, 0, 0))
 	player.set_hp(0.1)
 	game.call("step", 0.1)
 	check(player.is_dead(), "玩家死亡")
 	var calls := player.damage_calls
 	game.call("step", 0.1)
 	check(player.damage_calls == calls, "死后不再被攻击")
-	check(str(monsters.call("state_of", id)) == "walk", "回到趋光状态")
+	var st := str(monsters.call("state_of", id))
+	check(st != "hit" and st != "chase", "玩家死后不再追击/攻击（%s）" % st)
+
+
+func _test_light_repel() -> void:
+	print("=== 诡物：亮度挡住低级诡物 ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0, true, 1.0)
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(),
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(10, 0, 0)))
+	check(is_equal_approx(float(monsters.call("tier_of", id)), 1.0), "猴头鬼是 1 阶")
+	for i: int in range(30):
+		game.call("step", 0.1)
+	var p: Vector3 = monsters.call("pos_of", id)
+	check(str(monsters.call("state_of", id)) == "repelled", "亮度 1 挡住 1 阶，状态 repelled")
+	check(p.x >= 5.3 and p.x < 6.0, "停在光圈外（x=%.2f）" % p.x)
+	check(is_equal_approx(float(monsters.call("hp_of", id)), 20.0), "圈外不掉血")
+	check(fire.drained.is_empty(), "进不去就抽不到燃料")
+	check(int(monsters.call("repelled_count")) == 1, "repelled_count 统计被挡的诡物")
+
+	print("=== 诡物：亮度不足才能进圈灼烧 ===")
+	fire.set_brightness("f1", 0.0)
+	game.call("step", 0.1)
+	check(str(monsters.call("state_of", id)) != "repelled", "亮度降为 0 后不再被挡")
+	for i: int in range(3):
+		game.call("step", 0.1)
+	check(float(monsters.call("hp_of", id)) < 20.0, "进圈开始灼烧")
+
+	print("=== 诡物：高级诡物要高级诡火才挡得住 ===")
+	var fire2 := FakeFire.new()
+	fire2.add_fire("f1", Vector3.ZERO, 5.0, true, 1.0)
+	var game2 := make_game([MonstersModule.new()], {"fire": fire2, "economy": FakeEconomy.new()})
+	var m2: Object = game2.call("service", Services.MONSTERS)
+	var high := str(m2.call("spawn", "fake_person_ghost", Vector3(8, 0, 0)))
+	check(is_equal_approx(float(m2.call("tier_of", high)), 3.0), "伪人鬼是 3 阶")
+	for i: int in range(10):
+		game2.call("step", 0.1)
+	check(str(m2.call("state_of", high)) != "repelled", "1 级亮度挡不住 3 阶")
+	check((m2.call("pos_of", high) as Vector3).x < 8.0, "3 阶诡物照常趋光")
+	fire2.set_brightness("f1", 3.0)
+	for i: int in range(20):
+		game2.call("step", 0.1)
+	check(str(m2.call("state_of", high)) == "repelled", "亮度升到 3 才挡住 3 阶")
+	check((m2.call("pos_of", high) as Vector3).x >= 5.3, "高阶也被挡在圈外")
+
+	print("=== 诡物：玩家靠够亮的火免疫对应品级 ===")
+	var fire3 := FakeFire.new()
+	fire3.add_fire("f1", Vector3.ZERO, 5.0, true, 1.0)
+	var player := FakePlayer.new()
+	player.place(Vector3(4, 0, 0))
+	player.set_safe(true)
+	var game3 := make_game([MonstersModule.new()], {
+		"fire": fire3, "economy": FakeEconomy.new(), "player": player,
+	})
+	var m3: Object = game3.call("service", Services.MONSTERS)
+	var low := str(m3.call("spawn", "monkey_ghost", Vector3(6, 0, 0)))
+	game3.call("step", 0.1)
+	check(str(m3.call("state_of", low)) != "chase", "玩家有够亮的火护着，不追")
+	fire3.set_brightness("f1", 0.0)
+	game3.call("step", 0.1)
+	check(str(m3.call("state_of", low)) == "chase", "亮度不足后玩家不再免疫")
 
 
 func _test_fire_choice() -> void:

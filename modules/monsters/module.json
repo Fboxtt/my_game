@@ -4,14 +4,23 @@
   "entry": "monsters.gd",
   "order": 50,
   "contract": "1.3",
-  "provides": ["monsters"],
-  "requires": ["fire", "player", "nav"],
+  "provides": [
+    "monsters"
+  ],
+  "requires": [
+    "fire",
+    "player",
+    "nav",
+    "weather"
+  ],
   "emits": [
     "monster.spawned",
     "monster.killed",
     "monster.removed"
   ],
-  "subscribes": ["phase.changed"],
+  "subscribes": [
+    "phase.changed"
+  ],
   "data": [
     "data/config/combat.json",
     "data/monsters/monkey_ghost.json",

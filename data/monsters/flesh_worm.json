@@ -8,5 +8,6 @@
   "altitude": 6,
   "guishi": 2,
   "attack": 3,
+  "tier": 2,
   "tags": ["swarm", "explosive", "wind"]
 }

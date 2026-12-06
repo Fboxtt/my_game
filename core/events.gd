@@ -22,9 +22,14 @@ const FIRE_EXTINGUISHED := "fire.extinguished"
 const PHASE_CHANGED := "phase.changed"
 const DAY_STARTED := "day.started"
 const NIGHT_STARTED := "night.started"
+const WEATHER_CHANGED := "weather.changed"
 
 ## 资源
 const RESOURCE_CHANGED := "resource.changed"
+
+## 农田作物
+const CROP_READY := "crop.ready"
+const CROP_HARVESTED := "crop.harvested"
 
 ## 战利品
 const LOOT_DROPPED := "loot.dropped"
@@ -80,8 +85,11 @@ const DEFS: Dictionary = {
 	PHASE_CHANGED: ["phase", "day"],
 	DAY_STARTED: ["day"],
 	NIGHT_STARTED: ["day"],
+	WEATHER_CHANGED: ["kind", "windX", "windZ"],
 
 	RESOURCE_CHANGED: ["key", "value", "delta"],
+	CROP_READY: ["buildingId", "cropId"],
+	CROP_HARVESTED: ["buildingId", "cropId", "yield"],
 	LOOT_DROPPED: ["id", "itemId", "name", "grade", "monsterKind", "pos"],
 
 	TRAP_THROWN: ["id", "from", "to"],

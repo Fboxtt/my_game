@@ -36,9 +36,15 @@ const GAMEOVER := "gameover"
 ## 战利品：击杀掉落、背包与出售
 const LOOT := "loot"
 
+## 农田：种植、生长、收获与尸体施肥
+const FARM := "farm"
+
+## 天气：晴/雨、风向与战斗倍率
+const WEATHER := "weather"
+
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER]
 
 
 ## 服务名是否已登记。

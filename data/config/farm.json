@@ -1,0 +1,18 @@
+{
+  "defaultCrop": "mushroom",
+  "fertilizerCut": 0.4,
+  "crops": {
+    "mushroom": {
+      "name": "猴头菇",
+      "seedCost": 2,
+      "growSec": 30,
+      "yield": 5
+    },
+    "night_herb": {
+      "name": "夜露菜",
+      "seedCost": 4,
+      "growSec": 60,
+      "yield": 11
+    }
+  }
+}

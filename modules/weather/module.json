@@ -1,0 +1,12 @@
+{
+  "id": "weather",
+  "name": "天气与风向",
+  "entry": "weather.gd",
+  "order": 18,
+  "contract": "1.6",
+  "provides": ["weather"],
+  "requires": [],
+  "emits": ["weather.changed"],
+  "subscribes": ["day.started"],
+  "data": ["data/config/weather.json"]
+}
