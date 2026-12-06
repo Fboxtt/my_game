@@ -8,7 +8,10 @@ extends Module
 ##
 ## 对外能力（服务名见 core/services.gd）：
 ##   position / move_to / stop / is_moving / target_pos / is_safe / place
-##   hp / max_hp / damage / is_dead / move_speed / get_asset_id
+##   hp / max_hp / damage / is_dead / move_speed / get_asset_id / attack
+##
+## 人物互动：建筑师肉体孱弱但能近战自卫——attack() 打贴身最近的诡物，
+## 有冷却，伤害/范围/冷却都来自 data/config/player.json。
 ##
 ## 数值来自 data/config/player.json（speed / maxHp / assetId）。
 
@@ -25,6 +28,12 @@ var dead: bool = false
 var _path: Array[Vector3] = []
 var _path_index: int = 0
 
+## 近战自卫：伤害 / 范围 / 冷却
+var _attack_damage: float = 8.0
+var _attack_range: float = 2.0
+var _attack_cooldown: float = 0.8
+var _attack_cd: float = 0.0
+
 
 func _init() -> void:
 	module_name = Services.PLAYER
@@ -39,12 +48,22 @@ func setup(game: Object) -> void:
 	_max_hp = float(cfg.get("maxHp", 20.0))
 	_hp = _max_hp
 	dead = false
+	_attack_damage = maxf(float(cfg.get("attackDamage", 8.0)), 0.0)
+	_attack_range = maxf(float(cfg.get("attackRange", 2.0)), 0.0)
+	_attack_cooldown = maxf(float(cfg.get("attackCooldown", 0.8)), 0.0)
+	_attack_cd = 0.0
 
 
 func tick(dt: float) -> void:
+	_attack_cd = maxf(_attack_cd - dt, 0.0)
 	if not moving or dead:
 		return
-	var remaining := speed * dt
+	# 地形互动：踩进肉虫诡自爆留下的绿粘液会减速（小说设定）
+	var mul := 1.0
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	if monsters != null:
+		mul = maxf(float(monsters.call("slow_mul_at", pos)), 0.01)
+	var remaining := speed * dt * mul
 	while remaining > 0.0 and moving:
 		var waypoint: Vector3 = target
 		if not _path.is_empty():
@@ -161,6 +180,28 @@ func damage(amount: float, source: String = "unknown") -> bool:
 	if _hp <= 0.0:
 		dead = true
 		game.bus().call("emit", Events.PLAYER_DIED, {"reason": source})
+	return true
+
+
+## 近战攻击：打范围内最近的诡物。返回是否命中（冷却中/无目标返回 false）。
+func attack() -> bool:
+	if dead or _attack_cd > 0.0 or _attack_damage <= 0.0:
+		return false
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	if monsters == null:
+		return false
+	var best := ""
+	var best_dist := _attack_range
+	for id: String in monsters.call("ids"):
+		var target: Vector3 = monsters.call("pos_of", id)
+		var d := Vector2(target.x - pos.x, target.z - pos.z).length()
+		if d <= best_dist:
+			best = id
+			best_dist = d
+	if best.is_empty():
+		return false
+	_attack_cd = _attack_cooldown
+	monsters.call("damage", best, _attack_damage)
 	return true
 
 

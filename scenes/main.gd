@@ -193,6 +193,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom_by(1.0 / _zoom_step)
 			get_viewport().set_input_as_handled()
 			return
+		if key.pressed and key.keycode == KEY_SPACE:
+			_on_player_attack()
+			get_viewport().set_input_as_handled()
+			return
 		if _is_move_key(key.keycode):
 			if key.pressed:
 				_held_move_keys[key.keycode] = true
@@ -676,6 +680,7 @@ func _build_hud() -> void:
 
 	hud["btn_fuel"] = _add_button(vbox, "投入诡石 +10", _on_add_fuel)
 	hud["btn_repair"] = _add_button(vbox, "修复诡火", _on_repair_fire)
+	hud["btn_attack"] = _add_button(vbox, "近战攻击（空格）", _on_player_attack)
 	hud["btn_throw"] = _add_button(vbox, "抛捕兽夹（免费）", _on_throw_trap)
 	hud["btn_replace_trap"] = _add_button(vbox, "换新夹子（免费）", _on_replace_trap)
 	hud["btn_reel"] = _add_button(vbox, "拉回", _on_reel)
@@ -1371,6 +1376,17 @@ func _on_add_fuel() -> void:
 		_set_hint("投入 1 诡石，燃料 +10")
 	else:
 		_set_hint("诡石不够了")
+
+
+## 近战自卫：空格或按钮，打贴身最近的诡物。
+func _on_player_attack() -> void:
+	var player: Object = game.call("service", Services.PLAYER)
+	if player == null:
+		return
+	if not bool(player.call("attack")):
+		_set_hint("攻击落空（冷却中或附近没诡物）")
+	else:
+		_set_hint("挥出一击")
 
 
 ## 修复损坏的诡火：fire 模块内部走 economy.spend 扣费，这里只反馈结果。

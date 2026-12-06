@@ -9,7 +9,11 @@ extends Module
 ##
 ## 对外能力（服务名见 core/services.gd）：
 ##   spawn / count / ids / pos_of / kind_of / hp_of / state_of / tier_of /
-##   repelled_count / damage / clear
+##   repelled_count / damage / clear / slime_zones / slow_mul_at
+##
+## 特殊行为（数据驱动，来自原著）：
+##   - 肉虫诡死亡自爆：范围伤害玩家 + 留下绿粘液减速区（地形互动）
+##   - 伪人鬼存活一段时间后繁殖：分裂出小怪（子代不再繁殖，防无限）
 ##
 ## 状态：walk / attack / chase / hit / repelled（被亮度挡在圈外）
 ##
@@ -41,6 +45,8 @@ var _pounce_decay: float = 0.35
 var _pounce_resist: Array = [0.0, 2.0, 4.0, 6.0]
 ## fire_id -> 当前扑火进度
 var pounce_progress: Dictionary = {}
+## 绿粘液减速区：[{"pos": Vector3, "radius": float, "mul": float, "left": float}]
+var _slime_zones: Array = []
 
 
 func _init() -> void:
@@ -67,6 +73,13 @@ func setup(game: Object) -> void:
 
 
 func tick(dt: float) -> void:
+	# 绿粘液区随时间衰减，过期移除
+	for i: int in range(_slime_zones.size() - 1, -1, -1):
+		var zone: Dictionary = _slime_zones[i]
+		zone["left"] = float(zone["left"]) - dt
+		if float(zone["left"]) <= 0.0:
+			_slime_zones.remove_at(i)
+
 	# 扑火进度随时间衰减：没有高阶怪持续贴火就慢慢恢复，避免低级怪磨灭高级火
 	for fid: String in pounce_progress.keys():
 		var left := float(pounce_progress[fid]) - _pounce_decay * dt
@@ -85,12 +98,24 @@ func tick(dt: float) -> void:
 		speed_mul = maxf(float(weather.call("speed_mul")), 0.01)
 		wind = weather.call("wind")
 	var ids: Array = monsters.keys()
+	var pending_breeds: Array = []
 	for id: String in ids:
 		if not monsters.has(id):
 			continue
 		var m: Dictionary = monsters[id]
 		var pos: Vector3 = m["pos"]
 		var tier := float(m["tier"])
+
+		# 0b) 伪人鬼繁殖：存活够久分裂小怪，子代不再繁殖（防无限增殖）
+		if bool(m.get("canBreed", false)):
+			m["age"] = float(m.get("age", 0.0)) + dt
+			if float(m["age"]) >= float(m.get("breedTime", 0.0)):
+				m["canBreed"] = false
+				pending_breeds.append({
+					"kind": str(m.get("breedKind", "")),
+					"pos": pos,
+					"count": int(m.get("breedCount", 1)),
+				})
 
 		# 0) 雨天飞行诡物被风吹偏（地面诡物不受影响）
 		if weather != null and bool(m["flying"]) and wind != Vector2.ZERO:
@@ -174,6 +199,15 @@ func tick(dt: float) -> void:
 		m["state"] = STATE_WALK
 		_step_toward(m, center, step)
 
+	# 繁殖延后到遍历结束，避免在迭代 monsters 时改字典
+	for req: Dictionary in pending_breeds:
+		var kind := str(req.get("kind", ""))
+		if kind.is_empty():
+			continue
+		for n: int in range(int(req.get("count", 1))):
+			var offset := Vector3(float(n) * 0.8 - 0.4, 0.0, 0.0)
+			spawn(kind, (req["pos"] as Vector3) + offset)
+
 
 # ---------- 对外服务 ----------
 
@@ -202,6 +236,12 @@ func spawn(kind: String, pos: Vector3) -> String:
 		"path": [],
 		"pathIndex": 0,
 		"pathKey": "",
+		## 繁殖：只有定义里配了 breedTime 的怪才会分裂，子代由 spawn 生成但不带此字段
+		"canBreed": float(def.get("breedTime", 0.0)) > 0.0,
+		"age": 0.0,
+		"breedTime": float(def.get("breedTime", 0.0)),
+		"breedKind": str(def.get("breedKind", "")),
+		"breedCount": int(def.get("breedCount", 1)),
 	}
 	game.bus().call("emit", Events.MONSTER_SPAWNED, {"id": id, "kind": kind, "pos": start})
 	return id
@@ -260,6 +300,22 @@ func repelled_count() -> int:
 	return n
 
 
+## 当前所有绿粘液减速区（只读副本）。
+func slime_zones() -> Array:
+	return _slime_zones.duplicate()
+
+
+## 某位置受到的粘液减速倍率（1.0 = 正常；多个粘液区取最慢的）。
+func slow_mul_at(pos: Vector3) -> float:
+	var mul := 1.0
+	for zone: Dictionary in _slime_zones:
+		var center: Vector3 = zone["pos"]
+		var radius := float(zone["radius"])
+		if Vector2(pos.x - center.x, pos.z - center.z).length() <= radius:
+			mul = minf(mul, float(zone["mul"]))
+	return mul
+
+
 ## 造成伤害。死亡时只发一次 monster.killed，供箭塔/地刺调用。
 func damage(id: String, amount: float) -> bool:
 	if not monsters.has(id) or amount <= 0.0:
@@ -304,6 +360,28 @@ func _kill(id: String, m: Dictionary) -> void:
 	game.bus().call("emit", Events.MONSTER_KILLED, {
 		"id": id, "kind": kind, "pos": pos, "guishi": reward,
 	})
+	# 肉虫诡自爆：范围伤害玩家 + 留绿粘液减速区（原著设定）
+	var explode_damage := float(def.get("explodeDamage", 0.0))
+	if explode_damage > 0.0:
+		_explode(pos, explode_damage, def)
+
+
+## 自爆：对范围内玩家造成伤害，并留下绿粘液减速区。
+func _explode(pos: Vector3, damage: float, def: Dictionary) -> void:
+	var radius := maxf(float(def.get("explodeRadius", 3.0)), 0.0)
+	var player: Object = game.call("service", Services.PLAYER)
+	if player != null and not bool(player.call("is_dead")):
+		var ppos: Vector3 = player.call("position")
+		# 原著：光圈内是安全的——被火护着的玩家免疫自爆冲击
+		var protected := bool(player.call("is_safe"))
+		if not protected and Vector2(ppos.x - pos.x, ppos.z - pos.z).length() <= radius:
+			player.call("damage", damage, "explode")
+	var slow := clampf(float(def.get("slimeSlowMul", 1.0)), 0.0, 1.0)
+	var duration := maxf(float(def.get("slimeDuration", 0.0)), 0.0)
+	if duration > 0.0:
+		_slime_zones.append({
+			"pos": pos, "radius": radius, "mul": slow, "left": duration,
+		})
 
 
 func _flat_distance(a: Vector3, b: Vector3) -> float:

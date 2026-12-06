@@ -9,6 +9,8 @@ func _run() -> void:
 	_test_stop_and_place()
 	_test_safe()
 	_test_health()
+	_test_attack()
+	_test_slime_slow()
 
 
 func _player_game() -> Object:
@@ -136,3 +138,36 @@ func _test_safe() -> void:
 	var game2 := make_game([PlayerModule.new()])
 	var player2: Object = game2.call("service", Services.PLAYER)
 	check(not bool(player2.call("is_safe")), "fire 服务缺失时返回 false")
+
+
+func _test_attack() -> void:
+	print("=== 玩家：近战自卫（人物互动） ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0)
+	var monsters := FakeMonsters.new()
+	monsters.call("spawn", "monkey_ghost", Vector3(1.5, 0, 0))
+	var game := make_game([PlayerModule.new()], {"fire": fire, "monsters": monsters})
+	var player: Object = game.call("service", Services.PLAYER)
+	check(bool(player.call("attack")), "贴身怪命中")
+	check(is_equal_approx(float(monsters.call("hp_of", "fm1")), 12.0), "造成 8 点伤害（20→12）")
+	check(not bool(player.call("attack")), "冷却中不能再攻击")
+	game.call("step", 0.9)
+	monsters.call("clear")
+	var m2 := str(monsters.call("spawn", "monkey_ghost", Vector3(20, 0, 0)))
+	check(not bool(player.call("attack")), "远处的怪打不到")
+	check(is_equal_approx(float(monsters.call("hp_of", m2)), 20.0), "远处怪没掉血")
+
+
+func _test_slime_slow() -> void:
+	print("=== 玩家：踩绿粘液减速（地形互动） ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0)
+	var monsters := FakeMonsters.new()
+	# 假诡物服务统一返回 0.5 倍减速
+	monsters.set("slime_mul", 0.5)
+	var game := make_game([PlayerModule.new()], {"fire": fire, "monsters": monsters})
+	var player: Object = game.call("service", Services.PLAYER)
+	check(bool(player.call("move_to", Vector3(4, 0, 0))), "设目标后开始走")
+	game.call("step", 1.0)
+	var p: Vector3 = player.call("position")
+	check(is_equal_approx(p.x, 2.0), "粘液里速度减半：1 秒走 2 米（%.2f）" % p.x)

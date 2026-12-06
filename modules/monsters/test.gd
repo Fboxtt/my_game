@@ -15,6 +15,9 @@ func _run() -> void:
 	_test_attack_player()
 	_test_light_repel()
 	_test_pounce()
+	_test_explode_and_slime()
+	_test_explode_safe()
+	_test_breed()
 
 
 ## 造一个带假诡火（半径 5、中心在原点）和假经济的 Game。
@@ -354,3 +357,69 @@ func _test_pounce() -> void:
 	var progress_after := float((m2.get("pounce_progress") as Dictionary).get("f2", 0.0))
 	check(progress_after == 0.0, "怪清场后扑火进度衰减归零")
 	check(bool(fire2.call("is_alive", "f2")), "进度衰减后火仍亮着")
+
+
+func _test_explode_and_slime() -> void:
+	print("=== 诡物：肉虫诡自爆与绿粘液（地形互动） ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0)
+	var player := FakePlayer.new()
+	player.place(Vector3(2, 0, 0))
+	player.set_safe(false)  # 圈外：会被自爆伤到
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(), "player": player,
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var id := str(monsters.call("spawn", "flesh_worm", Vector3(2, 0, 0)))
+	check((monsters.call("slime_zones") as Array).is_empty(), "开局没有粘液区")
+	monsters.call("damage", id, 999.0)
+	check(not str(monsters.call("ids")).contains(id), "肉虫被击杀")
+	check(player.hp() < 20.0, "自爆伤到圈外玩家（HP %.1f）" % player.hp())
+	var zones: Array = monsters.call("slime_zones")
+	check(zones.size() == 1, "留下 1 片绿粘液")
+	var mul := float(monsters.call("slow_mul_at", Vector3(2, 0, 0)))
+	check(is_equal_approx(mul, 0.6), "粘液区减速倍率 0.6")
+	check(is_equal_approx(float(monsters.call("slow_mul_at", Vector3(20, 0, 0))), 1.0), "粘液区外正常速度")
+
+	print("=== 诡物：粘液区会过期 ===")
+	game.call("step", 9.0)  # slimeDuration 8 秒
+	check((monsters.call("slime_zones") as Array).is_empty(), "8 秒后粘液消失")
+
+
+func _test_breed() -> void:
+	print("=== 诡物：伪人鬼繁殖（原著设定） ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var parent := str(monsters.call("spawn", "fake_person_ghost", Vector3(20, 0, 20)))
+	check(int(monsters.call("count")) == 1, "初始只有 1 只伪人鬼")
+	for i: int in range(150):  # 15 秒，未到 breedTime 20
+		game.call("step", 0.1)
+	check(int(monsters.call("count")) == 1, "15 秒还没繁殖")
+	for i: int in range(70):  # 再 7 秒，超过 20 秒
+		game.call("step", 0.1)
+	check(int(monsters.call("count")) >= 2, "超过 20 秒后繁殖出小怪")
+	var has_child := false
+	for k: String in monsters.call("ids"):
+		if str(monsters.call("kind_of", k)) == "monkey_ghost":
+			has_child = true
+	check(has_child, "繁殖出的是猴头鬼（breedKind）")
+	# 子代猴头鬼没有 breedTime，不会无限繁殖
+	for i: int in range(250):
+		game.call("step", 0.1)
+	check(int(monsters.call("count")) < 5, "子代不再繁殖，数量受控（%d）" % int(monsters.call("count")))
+
+
+func _test_explode_safe() -> void:
+	print("=== 诡物：光圈内免疫自爆 ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0)
+	var player := FakePlayer.new()
+	player.place(Vector3(2, 0, 0))
+	player.set_safe(true)
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(), "player": player,
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var worm := str(monsters.call("spawn", "flesh_worm", Vector3(2, 0, 0)))
+	monsters.call("damage", worm, 999.0)
+	check(is_equal_approx(player.hp(), 20.0), "光圈内玩家免疫自爆")

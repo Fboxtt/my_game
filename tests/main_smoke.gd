@@ -173,6 +173,17 @@ func _view_checks() -> void:
 	var hint: Label = main.get("_hint") as Label
 	check(hint != null and hint.text.contains("没坏"), "完好的火点修复给出提示")
 
+	# 近战按钮与空格键
+	var attack_btn: Button = hud_label("btn_attack") as Button
+	check(attack_btn != null, "HUD 有近战攻击按钮")
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	space.pressed = true
+	main.call("_unhandled_input", space)
+	check((main.get("_hint") as Label).text.contains("落空"), "空格攻击无目标时提示落空")
+	main.call("_on_player_attack")
+	check((main.get("_hint") as Label).text.contains("落空"), "攻击按钮无目标时同样提示")
+
 
 func _input_checks() -> void:
 	_view_checks()

@@ -15,6 +15,8 @@ var monsters: Dictionary = {}
 var spawned_kinds: Array = []
 ## 测试总线（setup 时注入，用于发 monster.killed）
 var _bus: Node = null
+## 假粘液区：pos -> 倍率（地形互动测试用）
+var slime_mul: float = 1.0
 ## 生成失败时返回的 id（设为 true 可以模拟"生成不出来"）
 var spawn_fails := false
 
@@ -85,3 +87,8 @@ func damage(id: String, amount: float) -> bool:
 
 func clear(_reason: String = "cleared") -> void:
 	monsters.clear()
+
+
+## 假减速查询：统一返回 slime_mul。
+func slow_mul_at(_pos: Vector3) -> float:
+	return slime_mul
