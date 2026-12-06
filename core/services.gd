@@ -24,12 +24,18 @@ const WAVES := "waves"
 ## 诡物：生成、移动、灼烧、击杀
 const MONSTERS := "monsters"
 
-## 玩家角色：位置与移动
+## 玩家角色：位置、移动与生命
 const PLAYER := "player"
+
+## 网格寻路：绕开不可通行格
+const NAV := "nav"
+
+## 失败结算：状态与结算数据
+const GAMEOVER := "gameover"
 
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER]
 
 
 ## 服务名是否已登记。

@@ -33,6 +33,17 @@ const TRAP_REELED := "trap.reeled"
 const TRAP_CLEARED := "trap.cleared"
 const TRAP_EXPIRED := "trap.expired"
 
+## 建筑防御（箭塔/地刺开火）
+const TOWER_FIRED := "tower.fired"
+
+## 升级三选一词条
+const PERK_OFFERED := "perk.offered"
+const PERK_CHOSEN := "perk.chosen"
+
+## 玩家
+const PLAYER_HURT := "player.hurt"
+const PLAYER_DIED := "player.died"
+
 ## 诡物
 const MONSTER_SPAWNED := "monster.spawned"
 const MONSTER_KILLED := "monster.killed"
@@ -53,6 +64,11 @@ const DEFS: Dictionary = {
 	BUILDING_PLACED: ["id", "defId", "pos", "level"],
 	BUILDING_UPGRADED: ["id", "defId", "level"],
 	BUILDING_REMOVED: ["id"],
+	TOWER_FIRED: ["id", "defId", "pos", "targetId"],
+	PERK_OFFERED: ["buildingId", "options"],
+	PERK_CHOSEN: ["buildingId", "perkId", "effects"],
+	PLAYER_HURT: ["hp", "maxHp", "amount", "source"],
+	PLAYER_DIED: ["reason"],
 
 	FIRE_FUEL_CHANGED: ["fireId", "fuel", "capacity"],
 	FIRE_RADIUS_CHANGED: ["fireId", "radius"],

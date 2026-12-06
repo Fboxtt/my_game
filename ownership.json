@@ -13,6 +13,7 @@
     "monsters": ["modules/monsters/**", "data/monsters/**", "data/config/combat.json"],
     "waves": ["modules/waves/**", "data/config/waves.json"],
     "player": ["modules/player/**", "data/config/player.json"],
+    "gameover": ["modules/gameover/**"],
     "nav": ["modules/nav/**", "data/config/nav.json"],
     "farm": ["modules/farm/**", "data/config/farm.json"],
     "loot": ["modules/loot/**", "data/config/loot.json"],
@@ -30,6 +31,11 @@
     "building.placed": "build",
     "building.upgraded": "build",
     "building.removed": "build",
+    "tower.fired": "build",
+    "perk.offered": "build",
+    "perk.chosen": "build",
+    "player.hurt": "player",
+    "player.died": "player",
     "fire.fuelChanged": "fire",
     "fire.radiusChanged": "fire",
     "fire.extinguished": "fire",
@@ -57,7 +63,9 @@
     "build": "build",
     "waves": "waves",
     "monsters": "monsters",
-    "player": "player"
+    "player": "player",
+    "nav": "nav",
+    "gameover": "gameover"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset)\\(([a-z0-9_-]+)\\): .{4,}$",
