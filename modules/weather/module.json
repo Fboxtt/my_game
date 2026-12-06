@@ -5,7 +5,7 @@
   "order": 18,
   "contract": "1.6",
   "provides": ["weather"],
-  "requires": [],
+  "requires": ["fire"],
   "emits": ["weather.changed"],
   "subscribes": ["day.started"],
   "data": ["data/config/weather.json"]

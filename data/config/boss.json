@@ -5,6 +5,7 @@
   "boltInterval": 6.0,
   "boltDamage": 4.0,
   "boltRange": 30.0,
+  "boltFireChance": 0.25,
   "splitCount": 2,
   "splitKind": "monkey_ghost",
   "rainFireRateMul": 1.25,

@@ -5,5 +5,9 @@
   "chaseRadius": 8,
   "playerAttackRange": 1.5,
   "brightnessFuelFloor": 0.5,
-  "repelStandOff": 0.35
+  "repelStandOff": 0.35,
+  "pounceTier": 2,
+  "pounceRatePerSec": 0.6,
+  "pounceDecayPerSec": 0.35,
+  "pounceResistByLevel": [0, 2.0, 4.0, 6.0]
 }

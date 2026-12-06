@@ -193,7 +193,8 @@ func _test_contract() -> void:
 	check(Contract.is_compatible("^1.2"), "带 ^ 前缀也能解析")
 	check(Contract.is_compatible("1.2.0"), "三段版本号能解析")
 	check(not Contract.is_compatible("2.0"), "主版本不同不兼容")
-	check(not Contract.is_compatible("1.9"), "要求更高次版本不兼容")
+	var next_minor := "1.%d" % [int(Contract.MINOR) + 1]
+	check(not Contract.is_compatible(next_minor), "要求更高次版本（%s）不兼容" % next_minor)
 	check(not Contract.is_compatible(""), "空串不兼容")
 	check(not Contract.is_compatible("abc"), "非法版本号不兼容")
 

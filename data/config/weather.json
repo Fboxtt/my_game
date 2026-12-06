@@ -1,6 +1,8 @@
 {
   "rainChance": 0.35,
   "windStrength": 1.2,
+  "rainDrownThreshold": 0.15,
+  "rainDrownChance": 0.004,
   "clear": {
     "speedMul": 1.0,
     "burnMul": 1.0,

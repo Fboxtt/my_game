@@ -58,10 +58,23 @@ func tick(dt: float) -> void:
 			continue
 		_bosses[id] = base_interval
 		var pos: Vector3 = monsters.call("pos_of", id)
+		var damage := float(_cfg.get("boltDamage", 4.0))
+		# P1：部分能量弹改打主火，命中则熄火（reason=bolted）
+		var fire: Object = game.call("service", Services.FIRE)
+		var fire_chance := clampf(float(_cfg.get("boltFireChance", 0.0)), 0.0, 1.0)
+		if fire != null and bool(fire.call("is_alive", MAIN_FIRE_ID)) \
+				and game.rng.next() < fire_chance:
+			var fpos: Vector3 = fire.call("pos_of", MAIN_FIRE_ID)
+			var fdist := Vector2(fpos.x - pos.x, fpos.z - pos.z).length()
+			if fdist <= float(_cfg.get("boltRange", 30.0)):
+				fire.call("extinguish", MAIN_FIRE_ID, "bolted")
+				game.bus().call("emit", Events.BOSS_BOLT, {
+					"id": id, "targetId": MAIN_FIRE_ID, "pos": pos, "damage": damage,
+				})
+				continue
 		var dist := Vector2(ppos.x - pos.x, ppos.z - pos.z).length()
 		if dist > float(_cfg.get("boltRange", 30.0)):
 			continue
-		var damage := float(_cfg.get("boltDamage", 4.0))
 		player.call("damage", damage, "boss_bolt")
 		game.bus().call("emit", Events.BOSS_BOLT, {
 			"id": id, "targetId": "player", "pos": pos, "damage": damage,

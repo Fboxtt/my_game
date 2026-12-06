@@ -5,6 +5,7 @@ func _run() -> void:
 	_test_rain()
 	_test_clear()
 	_test_deterministic()
+	_test_rain_drown()
 
 
 func _weather_game(rain_chance: float, seed_value: int = 7) -> Object:
@@ -67,3 +68,48 @@ func _test_deterministic() -> void:
 	var vb: Vector2 = wb.call("wind")
 	check(ka == kb, "天气种类一致（%s）" % ka)
 	check(va.is_equal_approx(vb), "风向一致（%s）" % str(va))
+
+
+func _test_rain_drown() -> void:
+	print("=== 天气：暴雨浇灭低燃料诡火（P1） ===")
+	var cfg: Dictionary = {
+		"rainChance": 2.0,
+		"windStrength": 1.2,
+		"rainDrownThreshold": 0.2,
+		"rainDrownChance": 1.0,  # 必然浇灭，验证链路
+		"clear": {"speedMul": 1.0},
+		"rain": {"speedMul": 1.25},
+	}
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0)
+	(fire.fires["f1"] as Dictionary)["fuel"] = 0.5  # 10% 燃料，低于阈值
+	var game := make_game([WeatherModule.new()], {"fire": fire}, 7, {"weather": cfg})
+	var weather: Object = game.call("service", Services.WEATHER)
+	bus().call("emit", Events.DAY_STARTED, {"day": 2})
+	check(str(weather.call("kind_of")) == "rain", "切到雨天")
+	game.call("step", 1.0)  # chance=1.0 × dt=1.0 → 必然浇灭
+	var drowned := false
+	for rec: Array in fire.extinguished:
+		if str(rec[0]) == "f1" and str(rec[1]) == "drowned":
+			drowned = true
+	check(drowned, "雨天低燃料火被浇灭，原因 drowned")
+
+	print("=== 天气：高燃料火不会被浇灭 ===")
+	var fire2 := FakeFire.new()
+	fire2.add_fire("f2", Vector3.ZERO, 5.0)
+	(fire2.fires["f2"] as Dictionary)["fuel"] = 5.0  # 满燃料
+	var game2 := make_game([WeatherModule.new()], {"fire": fire2}, 7, {"weather": cfg})
+	bus().call("emit", Events.DAY_STARTED, {"day": 2})
+	game2.call("step", 0.1)
+	check(bool(fire2.call("is_alive", "f2")), "满燃料火不会被暴雨浇灭")
+
+	print("=== 天气：晴天不浇水 ===")
+	var fire3 := FakeFire.new()
+	fire3.add_fire("f3", Vector3.ZERO, 5.0)
+	(fire3.fires["f3"] as Dictionary)["fuel"] = 0.1
+	var game3 := make_game([WeatherModule.new()], {"fire": fire3}, 7, {"weather": cfg})
+	bus().call("emit", Events.DAY_STARTED, {"day": 2})
+	# 强制晴天后推进（rainChance=2 必然雨，这里直接改 kind）
+	weather.set("kind", "clear")
+	game3.call("step", 0.1)
+	check(bool(fire3.call("is_alive", "f3")), "晴天不浇水")

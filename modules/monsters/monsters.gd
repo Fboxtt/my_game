@@ -34,6 +34,13 @@ var _chase_radius: float = 8.0
 var _player_range: float = 1.5
 ## 被挡在光圈外时停在圈边多远处，避免贴着边界抖动
 var _repel_standoff: float = 0.35
+## 扑火：高阶怪贴火时累积进度，满阈值把火扑灭（P1 敌对熄灭）
+var _pounce_tier: float = 2.0
+var _pounce_rate: float = 0.6
+var _pounce_decay: float = 0.35
+var _pounce_resist: Array = [0.0, 2.0, 4.0, 6.0]
+## fire_id -> 当前扑火进度
+var pounce_progress: Dictionary = {}
 
 
 func _init() -> void:
@@ -50,10 +57,23 @@ func setup(game: Object) -> void:
 	_chase_radius = float(combat.get("chaseRadius", 8.0))
 	_player_range = float(combat.get("playerAttackRange", _attack_range))
 	_repel_standoff = maxf(float(combat.get("repelStandOff", 0.35)), 0.0)
+	_pounce_tier = float(combat.get("pounceTier", 2.0))
+	_pounce_rate = maxf(float(combat.get("pounceRatePerSec", 0.6)), 0.0)
+	_pounce_decay = maxf(float(combat.get("pounceDecayPerSec", 0.35)), 0.0)
+	var resist: Variant = combat.get("pounceResistByLevel", [])
+	if resist is Array and not (resist as Array).is_empty():
+		_pounce_resist = resist as Array
 	game.bus().call("on", Events.PHASE_CHANGED, _on_phase_changed)
 
 
 func tick(dt: float) -> void:
+	# 扑火进度随时间衰减：没有高阶怪持续贴火就慢慢恢复，避免低级怪磨灭高级火
+	for fid: String in pounce_progress.keys():
+		var left := float(pounce_progress[fid]) - _pounce_decay * dt
+		if left <= 0.0:
+			pounce_progress.erase(fid)
+		else:
+			pounce_progress[fid] = left
 	if monsters.is_empty():
 		return
 	var fire: Object = game.call("service", Services.FIRE)
@@ -139,6 +159,9 @@ func tick(dt: float) -> void:
 		if dist <= _attack_range:
 			m["state"] = STATE_ATTACK
 			fire.call("drain_fuel", target_id, _fire_drain * dt)
+			# 高阶怪额外累积扑火值：满阈值直接扑灭（P1）
+			if tier >= _pounce_tier:
+				_accumulate_pounce(fire, target_id, dt)
 			continue
 
 		# 7) 没贴上：趋光移动。被挡时最多走到边界，别越过再被推来推去
@@ -257,6 +280,20 @@ func clear(reason: String = "cleared") -> void:
 
 
 # ---------- 内部 ----------
+
+## 高阶怪贴火累积扑火值，满阈值时扑灭该火（P1 敌对熄灭）。
+func _accumulate_pounce(fire: Object, fire_id: String, dt: float) -> void:
+	if fire == null or not bool(fire.call("is_alive", fire_id)):
+		return
+	var level := int(fire.call("level_of", fire_id))
+	var resist := float(_pounce_resist[clampi(level, 1, _pounce_resist.size() - 1)])
+	var progress := float(pounce_progress.get(fire_id, 0.0)) + _pounce_rate * dt
+	if progress >= resist:
+		pounce_progress.erase(fire_id)
+		fire.call("extinguish", fire_id, "pounced")
+	else:
+		pounce_progress[fire_id] = progress
+
 
 func _kill(id: String, m: Dictionary) -> void:
 	var kind := str(m["kind"])

@@ -118,6 +118,8 @@ func _bind_events() -> void:
 	bus.call("on", Events.BUILDING_REMOVED, _on_building_removed)
 	bus.call("on", Events.FIRE_RADIUS_CHANGED, _on_fire_radius_changed)
 	bus.call("on", Events.FIRE_EXTINGUISHED, _on_fire_extinguished)
+	bus.call("on", Events.FIRE_DAMAGED, _on_fire_damaged)
+	bus.call("on", Events.FIRE_REPAIRED, _on_fire_repaired)
 	bus.call("on", Events.TRAP_THROWN, _on_trap_thrown)
 	bus.call("on", Events.TRAP_REELED, _on_trap_reeled)
 	bus.call("on", Events.TRAP_CLEARED, _on_trap_cleared)
@@ -511,11 +513,21 @@ func _on_fire_extinguished(payload: Dictionary) -> void:
 	var ring: MeshInstance3D = entry["ring"]
 	light.light_energy = 0.0
 	ring.visible = false
+	# 提示由 fire.damaged 统一发，这里只管视觉
+
+
+func _on_fire_damaged(payload: Dictionary) -> void:
+	var id := str(payload.get("fireId", ""))
+	var reason := str(payload.get("reason", ""))
 	var fire_svc: Object = game.call("service", Services.FIRE)
-	var reason := str(fire_svc.call("damage_reason_of", id)) if fire_svc != null else ""
-	var why := _extinguish_reason_label(reason)
 	var cost := float(fire_svc.call("repair_cost_of", id)) if fire_svc != null else 0.0
-	_set_hint("诡火熄灭（%s），已损坏！花 %d 诡石修复" % [why, int(cost)])
+	_set_hint("诡火熄灭（%s），已损坏！花 %d 诡石修复" % [
+		_extinguish_reason_label(reason), int(cost),
+	])
+
+
+func _on_fire_repaired(_payload: Dictionary) -> void:
+	_set_hint("诡火修复完成，重新亮起")
 
 
 func _on_trap_thrown(payload: Dictionary) -> void:

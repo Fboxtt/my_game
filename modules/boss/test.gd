@@ -36,6 +36,7 @@ func _run() -> void:
 	_test_bolt()
 	_test_split()
 	_test_day_clear()
+	_test_bolt_fire()
 
 
 func _test_spawn_nights() -> void:
@@ -115,3 +116,32 @@ func _test_day_clear() -> void:
 	check(int(boss.call("alive_count")) == 1, "夜里诡王在场")
 	game.bus().call("emit", Events.PHASE_CHANGED, {"phase": "day", "day": 2})
 	check(int(boss.call("alive_count")) == 0, "天亮后诡王列表清空")
+
+
+func _test_bolt_fire() -> void:
+	print("=== 诡王：能量弹熄火（P1） ===")
+	var cfg: Dictionary = TEST_CFG.duplicate()
+	cfg["boltFireChance"] = 1.0  # 必然打火
+	var monsters := FakeMonsters.new()
+	var player := FakePlayer.new()
+	var fire := FakeFire.new()
+	fire.add_fire("fire_main", Vector3.ZERO, 6.0)
+	var game := make_game(
+		[BossModule.new()],
+		{"monsters": monsters, "player": player, "fire": fire},
+		7, {"boss": cfg}
+	)
+	_night(game, 2)
+	check(bool(fire.call("is_alive", "fire_main")), "登场时主火亮着")
+	# 推进到能量弹周期（boltInterval=3 秒）
+	for i: int in range(40):
+		game.call("step", 0.1)
+	var bolted := false
+	for rec: Array in fire.extinguished:
+		if str(rec[0]) == "fire_main" and str(rec[1]) == "bolted":
+			bolted = true
+	check(bolted, "诡王能量弹熄灭主火，原因 bolted")
+	check(not bool(fire.call("is_alive", "fire_main")), "主火已熄灭")
+
+	print("=== 诡王：命中火台时玩家不掉血 ===")
+	check(int(player.get("damage_calls")) == 0, "能量弹打了火台，没打玩家")

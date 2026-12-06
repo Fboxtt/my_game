@@ -17,6 +17,9 @@ const BUILDING_REMOVED := "building.removed"
 const FIRE_FUEL_CHANGED := "fire.fuelChanged"
 const FIRE_RADIUS_CHANGED := "fire.radiusChanged"
 const FIRE_EXTINGUISHED := "fire.extinguished"
+## 熄灭的后果：进入损坏态 / 修复完成（P1 敌对熄灭）
+const FIRE_DAMAGED := "fire.damaged"
+const FIRE_REPAIRED := "fire.repaired"
 
 ## 昼夜与天气
 const PHASE_CHANGED := "phase.changed"
@@ -90,7 +93,9 @@ const DEFS: Dictionary = {
 
 	FIRE_FUEL_CHANGED: ["fireId", "fuel", "capacity"],
 	FIRE_RADIUS_CHANGED: ["fireId", "radius"],
-	FIRE_EXTINGUISHED: ["fireId"],
+	FIRE_EXTINGUISHED: ["fireId", "reason"],
+	FIRE_DAMAGED: ["fireId", "reason"],
+	FIRE_REPAIRED: ["fireId", "cost"],
 
 	PHASE_CHANGED: ["phase", "day"],
 	DAY_STARTED: ["day"],

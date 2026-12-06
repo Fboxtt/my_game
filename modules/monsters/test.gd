@@ -14,6 +14,7 @@ func _run() -> void:
 	_test_damage()
 	_test_attack_player()
 	_test_light_repel()
+	_test_pounce()
 
 
 ## 造一个带假诡火（半径 5、中心在原点）和假经济的 Game。
@@ -304,3 +305,52 @@ func _test_fire_choice() -> void:
 	game.call("step", 0.1)
 	entry = mm.monsters[id]
 	check(str(entry["targetFire"]) == "near", "近的灭了改选另一座")
+
+
+func _test_pounce() -> void:
+	print("=== 诡物：高阶怪扑火（P1） ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0, true, 0.0)  # 亮度 0，怪能进圈贴火
+	# 假火燃料给足，确保是"扑灭"而不是先被抽干
+	(fire.fires["f1"] as Dictionary)["fuel"] = 100.0
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(),
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	# 1 阶猴头鬼贴火不会扑灭
+	var low := str(monsters.call("spawn", "monkey_ghost", Vector3(2, 0, 0)))
+	for i: int in range(80):
+		game.call("step", 0.1)
+	check(bool(fire.call("is_alive", "f1")), "1 阶怪贴火不会扑灭诡火")
+	check(fire.extinguished.is_empty(), "没有扑火记录")
+
+	# 3 阶伪人鬼贴火，累积扑火值到阈值后扑灭
+	var high := str(monsters.call("spawn", "fake_person_ghost", Vector3(2, 0, 0)))
+	for i: int in range(120):  # 12 秒：净累积 0.25/s × 12 ≈ 3.0 > 2.0 阈值
+		game.call("step", 0.1)
+	check(not bool(fire.call("is_alive", "f1")), "3 阶怪贴火把诡火扑灭")
+	var pounced := false
+	for rec: Array in fire.extinguished:
+		if str(rec[0]) == "f1" and str(rec[1]) == "pounced":
+			pounced = true
+	check(pounced, "熄灭原因是 pounced")
+
+	print("=== 诡物：扑火进度衰减 ===")
+	var fire2 := FakeFire.new()
+	fire2.add_fire("f2", Vector3.ZERO, 5.0, true, 0.0)
+	var game2 := make_game([MonstersModule.new()], {
+		"fire": fire2, "economy": FakeEconomy.new(),
+	})
+	var m2: Object = game2.call("service", Services.MONSTERS)
+	m2.call("spawn", "fake_person_ghost", Vector3(2, 0, 0))
+	for i: int in range(20):
+		game2.call("step", 0.1)  # 2 秒累积约 1.2 < 2.0 阈值
+	check(bool(fire2.call("is_alive", "f2")), "2 秒还没扑灭")
+	var progress_before := float((m2.get("pounce_progress") as Dictionary).get("f2", 0.0))
+	check(progress_before > 0.0, "扑火进度已累积（%.2f）" % progress_before)
+	m2.call("clear")
+	for i: int in range(40):
+		game2.call("step", 0.1)  # 4 秒衰减，进度归零
+	var progress_after := float((m2.get("pounce_progress") as Dictionary).get("f2", 0.0))
+	check(progress_after == 0.0, "怪清场后扑火进度衰减归零")
+	check(bool(fire2.call("is_alive", "f2")), "进度衰减后火仍亮着")

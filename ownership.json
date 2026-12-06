@@ -40,6 +40,8 @@
     "fire.fuelChanged": "fire",
     "fire.radiusChanged": "fire",
     "fire.extinguished": "fire",
+    "fire.damaged": "fire",
+    "fire.repaired": "fire",
     "phase.changed": "daynight",
     "day.started": "daynight",
     "night.started": "daynight",

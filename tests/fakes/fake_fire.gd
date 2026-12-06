@@ -14,6 +14,8 @@ extends RefCounted
 var fires: Dictionary = {}
 ## 记录被抽走的燃料：[fire_id, amount]
 var drained: Array = []
+## 记录被敌对熄灭：[fire_id, reason]
+var extinguished: Array = []
 
 
 ## 加一座诡火。fuel 初始等于 radius（够烧一阵）。
@@ -105,3 +107,35 @@ func drain_fuel(id: String, amount: float) -> float:
 	if after <= 0.0:
 		f["alive"] = false
 	return before - after
+
+
+## 敌对熄灭：记录原因并熄灭。
+func extinguish(id: String, reason: String) -> bool:
+	if not fires.has(id) or not bool((fires[id] as Dictionary)["alive"]):
+		return false
+	(fires[id] as Dictionary)["alive"] = false
+	extinguished.append([id, reason])
+	return true
+
+
+## 当前燃料量。
+func fuel_of(id: String) -> float:
+	if not fires.has(id):
+		return 0.0
+	return float((fires[id] as Dictionary)["fuel"])
+
+
+## 假诡火容量取初始燃料值（add_fire 时 fuel=radius）。
+func capacity_of(id: String) -> float:
+	if not fires.has(id):
+		return 0.0
+	return float((fires[id] as Dictionary).get("radius", 0.0))
+
+
+## 假诡火默认 1 级；需要测试抗熄灭阈值时显式设置。
+func level_of(_id: String) -> int:
+	return 1
+
+
+func repair_cost_of(_id: String) -> float:
+	return 3.0

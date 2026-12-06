@@ -16,6 +16,8 @@
     "fire.fuelChanged",
     "fire.radiusChanged",
     "fire.extinguished",
+    "fire.damaged",
+    "fire.repaired",
     "building.upgraded"
   ],
   "subscribes": [

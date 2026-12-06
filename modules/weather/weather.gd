@@ -10,6 +10,8 @@ extends Module
 ##
 ## 对外能力：kind / wind / speed_mul / burn_mul / visibility_mul
 ## 数值来自 data/config/weather.json。用 game.rng，同种子可复现。
+##
+## P1 敌对熄灭：雨天点火燃料低于阈值时，每秒有小概率把火浇灭。
 
 var kind: String = "clear"
 var _wind: Vector2 = Vector2.ZERO
@@ -27,6 +29,30 @@ func setup(game: Object) -> void:
 	_cfg = game.data().call("cfg", "weather")
 	_wind = Vector2.RIGHT * maxf(float(_cfg.get("windStrength", 1.0)), 0.0)
 	game.bus().call("on", Events.DAY_STARTED, _on_day_started)
+
+
+func tick(dt: float) -> void:
+	if kind != "rain":
+		return
+	var chance := clampf(float(_cfg.get("rainDrownChance", 0.0)), 0.0, 1.0)
+	if chance <= 0.0:
+		return
+	var threshold := clampf(float(_cfg.get("rainDrownThreshold", 0.15)), 0.0, 1.0)
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire == null:
+		return
+	# 每帧对每团低燃料火掷一次骰：概率按 dt 缩放，同种子可复现
+	for id: String in fire.call("fire_ids"):
+		if not bool(fire.call("is_alive", id)):
+			continue
+		var capacity := float(fire.call("capacity_of", id))
+		if capacity <= 0.0:
+			continue
+		var ratio := float(fire.call("fuel_of", id)) / capacity
+		if ratio > threshold:
+			continue
+		if game.rng.next() < chance * dt:
+			fire.call("extinguish", id, "drowned")
 
 
 func kind_of() -> String:

@@ -13,11 +13,12 @@ extends Module
 ##   - repair_fire(fire_id) -> bool  花诡石修复并重燃
 ##   - repair_cost_of(fire_id) -> float 修复花费
 ##   - damage_reason_of(fire_id) -> String 熄灭原因
+##   - extinguish(fire_id, reason) -> bool  敌对熄灭（诡物扑火/暴雨/诡王）
 ##
 ## 熄灭 = 损坏：不能靠加燃料复活，必须花钱修复。玩家投进去的燃料会存着，
 ## 修复后立刻能用，避免误操作浪费资源。
 ##
-## 发出事件：fire.fuelChanged / fire.radiusChanged / fire.extinguished
+## 发出事件：fire.fuelChanged / fire.radiusChanged / fire.extinguished / fire.damaged / fire.repaired
 ## 订阅事件：building.placed / building.upgraded
 ##
 ## 数值全部来自 `data/buildings/fire.json`，不写死在代码里。
@@ -142,6 +143,7 @@ func repair_fire(fire_id: String) -> bool:
 		pass
 	f["damaged"] = false
 	f["extinguishReason"] = ""
+	game.bus().call("emit", Events.FIRE_REPAIRED, {"fireId": fire_id, "cost": cost})
 	var capacity := float(f["capacity"])
 	var min_fuel := capacity * float(f["repairFuelRatio"])
 	var fuel := maxf(float(f["fuel"]), min_fuel)
@@ -151,6 +153,21 @@ func repair_fire(fire_id: String) -> bool:
 	_refresh_brightness(f)
 	game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": fire_id, "fuel": fuel, "capacity": capacity})
 	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": fire_id, "radius": float(f["radius"])})
+	return true
+
+
+## 敌对熄灭：诡物扑火 / 暴雨 / 诡王能量弹走这里，带 reason。
+## 已经是损坏态则不重复发事件。返回是否真的熄灭了。
+func extinguish(fire_id: String, reason: String) -> bool:
+	if not fires.has(fire_id):
+		return false
+	var f: Dictionary = fires[fire_id]
+	if bool(f["damaged"]):
+		return false
+	var capacity := float(f["capacity"])
+	f["fuel"] = 0.0
+	_extinguish(f, fire_id, reason)
+	game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": fire_id, "fuel": 0.0, "capacity": capacity})
 	return true
 
 
@@ -299,7 +316,8 @@ func _extinguish(f: Dictionary, id: String, reason: String) -> void:
 	f["damaged"] = true
 	f["extinguishReason"] = reason
 	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": id, "radius": 0.0})
-	game.bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": id})
+	game.bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": id, "reason": reason})
+	game.bus().call("emit", Events.FIRE_DAMAGED, {"fireId": id, "reason": reason})
 
 
 func _on_building_placed(payload: Dictionary) -> void:

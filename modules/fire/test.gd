@@ -14,6 +14,7 @@ func _run() -> void:
 	_test_upgrade()
 	_test_drain()
 	_test_repair_cost()
+	_test_hostile_extinguish()
 	_test_brightness()
 
 
@@ -305,3 +306,44 @@ func _test_repair_cost() -> void:
 
 	bus().call("emit", Events.BUILDING_UPGRADED, {"id": "f1", "defId": "fire", "level": 3})
 	check(is_equal_approx(float(fire.call("repair_cost_of", "f1")), 50.0), "3 级修复价 50")
+
+
+func _test_hostile_extinguish() -> void:
+	print("=== 诡火：敌对熄灭与事件载荷 ===")
+	var game := make_game([FireModule.new()])
+	var fire: Object = game.call("service", Services.FIRE)
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
+	})
+	var ext_events: Array = []
+	var dmg_events: Array = []
+	var rep_events: Array = []
+	bus().call("on", Events.FIRE_EXTINGUISHED, func(p: Dictionary) -> void: ext_events.append(p))
+	bus().call("on", Events.FIRE_DAMAGED, func(p: Dictionary) -> void: dmg_events.append(p))
+	bus().call("on", Events.FIRE_REPAIRED, func(p: Dictionary) -> void: rep_events.append(p))
+
+	check(bool(fire.call("extinguish", "f1", "bolted")), "诡王击灭成功")
+	check(not bool(fire.call("is_alive", "f1")), "被击灭后不亮")
+	check(str(fire.call("damage_reason_of", "f1")) == "bolted", "原因记为 bolted")
+	check(is_equal_approx(float(fire.call("fuel_of", "f1")), 0.0), "熄灭后燃料归零")
+	check(not bool(fire.call("extinguish", "f1", "pounced")), "已损坏不再重复熄灭")
+
+	check(ext_events.size() == 1, "发出一次 fire.extinguished")
+	check(str((ext_events[0] as Dictionary).get("reason", "")) == "bolted", "extinguished 带 reason")
+	check(dmg_events.size() == 1, "发出一次 fire.damaged")
+	check(str((dmg_events[0] as Dictionary).get("reason", "")) == "bolted", "damaged 带 reason")
+
+	check(bool(fire.call("repair_fire", "f1")), "修复成功")
+	check(rep_events.size() == 1, "发出一次 fire.repaired")
+	check(is_equal_approx(float((rep_events[0] as Dictionary).get("cost", -1.0)), 3.0), "repaired 带修复价 3")
+
+	# 自然熄灭也带 reason
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f2", "defId": "fire", "pos": Vector3(50, 0, 50), "level": 1,
+	})
+	game.call("step", 200.0)
+	var f2_ext: Dictionary = {}
+	for e: Dictionary in ext_events:
+		if str(e.get("fireId", "")) == "f2":
+			f2_ext = e
+	check(str(f2_ext.get("reason", "")) == "burnt_out", "烧尽的 reason 是 burnt_out")
