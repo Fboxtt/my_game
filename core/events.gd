@@ -39,6 +39,11 @@ const ITEM_EQUIPPED := "item.equipped"
 const ITEM_UNEQUIPPED := "item.unequipped"
 const ITEM_CONSUMED := "item.consumed"
 
+## Boss 与天灾
+const BOSS_SPAWNED := "boss.spawned"
+const BOSS_BOLT := "boss.bolt"
+const BOSS_SPLIT := "boss.split"
+
 ## 捕兽夹
 const TRAP_THROWN := "trap.thrown"
 const TRAP_SPRUNG := "trap.sprung"
@@ -100,6 +105,10 @@ const DEFS: Dictionary = {
 	ITEM_EQUIPPED: ["itemId", "slot", "ownerId"],
 	ITEM_UNEQUIPPED: ["itemId", "slot"],
 	ITEM_CONSUMED: ["itemId", "effect"],
+
+	BOSS_SPAWNED: ["id", "kind", "pos", "night"],
+	BOSS_BOLT: ["id", "targetId", "pos", "damage"],
+	BOSS_SPLIT: ["id", "childIds", "pos"],
 
 	TRAP_THROWN: ["id", "from", "to"],
 	TRAP_SPRUNG: ["id", "monsterKind"],

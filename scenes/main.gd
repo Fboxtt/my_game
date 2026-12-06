@@ -555,6 +555,7 @@ func _build_hud() -> void:
 	hud["trap"] = _add_row(vbox, "捕兽夹")
 	hud["wave"] = _add_row(vbox, "诡潮")
 	hud["monsters"] = _add_row(vbox, "诡物")
+	hud["boss"] = _add_row(vbox, "诡王")
 	hud["player"] = _add_row(vbox, "角色")
 	hud["hp"] = _add_row(vbox, "生命")
 	hud["loot"] = _add_row(vbox, "异宝")
@@ -712,6 +713,12 @@ func _refresh_hud() -> void:
 		var repelled := int(monsters.call("repelled_count"))
 		(hud["monsters"] as Label).text = "%d 只（挡在圈外 %d）" % [
 			int(monsters.call("count")), repelled,
+		]
+
+	var boss: Object = game.call("service", Services.BOSS)
+	if boss != null:
+		(hud["boss"] as Label).text = "%d 只（第 %d 夜）" % [
+			int(boss.call("alive_count")), int(boss.call("current_night")),
 		]
 
 	var player: Object = game.call("service", Services.PLAYER)

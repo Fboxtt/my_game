@@ -60,6 +60,9 @@
     "item.equipped": "items",
     "item.unequipped": "items",
     "item.consumed": "items",
+    "boss.spawned": "boss",
+    "boss.bolt": "boss",
+    "boss.split": "boss",
     "game.started": "core",
     "game.over": "core"
   },
@@ -76,7 +79,8 @@
     "loot": "loot",
     "farm": "farm",
     "weather": "weather",
-    "items": "items"
+    "items": "items",
+    "boss": "boss"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset)\\(([a-z0-9_-]+)\\): .{4,}$",

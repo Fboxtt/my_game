@@ -1,0 +1,12 @@
+{
+  "firstNight": 4,
+  "intervalNights": 3,
+  "kind": "ghost_king",
+  "boltInterval": 6.0,
+  "boltDamage": 4.0,
+  "boltRange": 30.0,
+  "splitCount": 2,
+  "splitKind": "monkey_ghost",
+  "rainFireRateMul": 1.25,
+  "spawnDistance": 26.0
+}

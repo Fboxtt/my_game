@@ -1,0 +1,14 @@
+{
+  "id": "ghost_king",
+  "name": "诡王",
+  "assetId": "monster_fake_person_ghost",
+  "hp": 300,
+  "speed": 1.2,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 30,
+  "attack": 8,
+  "tier": 5,
+  "unlockDay": 4,
+  "tags": ["boss", "deceptive"]
+}

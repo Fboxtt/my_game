@@ -45,9 +45,12 @@ const WEATHER := "weather"
 ## 物品：背包、装备、使用与属性加成
 const ITEMS := "items"
 
+## Boss：诡王状态、存活数量与登场夜数
+const BOSS := "boss"
+
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS]
 
 
 ## 服务名是否已登记。
