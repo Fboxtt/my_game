@@ -85,6 +85,10 @@ radius = fullRadius × (fuel / capacity)
 **这条会把 `item_treasure_eye`（诡眼）从"锦上添花"变成"核心装备"**——
 因为看不见诡物就没法提前布防。这是个很好的机制咬合。
 
+**技术实现见 [`docs/FOG_AND_VISION.md`](FOG_AND_VISION.md)**——那份文档澄清了一个
+方向性错误：**雾不能用来做"圈内清晰圈外模糊"**（相机固定 42 米外，全屏雾量几乎均匀）。
+正确做法是点光源 + 贴地遮罩网格。
+
 ### 2.4 数值设计（不破坏已固化的经济事实）
 
 **已固化的事实**（写进集成测试了，不能改）：
@@ -381,6 +385,7 @@ radius = fullRadius × (fuel / capacity)
 | `docs/MONSTER_DESIGN.md` | 诡物（时间周期、击杀方式） |
 | `docs/MAP_EVENTS.md` | 事件（血雾血浆后果、尸堆） |
 | `docs/BUILDING_UPGRADE.md` | 建筑（肉田、元素词条） |
+| `docs/FOG_AND_VISION.md` | **迷雾与视野**：照明范围、遮罩、浓雾的实现 |
 | `worldbook/` | 《永夜》小说设定 |
 | `游戏设定档.md` / `游戏创意记录.md` | 创作人的「三千庇护」设定（**项目外文件**） |
 

@@ -523,6 +523,7 @@ Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
 |---|---|
 | 本文 | **画质**：档位、减面实现、平台适配 |
 | `docs/PERF_BUDGET.md` | **预算**：面数上限、实例数、骨骼 LOD、帧率目标 |
+| `docs/FOG_AND_VISION.md` | **迷雾与视野**：雾、遮罩着色器的渲染器差异 |
 | `docs/ART_STYLE.md` | **总纲**：风格、造型、运动（骨架 vs 变换）、生成管线 |
 | `docs/ART_ASSET_LIST.md` | **清单**：模型名字、用途、位置、骨架碰撞 |
 | `docs/ART_STYLE.md` | **风格**：配色、材质、提示词 |

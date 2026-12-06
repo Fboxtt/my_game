@@ -134,9 +134,18 @@
 | 项目 | 设计 |
 |---|---|
 | 触发 | 随机，持续 60~120 秒 |
-| 效果 | 相机能见距离缩短（雾密度提高）；**箭塔射程减半**（看不见目标）；诡物移动速度 -20% |
-| 视觉 | `Environment.fog_density` 提高 |
+| **表现** | `Environment.fog_density` 从 0.012 调到 **0.05**（实测屏幕中心雾量 39.6% → 87.8%） |
+| **逻辑效果** | **箭塔射程减半**（`range` × 0.5，看不见目标）；诡物移动速度 -20% |
 | 预警 | 提前 20 秒：雾从屏幕一侧漫入 |
+| 实现 | 表现层调 `fog_density`；**逻辑层单独算射程和速度**——雾本身不产生玩法效果 |
+
+**关键**：`fog_density` 是**全屏效果**，改一个数就完成表现。
+但"箭塔射程减半"必须由**逻辑层**实现（用 `arrow_tower.json` 的 `sight` 字段）——
+**不要指望渲染层的雾自动让箭塔打不到**。
+
+**不要用体积雾**（`volumetric_fog_enabled`）——它**仅 Forward+ 支持**，
+手机端（Mobile 渲染器）会失效。完整技术方案见
+[`docs/FOG_AND_VISION.md`](FOG_AND_VISION.md)。
 
 ---
 
@@ -336,6 +345,7 @@ data/config/events.json   事件表（触发条件、概率、持续、效果）
 | `docs/MONSTER_DESIGN.md` | 诡物机制（事件里出现的敌人） |
 | `docs/ITEMS_DESIGN.md` | **物品**：矿脉、尸堆、商队涉及的物品机制 |
 | `docs/EXTENDED_MECHANICS.md` | **扩展机制**：血雾血浆（击杀后果）、双燃料 |
+| `docs/FOG_AND_VISION.md` | **迷雾与视野**：雾、遮罩、照明范围的统一技术方案 |
 | `docs/UI_STANDARDS.md` | 事件提示面板、对话面板、天气图标 |
 | `docs/ART_ASSET_LIST.md` | 事件用到的资产（矿脉、尸堆、落难者） |
 | `docs/PERF_BUDGET.md` | 地图扩建的性能前提 |

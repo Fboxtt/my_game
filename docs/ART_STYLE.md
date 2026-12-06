@@ -5,7 +5,8 @@
 > `docs/PERF_BUDGET.md`（面数预算与骨骼 LOD）、`docs/QUALITY_SETTINGS.md`（画质与 LOD 切换）、
 > `docs/UI_STANDARDS.md`（UI 视觉标准）、`docs/MONSTER_DESIGN.md`（诡物机制与体型）、
 > `docs/MAP_EVENTS.md`（地图事件）、`docs/ITEMS_DESIGN.md`（物品机制与鉴定）、
-> `docs/BUILDING_UPGRADE.md`（建筑升级树与词条）。
+> `docs/BUILDING_UPGRADE.md`（建筑升级树与词条）、
+> `docs/FOG_AND_VISION.md`（迷雾与视野的技术实现）。
 > `docs/EXTENDED_MECHANICS.md`（扩展机制：双燃料视野、血雾血浆）。
 >
 > 回答四个问题：
@@ -371,6 +372,9 @@ Skeleton3D（唯一，60 根骨骼）
 | 击杀 | 短促爆散 + 掉落物弹出 |
 | 入夜预警 | 横向推进的暗幕（设定里"黑线从天边推进"） |
 | 拾取 | 掉落物飞向玩家 + 数字飘字 |
+| **视野遮罩** | 照明范围外变黑；**贴地大平面 + 径向着色器**（不是雾——雾在固定 42 米相机下全屏均匀） |
+| **木材火光** | 比诡晶火光暗、偏橙；只照明不驱邪 |
+| **血雾** | 局部范围 6 米、30 秒；暗红；范围用遮罩不用雾 |
 
 **特效也归高饱和那一档**——它们和火焰一样是"需要被看见"的东西。
 **特效完全不加碰撞。**
