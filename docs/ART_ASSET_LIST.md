@@ -32,6 +32,7 @@ assets/models/characters/<资产ID>.glb     人物
 assets/models/items/<资产ID>.glb          物品与掉落物
 assets/models/fx/<资产ID>.glb             特效件
 assets/models/icons/<资产ID>.png          2D 图标（D 档，不建模）
+assets/cursors/<资产ID>.png               鼠标光标（2D，尺寸按实际像素）
 ```
 
 **升级形态的命名**：用**独立资产 ID + `_lv2` / `_lv3` 后缀**（如 `building_fire_lv2`）。
@@ -369,6 +370,11 @@ assets/models/icons/<资产ID>.png          2D 图标（D 档，不建模）
 
 这些在 UI 里显示，做 3D 模型不划算。文件放 `assets/models/icons/<资产ID>.png`。
 
+**光标图是特殊的 D 档**——放 `assets/cursors/`（不是 `icons/`），
+尺寸按**实际像素**出（建议 32×32，最大 64×64），因为系统光标不随窗口缩放。
+**必须带亮色描边**：夜间画面几乎全黑，纯色光标会消失。
+完整的光标状态表、热点约定、悬停检测方案见 [`docs/UI_STANDARDS.md`](UI_STANDARDS.md) 第 4 节。
+
 | 资产 ID | 中文名 | 用来干嘛 | 放在哪 |
 |---|---|---|---|
 | `icon_word_*` | 升级词条图标 | 三选一升级界面 | 升级弹窗 |
@@ -376,6 +382,20 @@ assets/models/icons/<资产ID>.png          2D 图标（D 档，不建模）
 | `icon_treasure_skin` | 诡皮（护心甲）图标 | 装备栏 | 物品栏 |
 | `icon_portrait_*` | 剧情人物立绘（周默、王麻子、少秋、大鱼、喂喂、九五、向阳、那先生、钓鱼佬） | 对话 / 头像 | 对话框 |
 | `icon_item_*` | 物品栏通用图标 | 物品栏 | 物品栏 |
+| `icon_building_*` | 建筑图标（建造菜单用） | 建造菜单列表 | 建造菜单 |
+| `icon_monster_*` | 诡物图标（图鉴用） | 诡物图鉴 | 图鉴面板 |
+| `cursor_default` | 默认光标 | 鼠标在空地、无可互动对象 | 屏幕光标，热点左上尖 |
+| `cursor_move` | 移动光标 | 左键可走到的地面 | 屏幕光标，热点左上尖 |
+| `cursor_forbidden` | 禁止光标 | 岩石上、圈外不可互动处 | 屏幕光标，热点中心 |
+| `cursor_throw` | 抛夹光标 | 人在圈内 + 落点在圈外 + 距离 1~8 米 | 屏幕光标，热点中心 |
+| `cursor_throw_invalid` | 抛夹不可用 | 抛夹条件不满足 | 屏幕光标，热点中心 |
+| `cursor_attack` | 攻击光标 | 悬停诡物 | 屏幕光标，热点中心 |
+| `cursor_finish` | 补刀光标 | 悬停已拉回的夹子 | 屏幕光标，热点中心 |
+| `cursor_pickup` | 拾取光标 | 悬停掉落物 | 屏幕光标，热点中心 |
+| `cursor_build` | 建造光标 | 建造模式、位置合法 | 屏幕光标，热点中心 |
+| `cursor_build_invalid` | 建造位置非法 | 建造模式、位置非法 | 屏幕光标，热点中心 |
+| `cursor_interact` | 互动光标 | 悬停 NPC / 建筑 | 屏幕光标，热点中心 |
+| `cursor_wait` | 等待光标 | 捕兽夹等待咬钩时 | 屏幕光标，热点中心 |
 
 ---
 
@@ -391,7 +411,10 @@ assets/models/icons/<资产ID>.png          2D 图标（D 档，不建模）
 ## 9. 统计与制作顺序
 
 **模型总数**：**73 个资产 ID** —— 建筑 34、诡物 14、物品 10、人物 7（玩家 1 + NPC 6）、
-地块 5（3 类 + 2 个变体）、特效 3。另有 D 档图标若干（不建模）。
+地块 5（3 类 + 2 个变体）、特效 3。
+
+**2D 图标与光标**（不建模）：光标 12 个、图标若干（词条 / 武器 / 立绘 / 物品 / 建筑 / 诡物）。
+光标的完整状态表见 `docs/UI_STANDARDS.md` 第 4 节。
 
 按"缺了它玩法就不成立"排序：
 
