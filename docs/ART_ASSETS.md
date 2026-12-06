@@ -2,6 +2,9 @@
 
 > 回答"要做哪些模型、做到什么精度、谁先谁后"。
 > 设定依据来自 `worldbook/`，技术约束来自 `assets/manifest.json` 与 `assets/style.json`。
+>
+> **本文档只讲精度与取舍。** 每个模型的**名字、用途、摆放位置**见
+> [`docs/ART_ASSET_LIST.md`](ART_ASSET_LIST.md)——那是逐条的完整清单。
 
 ## 先看三个硬约束
 
@@ -162,12 +165,9 @@
 | `item_treasure_skin` | 诡皮（护心甲） | D | 装备类，做图标 |
 | `item_treasure_banner` | 势力旗帜 | C | 装饰 |
 | `item_weapon_*` | 武器（断水刀/烈风刀/弑神长矛等） | D | 装备类，做图标 |
-| `building_workshop` | 生活工坊 | B | 产出旗帜 |
-| `building_vehicle_workshop` | 载具工坊 | B | 三轮车/骷髅马/飞舟 |
-| `building_warehouse` | 仓库（芥子室） | B | 自动记账 |
-| `building_star_tower` | 观星台 | B | 观测诡潮 |
-| `building_reincarnation_tower` | 转生塔 | B | 彻底杀死敌人 |
-| `building_copper_pipe` | 铜管 | C | 模块化拼接；"诡火高速公路" |
+
+> **完整的"名字 / 用途 / 摆放位置"三列清单见 `docs/ART_ASSET_LIST.md`。**
+> 本文档只讲精度与取舍，不重复列举。
 
 ### P4 —— 完整版（暂不排期）
 
