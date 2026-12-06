@@ -1,5 +1,19 @@
 # AGENTS.md —— 所有参与开发的 AI 必读
 
+> ## ⚠️ 本文件待重写（技术栈已改为 Godot）
+>
+> **项目已决定改用 Godot 开发。** 下面这些规则是为**已废弃的 TypeScript 方案**写的，提及的 `npm run check`、`contracts/`、`core/`、`tools/`、`app/`、`tests/`、各模块 `MODULE.md` **均已删除**，照做必然失败。
+>
+> 保留本文件是为了留存**与引擎无关的协作原则**，迁移时应当沿用：
+> 1. 只改自己负责的路径，边界由机器强制检查（`ownership.json` 思路）
+> 2. 提交必须标注类型：模块修改 / 修 bug / 总体修改
+> 3. 跨模块只走事件或登记过的服务，不直接依赖别人的内部实现
+> 4. 共享接口与核心层冻结，改动走提案
+> 5. 数值与内容放数据文件，不写死在逻辑里
+> 6. 改动要带测试
+>
+> **仍然有效的文件**：`worldbook/`、`data/**/*.json`、`assets/manifest.json`、`assets/style.json`、`ownership.json`、`tasks/TEMPLATE.md`、`proposals/README.md`。
+
 这个文件是**全局规则**，只有总控（integration）能改。开工前读完这一页，再读你自己模块的 `MODULE.md`，就够你干活了——不需要扫全仓库。
 
 ## 1. 项目是什么

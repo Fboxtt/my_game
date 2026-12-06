@@ -1,1 +1,0 @@
-export { createDayNightModule } from './daynight';

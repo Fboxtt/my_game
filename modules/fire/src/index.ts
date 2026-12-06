@@ -1,1 +1,0 @@
-export { createFireModule } from './fire';
