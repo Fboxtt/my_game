@@ -1,5 +1,7 @@
 {
   "lightBurnPerSec": 6,
   "attackRange": 1.5,
-  "fireDrainPerSec": 0.5
+  "fireDrainPerSec": 0.5,
+  "chaseRadius": 8,
+  "playerAttackRange": 1.5
 }

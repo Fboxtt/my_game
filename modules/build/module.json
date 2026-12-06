@@ -1,0 +1,25 @@
+{
+  "id": "build",
+  "name": "建造与防线",
+  "entry": "build.gd",
+  "order": 15,
+  "contract": "1.3",
+  "provides": ["build"],
+  "requires": ["economy", "monsters"],
+  "emits": [
+    "building.placed",
+    "building.upgraded",
+    "building.removed",
+    "tower.fired",
+    "perk.offered",
+    "perk.chosen"
+  ],
+  "subscribes": [],
+  "data": [
+    "data/config/build.json",
+    "data/config/perks.json",
+    "data/buildings/fire.json",
+    "data/buildings/arrow_tower.json",
+    "data/buildings/spike.json"
+  ]
+}

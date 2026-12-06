@@ -5,7 +5,7 @@
   "order": 20,
   "contract": "1.2",
   "provides": ["fire"],
-  "requires": [],
+  "requires": ["build"],
   "emits": [
     "fire.fuelChanged",
     "fire.radiusChanged",
@@ -14,7 +14,8 @@
   ],
   "subscribes": [
     "building.placed",
-    "building.upgraded"
+    "building.upgraded",
+    "building.removed"
   ],
   "data": ["data/buildings/fire.json"]
 }

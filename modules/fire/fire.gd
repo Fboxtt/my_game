@@ -31,6 +31,7 @@ func setup(game: Object) -> void:
 	game.register_service(Services.FIRE, self)
 	game.bus().call("on", Events.BUILDING_PLACED, _on_building_placed)
 	game.bus().call("on", Events.BUILDING_UPGRADED, _on_building_upgraded)
+	game.bus().call("on", Events.BUILDING_REMOVED, _on_building_removed)
 
 
 func tick(dt: float) -> void:
@@ -229,6 +230,14 @@ func _on_building_upgraded(payload: Dictionary) -> void:
 	upgrade(id, level)
 
 
+func _on_building_removed(payload: Dictionary) -> void:
+	var id := str(payload.get("id", ""))
+	if not fires.has(id):
+		return
+	fires.erase(id)
+	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": id, "radius": 0.0})
+
+
 func _place(id: String, pos: Vector3, level: int) -> void:
 	var stats := _stats_for(level)
 	if stats.is_empty():
@@ -257,6 +266,12 @@ func _apply_stats(f: Dictionary, stats: Dictionary, keep_ratio: bool) -> void:
 	var old_fuel := float(f["fuel"])
 	var capacity := float(stats.get("capacity", 30.0))
 	var radius := float(stats.get("radius", 5.0)) * float(f["radiusMul"])
+	# 词条倍率由 build 服务汇总；没有 build 服务时（单模块测试）保持原值
+	var build: Object = game.call("service", Services.BUILD)
+	if build != null:
+		var mods: Dictionary = build.call("stat_modifiers", DEF_ID)
+		capacity *= float(mods.get("capacityMul", 1.0))
+		radius *= float(mods.get("radiusMul", 1.0))
 	f["capacity"] = capacity
 	f["burn"] = float(stats.get("burnPerSec", 0.2))
 	f["fullRadius"] = radius
