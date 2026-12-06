@@ -318,6 +318,7 @@ data/config/events.json   事件表（触发条件、概率、持续、效果）
 |---|---|
 | 本文 | **地图事件**：类型、触发、点位、应对 |
 | `docs/MONSTER_DESIGN.md` | 诡物机制（事件里出现的敌人） |
+| `docs/ITEMS_DESIGN.md` | **物品**：矿脉、尸堆、商队涉及的物品机制 |
 | `docs/UI_STANDARDS.md` | 事件提示面板、对话面板、天气图标 |
 | `docs/ART_ASSET_LIST.md` | 事件用到的资产（矿脉、尸堆、落难者） |
 | `docs/PERF_BUDGET.md` | 地图扩建的性能前提 |

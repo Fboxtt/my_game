@@ -5,6 +5,7 @@
 >
 > 精度档位见 `docs/ART_ASSETS.md`；屏幕占比、相机与光照约束也在那份文档里。
 > **诡物怎么打、多大、掉什么**见 [`docs/MONSTER_DESIGN.md`](MONSTER_DESIGN.md)。
+> **物品的分类、机制、鉴定、物品栏**见 [`docs/ITEMS_DESIGN.md`](ITEMS_DESIGN.md)。
 > **地图上会发生什么事件**见 [`docs/MAP_EVENTS.md`](MAP_EVENTS.md)。
 > **风格**（暗黑写实配色、材质、AI 生成提示词）见 [`docs/ART_STYLE.md`](ART_STYLE.md)。
 > **面数上限以 [`docs/PERF_BUDGET.md`](PERF_BUDGET.md) 为准**（同屏 100 模型、4060 跑 60 帧、
@@ -381,7 +382,7 @@ assets/cursors/<资产ID>.png               鼠标光标（2D，尺寸按实际�
 
 ---
 
-## 5. 物品与掉落物（items）—— 10 个模型
+## 5. 物品与掉落物（items）—— 24 个模型
 
 **摆放位置通用规则**：掉在诡物死亡位置（`monster.killed` 事件的 `pos`），
 拾取后从场景移除、进入物品栏（物品栏里用 D 档图标显示）。
@@ -402,6 +403,20 @@ assets/cursors/<资产ID>.png               鼠标光标（2D，尺寸按实际�
 | `item_treasure_banner` | 势力旗帜 | 装饰 / 势力标识 | 插在基地建筑旁 | C | 待做 |
 | `item_corpse` | 诡物尸体 | 祭塔献祭的原料 | 诡物死亡位置，补刀刨尸后留下 | C | 待做 |
 | `item_treasure_skin` | 诡皮（护心甲） | 装备类 | 不建模，做图标 | D | 待做 |
+| `item_dry_food` | 干粮 | 恢复饱食度；农田产出 | 农田收获 / 物品栏 | C | 待做 |
+| `item_water` | 水 | 恢复口渴 | 商人 / 物品栏 | C | 待做 |
+| `item_guipi` | 诡皮（材料） | 装备材料；也可做"诡皮地图" | 诡物尸体剥皮 | C | 待做 |
+| `item_seed_wheat` | 小麦种子 | 基础作物，产干粮 | 初始 / 商人 | C | 待做 |
+| `item_pill_heal` | 疗伤丹 | 消耗品：回复 HP | 炼丹师 / 坊市 | C | 待做 |
+| `item_pill_might` | 蛮力丹 | 消耗品：60 秒内伤害 +30% | 炼丹师 / 坊市 | C | 待做 |
+| `item_pill_swift` | 疾行丹 | 消耗品：60 秒内移速 +30% | 炼丹师 / 坊市 | C | 待做 |
+| `item_treasure_wen_tian_xiang` | 问天香 | 消耗品：**揭示今夜诡潮的组成与方向** | 鉴定师 / 商人 | C | 待做 |
+| `item_treasure_snow_lotus` | 雪莲花 | 消耗品：永久 +1 体质（限量 5 次） | 稀有掉落 | C | 待做 |
+| `item_treasure_glass_doll` | 琉璃人偶 | 装备：**替死**——致命伤害时免死一次 | 极稀有掉落 | C | 待做 |
+| `item_treasure_tiandao_stone` | 天道石 | 顶级材料；通天柱 / 天道炮必需 | Boss 掉落 | C | 待做 |
+| `item_treasure_tianyun` | 天运 | 装备：掉落率 +50% | 稀有掉落 | C | 待做 |
+| `item_treasure_fantian_seal` | 翻天印 | 消耗品：**禁空百息**——飞行诡物强制落地 | 稀有掉落 | C | 待做 |
+| `item_treasure_bitian_organ` | 避天诡器官 | **嵌入建筑**赋予词条；面板显示"利用率" | 稀有掉落 | C | 待做 |
 
 ---
 
@@ -504,6 +519,9 @@ assets/cursors/<资产ID>.png               鼠标光标（2D，尺寸按实际�
 | `icon_treasure_skin` | 诡皮（护心甲）图标 | 装备栏 | 物品栏 |
 | `icon_portrait_*` | 剧情人物立绘（周默、王麻子、少秋、大鱼、喂喂、九五、向阳、那先生、钓鱼佬） | 对话 / 头像 | 对话框 |
 | `icon_item_*` | 物品栏通用图标 | 物品栏 | 物品栏 |
+| `icon_manual_duanshui` | 断水刀法图标 | 功法（解锁"断水"技能） | 物品栏 / 技能栏 |
+| `icon_manual_liefeng` | 烈风刀法图标 | 功法（解锁"烈风"技能） | 物品栏 / 技能栏 |
+| `icon_pill_*` | 丹药图标（疗伤 / 蛮力 / 疾行） | 消耗品 | 物品栏 / 快捷栏 |
 | `icon_building_*` | 建筑图标（建造菜单用） | 建造菜单列表 | 建造菜单 |
 | `icon_monster_*` | 诡物图标（图鉴用） | 诡物图鉴 | 图鉴面板 |
 | `cursor_default` | 默认光标 | 鼠标在空地、无可互动对象 | 屏幕光标，热点左上尖 |
@@ -532,7 +550,7 @@ assets/cursors/<资产ID>.png               鼠标光标（2D，尺寸按实际�
 
 ## 9. 统计与制作顺序
 
-**模型总数**：**98 个资产 ID** —— 建筑 34、诡物 17、物品 10、人物 7（玩家 1 + NPC 6）、
+**模型总数**：**112 个资产 ID** —— 建筑 34、诡物 17、物品 24、人物 7（玩家 1 + NPC 6）、
 地块 7（3 类 + 2 个变体 + 2 个事件地块）、特效与飞行物 20（飞行物 12 + 纯特效 8）。
 
 **飞行物里只有 `fx_pickup_text` 是 2D**（屏幕空间飘字），其余 11 个弹道一律 3D 模型 —— 判定依据见 6.3 节。
