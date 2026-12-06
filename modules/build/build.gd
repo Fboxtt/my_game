@@ -6,12 +6,14 @@ extends Module
 ##   place / place_with_id / can_place / upgrade / upgrade_cost / remove
 ##   ids / def_of / pos_of / level_of
 ##   roll_perks / pending_perks / choose_perk / active_perks / stat_modifiers
+##   ammo_of / refuel
 ##
 ## 规则：
 ##   - 放置要校验地图边界、格子可通行、不与已有建筑重叠；失败不扣钱不发事件。
 ##   - 放置与升级都按 data/buildings/<def>.json 的 cost 扣诡石，走 economy.spend。
 ##   - 升级先扣钱，再抽三个词条；玩家选完才真正升级并发出 building.upgraded。
-##   - 箭塔按射程/射速/伤害自动索敌，开火能量也按数据扣；地刺免费、可反复触发。
+##   - 箭塔自带供能池（弹药），每次开火消耗 1；打空后停火，可花诡石补充。
+##     这样开局把 10 诡石全用来建塔也不会"建完就哑火"。地刺免费、可反复触发。
 ##   - 击杀只由 monsters.damage() 发 monster.killed，本模块不碰经济入账。
 ##
 ## 数值来自 data/config/build.json、perks.json 与 data/buildings/*.json。
@@ -49,14 +51,13 @@ func tick(dt: float) -> void:
 	if buildings.is_empty():
 		return
 	var monsters_obj: Object = game.call("service", Services.MONSTERS)
-	var eco: Object = game.call("service", Services.ECONOMY)
 	if monsters_obj == null:
 		return
 	for id: String in buildings.keys():
 		var b: Dictionary = buildings[id]
 		var def_id := str(b["defId"])
 		if def_id == "arrow_tower":
-			_tick_tower(id, b, dt, monsters_obj, eco)
+			_tick_tower(id, b, dt, monsters_obj)
 		elif def_id == "spike":
 			_tick_spike(id, b, dt, monsters_obj)
 
@@ -268,6 +269,31 @@ func remove(building_id: String) -> bool:
 	return true
 
 
+# ---------- 箭塔供能 ----------
+
+## 箭塔剩余供能（可发射次数）。非箭塔返回 0。
+func ammo_of(building_id: String) -> float:
+	if not buildings.has(building_id):
+		return 0.0
+	return float((buildings[building_id] as Dictionary).get("ammo", 0.0))
+
+
+## 花诡石把箭塔供能补满。打空也能补，只要余额够。
+func refuel(building_id: String) -> bool:
+	if not buildings.has(building_id) or def_of(building_id) != "arrow_tower":
+		return false
+	var cost := float(_cfg.get("towerRefuelCost", 5.0))
+	var eco: Object = game.call("service", Services.ECONOMY)
+	if eco == null or not bool(eco.call("spend", cost)):
+		return false
+	buildings[building_id]["ammo"] = _full_ammo()
+	return true
+
+
+func _full_ammo() -> float:
+	return float(_cfg.get("towerAmmo", 24.0))
+
+
 # ---------- 内部 ----------
 
 func _place_as(id: String, def_id: String, pos: Vector3, level: int, charge: bool) -> bool:
@@ -282,6 +308,8 @@ func _place_as(id: String, def_id: String, pos: Vector3, level: int, charge: boo
 		if eco == null or not bool(eco.call("spend", cost)):
 			return false
 	buildings[id] = {"defId": def_id, "pos": pos, "level": level}
+	if def_id == "arrow_tower":
+		buildings[id]["ammo"] = _full_ammo()
 	game.bus().call("emit", Events.BUILDING_PLACED, {
 		"id": id, "defId": def_id, "pos": pos, "level": level,
 	})
@@ -293,6 +321,8 @@ func _apply_upgrade(building_id: String, level: int) -> void:
 		return
 	var b: Dictionary = buildings[building_id]
 	b["level"] = level
+	if str(b["defId"]) == "arrow_tower":
+		b["ammo"] = _full_ammo()
 	game.bus().call("emit", Events.BUILDING_UPGRADED, {
 		"id": building_id, "defId": str(b["defId"]), "level": level,
 	})
@@ -393,21 +423,22 @@ func _cells_for(pos: Vector3, def: Dictionary) -> Array[Vector2i]:
 
 # ---------- 防御塔 tick ----------
 
-func _tick_tower(id: String, b: Dictionary, dt: float, monsters_obj: Object, eco: Object) -> void:
+func _tick_tower(id: String, b: Dictionary, dt: float, monsters_obj: Object) -> void:
 	var cd := float(_cooldowns.get(id, 0.0)) - dt
 	if cd > 0.0:
 		_cooldowns[id] = cd
+		return
+	var ammo := float(b.get("ammo", 0.0))
+	if ammo <= 0.0:
+		_cooldowns[id] = 0.0
 		return
 	var stats := _stats_for(str(b["defId"]), int(b["level"]))
 	var target := _nearest_monster(monsters_obj, b["pos"], float(stats.get("range", 0.0)))
 	if target.is_empty():
 		_cooldowns[id] = 0.0
 		return
-	# 镶诡石供能：余额不足就停火，扣不起就不打
-	var energy := float(stats.get("energyPerSec", 0.0)) * dt
-	if energy > 0.0 and (eco == null or not bool(eco.call("spend", energy))):
-		_cooldowns[id] = 0.0
-		return
+	# 每发消耗 1 点内置供能；打空就停火，与钱包余额无关。
+	b["ammo"] = ammo - 1.0
 	monsters_obj.call("damage", target, float(stats.get("damage", 0.0)))
 	game.bus().call("emit", Events.TOWER_FIRED, {
 		"id": id, "defId": str(b["defId"]), "pos": b["pos"], "targetId": target,

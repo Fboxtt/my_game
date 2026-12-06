@@ -117,14 +117,15 @@ func _test_upgrade_and_perks() -> void:
 
 
 func _test_tower() -> void:
-	print("=== 箭塔：自动索敌与击杀入账 ===")
+	print("=== 箭塔：自动索敌与内置供能 ===")
 	var game := _make_build_game()
 	var build: Object = game.call("service", Services.BUILD)
 	var eco: Object = game.call("service", Services.ECONOMY)
 	var monsters: Object = game.call("service", Services.MONSTERS)
 	var tid := str(build.call("place", "arrow_tower", Vector3.ZERO, 1, true))
-	# 留一点供能余额，击杀收入单独观察
-	eco.guishi = 10.0
+	# 钱包见底也要能开火——这是"建完就哑火"的回归点
+	eco.guishi = 0.0
+	check(is_equal_approx(float(build.call("ammo_of", tid)), 24.0), "新塔自带 24 发供能")
 	var mid := str(monsters.call("spawn", "monkey_ghost", Vector3(5, 0, 0)))
 	var fired: Array = []
 	var fire_record := func(payload: Dictionary) -> void:
@@ -132,32 +133,44 @@ func _test_tower() -> void:
 	bus().call("on", Events.TOWER_FIRED, fire_record)
 
 	game.call("step", 0.1)
-	check(is_equal_approx(float(monsters.call("hp_of", mid)), 12.0), "箭塔打出 8 点伤害")
+	check(is_equal_approx(float(monsters.call("hp_of", mid)), 12.0), "钱包为 0 时箭塔仍打出 8 点伤害")
 	check(fired.size() == 1, "发出 tower.fired")
 	if fired.size() > 0:
 		var p: Dictionary = fired[0]
 		check(p.has("id") and p.has("defId") and p.has("pos") and p.has("targetId"), "tower.fired 载荷字段齐全")
+	check(is_equal_approx(float(build.call("ammo_of", tid)), 23.0), "每发扣 1 点供能")
+	check(is_equal_approx(float(eco.call("get_guishi")), 0.0), "开火不扣钱包")
 
 	game.call("step", 1.2)
 	game.call("step", 1.2)
 	check(int(monsters.call("count")) == 0, "三次射击击杀诡物")
-	check(float(eco.call("get_guishi")) > 10.9, "击杀诡石入账 1（扣掉微量供能后）")
+	check(is_equal_approx(float(eco.call("get_guishi")), 1.0), "击杀诡石入账 1")
 
-	print("=== 箭塔：射程外不打、没余额停火 ===")
+	print("=== 箭塔：射程外不打、供能打空停火 ===")
 	var far := str(monsters.call("spawn", "monkey_ghost", Vector3(20, 0, 0)))
 	game.call("step", 0.1)
 	check(is_equal_approx(float(monsters.call("hp_of", far)), 20.0), "射程外不掉血")
 	monsters.call("clear", "test")
 
+	# 持续补怪直到供能耗尽；每次 1.2 秒保证走完冷却
+	for i: int in range(30):
+		if int(monsters.call("count")) == 0:
+			monsters.call("spawn", "monkey_ghost", Vector3(5, 0, 0))
+		game.call("step", 1.2)
+	check(is_equal_approx(float(build.call("ammo_of", tid)), 0.0), "供能可以打空（实际 %f）" % float(build.call("ammo_of", tid)))
 	var near2 := str(monsters.call("spawn", "monkey_ghost", Vector3(5, 0, 0)))
-	eco.guishi = 0.0
-	game.call("step", 1.2)  # 先走完上一发冷却
 	var hp_before := float(monsters.call("hp_of", near2))
 	game.call("step", 0.1)
-	check(is_equal_approx(float(monsters.call("hp_of", near2)), hp_before), "余额为 0 时停火")
-	eco.add(10.0)
-	game.call("step", 0.1)
-	check(float(monsters.call("hp_of", near2)) < hp_before, "恢复余额后继续射击")
+	check(is_equal_approx(float(monsters.call("hp_of", near2)), hp_before), "供能耗尽后停火")
+
+	print("=== 箭塔：花诡石补充供能 ===")
+	eco.guishi = 0.0
+	check(not bool(build.call("refuel", tid)), "余额为 0 时补不了供能")
+	eco.guishi = 5.0
+	check(bool(build.call("refuel", tid)), "花 5 诡石补供能")
+	check(is_equal_approx(float(build.call("ammo_of", tid)), 24.0), "补满到 24 发")
+	check(is_equal_approx(float(eco.call("get_guishi")), 0.0), "补供能扣掉 5 诡石")
+	check(not bool(build.call("refuel", "nope")), "不存在的建筑补不了")
 
 
 func _test_spike() -> void:

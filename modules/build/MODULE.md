@@ -13,6 +13,7 @@
 - `ids() / def_of(id) / pos_of(id) / level_of(id)`
 - `roll_perks(def_id, count)` / `pending_perks()` / `choose_perk(perk_id)` / `active_perks()`
 - `stat_modifiers(def_id)`：词条倍率汇总，fire 模块也用它。
+- `ammo_of(id)` / `refuel(id)`：箭塔剩余供能与花诡石补满（造价见 `build.json` 的 `towerRefuelCost`）。
 
 ## 关键规则
 
@@ -20,7 +21,8 @@
 - `building.placed` 载荷 `{id, defId, pos, level}`；`building.upgraded` 载荷 `{id, defId, level}`。
 - 升级流程：扣钱 → `perk.offered` → `choose_perk()` → 应用等级与效果 → `perk.chosen` + `building.upgraded`。
 - 词条定义在 `data/config/perks.json`，代码只认 `*Mul` / `*Add` 后缀，不为单个词条写 if-else。
-- 箭塔索敌只看水平距离，射程/射速/伤害/供能全部数据驱动；供能不足停火。
+- 箭塔索敌只看水平距离，射程/射速/伤害数据驱动；每塔自带供能池（弹药），每发扣 1，
+  打空停火；`refuel()` 花诡石补满。供能不直接扣钱包，所以开局把钱全用来建塔也能开火。
 - 地刺可反复触发、不耗诡石；击杀由 `monsters.damage()` 发 `monster.killed`，本模块不入账。
 
 ## 数据
