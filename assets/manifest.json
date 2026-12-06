@@ -1,51 +1,94 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "assets": {
     "tile_wasteland": {
       "kind": "model",
       "spec": {
-        "size": [2, 0.2, 2],
-        "anchor": [0, 0, 0],
+        "size": [
+          1.96,
+          0.265,
+          1.96
+        ],
+        "anchor": [
+          0,
+          0,
+          0
+        ],
         "facing": "+x",
         "scale": 1,
         "anims": [],
         "proxy": "box",
         "color": "#4a4338"
-      }
+      },
+      "file": "res://assets/models/p1_tile_wasteland.glb",
+      "tris": 260,
+      "source": "batch1"
     },
     "tile_rock": {
       "kind": "model",
       "spec": {
-        "size": [2, 3, 2],
-        "anchor": [0, 0, 0],
+        "size": [
+          1.873,
+          2.569,
+          1.672
+        ],
+        "anchor": [
+          0,
+          0,
+          0
+        ],
         "facing": "+x",
         "scale": 1,
         "anims": [],
         "proxy": "box",
         "color": "#2f2b27"
-      }
+      },
+      "file": "res://assets/models/p1_tile_rock.glb",
+      "tris": 120,
+      "source": "batch1"
     },
     "tile_crack": {
       "kind": "model",
       "spec": {
-        "size": [2, 0.2, 2],
-        "anchor": [0, 0, 0],
+        "size": [
+          1.96,
+          0.13,
+          1.96
+        ],
+        "anchor": [
+          0,
+          0,
+          0
+        ],
         "facing": "+x",
         "scale": 1,
         "anims": [],
         "proxy": "box",
         "color": "#33291f"
-      }
+      },
+      "file": "res://assets/models/p1_tile_crack.glb",
+      "tris": 80,
+      "source": "batch1"
     },
     "building_fire": {
       "kind": "model",
       "file": "res://assets/models/building_fire.glb",
       "spec": {
-        "size": [1.2, 1.2, 1.2],
-        "anchor": [0, 0, 0],
+        "size": [
+          1.2,
+          1.2,
+          1.2
+        ],
+        "anchor": [
+          0,
+          0,
+          0
+        ],
         "facing": "+x",
         "scale": 1.096,
-        "anims": ["idle"],
+        "anims": [
+          "idle"
+        ],
         "proxy": "cone",
         "color": "#ffb347"
       }
@@ -53,24 +96,46 @@
     "building_farm": {
       "kind": "model",
       "spec": {
-        "size": [6, 0.3, 6],
-        "anchor": [0, 0, 0],
+        "size": [
+          4.8,
+          0.24,
+          4.8
+        ],
+        "anchor": [
+          0,
+          0,
+          0
+        ],
         "facing": "+x",
         "scale": 1,
         "anims": [],
         "proxy": "box",
         "color": "#4b6b3a"
-      }
+      },
+      "file": "res://assets/models/p2_building_farm.glb",
+      "tris": 336,
+      "source": "batch2"
     },
     "building_arrow_tower": {
       "kind": "model",
       "file": "res://assets/models/building_arrow_tower.glb",
       "spec": {
-        "size": [1.6, 4, 1.6],
-        "anchor": [0, 0, 0],
+        "size": [
+          1.6,
+          4,
+          1.6
+        ],
+        "anchor": [
+          0,
+          0,
+          0
+        ],
         "facing": "+x",
         "scale": 2.108,
-        "anims": ["idle", "attack"],
+        "anims": [
+          "idle",
+          "attack"
+        ],
         "proxy": "cylinder",
         "color": "#7a6a55"
       }
@@ -78,35 +143,79 @@
     "monster_monkey_ghost": {
       "kind": "model",
       "spec": {
-        "size": [0.8, 1.0, 0.8],
-        "anchor": [0, 0, 0],
+        "size": [
+          0.584,
+          1.031,
+          0.74
+        ],
+        "anchor": [
+          0,
+          0,
+          0
+        ],
         "facing": "+x",
         "scale": 1,
-        "anims": ["idle", "walk", "attack", "die"],
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
         "proxy": "capsule",
         "color": "#8a3b3b"
-      }
+      },
+      "file": "res://assets/models/p1_monster_monkey_ghost.glb",
+      "tris": 284,
+      "source": "batch1"
     },
     "monster_flesh_worm": {
       "kind": "model",
       "spec": {
-        "size": [0.6, 0.6, 0.6],
-        "anchor": [0, 0, 0],
+        "size": [
+          0.709,
+          0.64,
+          0.442
+        ],
+        "anchor": [
+          0,
+          0,
+          0
+        ],
         "facing": "+x",
         "scale": 1,
-        "anims": ["idle", "fly", "die"],
+        "anims": [
+          "die",
+          "fly",
+          "idle"
+        ],
         "proxy": "sphere",
         "color": "#9ab04a"
-      }
+      },
+      "file": "res://assets/models/p1_monster_flesh_worm.glb",
+      "tris": 132,
+      "source": "batch1"
     },
     "monster_fake_person_ghost": {
       "kind": "model",
       "spec": {
-        "size": [0.8, 1.8, 0.8],
-        "anchor": [0, 0, 0],
+        "size": [
+          0.8,
+          1.8,
+          0.8
+        ],
+        "anchor": [
+          0,
+          0,
+          0
+        ],
         "facing": "+x",
         "scale": 1,
-        "anims": ["idle", "walk", "attack", "die"],
+        "anims": [
+          "idle",
+          "walk",
+          "attack",
+          "die"
+        ],
         "proxy": "capsule",
         "color": "#6f4a8a"
       }
@@ -114,14 +223,2270 @@
     "player_survivor": {
       "kind": "model",
       "spec": {
-        "size": [0.7, 1.7, 0.7],
-        "anchor": [0, 0, 0],
+        "size": [
+          0.49,
+          1.748,
+          0.57
+        ],
+        "anchor": [
+          0,
+          0,
+          0
+        ],
         "facing": "+x",
         "scale": 1,
-        "anims": ["idle", "walk"],
+        "anims": [
+          "idle",
+          "walk"
+        ],
         "proxy": "capsule",
         "color": "#d8c9a3"
-      }
+      },
+      "file": "res://assets/models/p1_player_survivor.glb",
+      "tris": 612,
+      "source": "batch1"
+    },
+    "building_arrow_tower_lv2": {
+      "kind": "model",
+      "file": "res://assets/models/p1_building_arrow_tower_lv2.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.84,
+          3.765,
+          1.6
+        ],
+        "proxy": "cylinder",
+        "anims": [
+          "attack",
+          "idle"
+        ],
+        "color": "#000000"
+      },
+      "tris": 1800,
+      "source": "batch1"
+    },
+    "building_fire_lv2": {
+      "kind": "model",
+      "file": "res://assets/models/p1_building_fire_lv2.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.432,
+          1.295,
+          1.432
+        ],
+        "proxy": "cylinder",
+        "anims": [
+          "idle"
+        ],
+        "color": "#000000"
+      },
+      "tris": 614,
+      "source": "batch1"
+    },
+    "fx_arrow": {
+      "kind": "model",
+      "file": "res://assets/models/p1_fx_arrow.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.715,
+          0.16,
+          0.15
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#030101"
+      },
+      "tris": 46,
+      "source": "batch1"
+    },
+    "fx_fire_ring": {
+      "kind": "model",
+      "file": "res://assets/models/p1_fx_fire_ring.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          2.07,
+          0.067,
+          2.07
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#ff1801"
+      },
+      "tris": 320,
+      "source": "batch1"
+    },
+    "item_guishi": {
+      "kind": "model",
+      "file": "res://assets/models/p1_item_guishi.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.229,
+          0.432,
+          0.218
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#ff2c01"
+      },
+      "tris": 40,
+      "source": "batch1"
+    },
+    "building_altar_tower": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_altar_tower.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.95,
+          2.87,
+          1.8
+        ],
+        "proxy": "cylinder",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 164,
+      "source": "batch2"
+    },
+    "building_arrow_fort": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_arrow_fort.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.9,
+          2.6,
+          1.9
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 336,
+      "source": "batch2"
+    },
+    "building_arrow_tower_lv3": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_arrow_tower_lv3.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.45,
+          4.17,
+          1.45
+        ],
+        "proxy": "cylinder",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 708,
+      "source": "batch2"
+    },
+    "building_cannon_tower": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_cannon_tower.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.9,
+          2.7,
+          1.6
+        ],
+        "proxy": "cylinder",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 152,
+      "source": "batch2"
+    },
+    "building_copper_pipe": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_copper_pipe.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.8,
+          0.24,
+          0.24
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#080301"
+      },
+      "tris": 28,
+      "source": "batch2"
+    },
+    "building_copper_pipe_elbow": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_copper_pipe_elbow.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.82,
+          0.191,
+          0.82
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#080301"
+      },
+      "tris": 144,
+      "source": "batch2"
+    },
+    "building_copper_pipe_port": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_copper_pipe_port.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.545,
+          0.38,
+          0.44
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#080301"
+      },
+      "tris": 156,
+      "source": "batch2"
+    },
+    "building_eye_tower": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_eye_tower.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          2.4,
+          3.52,
+          2.4
+        ],
+        "proxy": "cylinder",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 136,
+      "source": "batch2"
+    },
+    "building_farm_stage2": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_farm_stage2.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          4.8,
+          0.4,
+          4.8
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#162801"
+      },
+      "tris": 336,
+      "source": "batch2"
+    },
+    "building_farm_stage3": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_farm_stage3.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          4.8,
+          0.57,
+          4.8
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#ff2c01"
+      },
+      "tris": 336,
+      "source": "batch2"
+    },
+    "building_fire_lv3": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_fire_lv3.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.221,
+          1.215,
+          1.242
+        ],
+        "proxy": "cylinder",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 812,
+      "source": "batch2"
+    },
+    "building_house": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_house.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          3.0,
+          2.0,
+          3.0
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010000"
+      },
+      "tris": 132,
+      "source": "batch2"
+    },
+    "building_house_lv2": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_house_lv2.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          3.2,
+          2.55,
+          3.2
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 176,
+      "source": "batch2"
+    },
+    "building_house_lv3": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_house_lv3.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          3.4,
+          2.55,
+          3.4
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 220,
+      "source": "batch2"
+    },
+    "building_ranch": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_ranch.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          4.95,
+          2.4,
+          4.95
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010000"
+      },
+      "tris": 232,
+      "source": "batch2"
+    },
+    "building_reincarnation_tower": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_reincarnation_tower.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.331,
+          3.7,
+          1.4
+        ],
+        "proxy": "cylinder",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 292,
+      "source": "batch2"
+    },
+    "building_spike": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_spike.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.6,
+          0.55,
+          0.6
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 188,
+      "source": "batch2"
+    },
+    "building_star_tower": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_star_tower.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.8,
+          3.15,
+          1.8
+        ],
+        "proxy": "cylinder",
+        "anims": [],
+        "color": "#080301"
+      },
+      "tris": 352,
+      "source": "batch2"
+    },
+    "building_trap": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_trap.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.5,
+          0.18,
+          0.5
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 292,
+      "source": "batch2"
+    },
+    "building_vehicle_workshop": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_vehicle_workshop.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          5.0,
+          2.5,
+          4.0
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 132,
+      "source": "batch2"
+    },
+    "building_wall": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_wall.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          3.0,
+          5.5,
+          0.5
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010000"
+      },
+      "tris": 132,
+      "source": "batch2"
+    },
+    "building_wall_corner": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_wall_corner.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.7,
+          5.0,
+          1.7
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010000"
+      },
+      "tris": 88,
+      "source": "batch2"
+    },
+    "building_wall_gate": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_wall_gate.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          3.0,
+          5.0,
+          0.5
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010100"
+      },
+      "tris": 176,
+      "source": "batch2"
+    },
+    "building_wall_lv2": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_wall_lv2.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          3.0,
+          5.5,
+          0.5
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 132,
+      "source": "batch2"
+    },
+    "building_wall_lv2_corner": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_wall_lv2_corner.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.7,
+          5.0,
+          1.7
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 88,
+      "source": "batch2"
+    },
+    "building_wall_lv2_gate": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_wall_lv2_gate.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          3.0,
+          5.0,
+          0.5
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010100"
+      },
+      "tris": 176,
+      "source": "batch2"
+    },
+    "building_warehouse": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_warehouse.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          2.6,
+          2.0,
+          2.6
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#030100"
+      },
+      "tris": 396,
+      "source": "batch2"
+    },
+    "building_wind_tower": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_wind_tower.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          2.8,
+          6.0,
+          2.8
+        ],
+        "proxy": "cylinder",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 292,
+      "source": "batch2"
+    },
+    "building_workshop": {
+      "kind": "model",
+      "file": "res://assets/models/p2_building_workshop.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          2.6,
+          2.1,
+          2.6
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 132,
+      "source": "batch2"
+    },
+    "fx_arrow_heavy": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_arrow_heavy.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.475,
+          0.16,
+          0.219
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#ff5905"
+      },
+      "tris": 28,
+      "source": "batch2"
+    },
+    "fx_arrow_volley": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_arrow_volley.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.933,
+          0.16,
+          0.139
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#ff5905"
+      },
+      "tris": 28,
+      "source": "batch2"
+    },
+    "fx_boss_charm": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_boss_charm.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.7,
+          0.095,
+          1.7
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#32c396"
+      },
+      "tris": 280,
+      "source": "batch2"
+    },
+    "fx_boss_orb": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_boss_orb.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.86,
+          0.56,
+          0.86
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#ff2c01"
+      },
+      "tris": 240,
+      "source": "batch2"
+    },
+    "fx_burn": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_burn.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.474,
+          0.3,
+          0.42
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#ff2c01"
+      },
+      "tris": 48,
+      "source": "batch2"
+    },
+    "fx_cannon_shell": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_cannon_shell.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.443,
+          0.32,
+          0.272
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 34,
+      "source": "batch2"
+    },
+    "fx_dawn_warning": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_dawn_warning.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          6.0,
+          2.0,
+          0.1
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 12,
+      "source": "batch2"
+    },
+    "fx_death_burst": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_death_burst.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.707,
+          0.32,
+          0.702
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#ff2c01"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "fx_drop_arc": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_drop_arc.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.063,
+          0.46,
+          0.06
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#ff2c01"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "fx_explosion": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_explosion.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.32,
+          0.607,
+          1.32
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#ff2c01"
+      },
+      "tris": 220,
+      "source": "batch2"
+    },
+    "fx_eye_bolt": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_eye_bolt.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.322,
+          0.36,
+          0.306
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#ff0000"
+      },
+      "tris": 20,
+      "source": "batch2"
+    },
+    "fx_fire_flame": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_fire_flame.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.351,
+          0.6,
+          0.342
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#ff961a"
+      },
+      "tris": 22,
+      "source": "batch2"
+    },
+    "fx_hit_spark": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_hit_spark.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.37,
+          0.09,
+          0.381
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#ff961a"
+      },
+      "tris": 100,
+      "source": "batch2"
+    },
+    "fx_monster_spit": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_monster_spit.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.326,
+          0.28,
+          0.238
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#2fff03"
+      },
+      "tris": 20,
+      "source": "batch2"
+    },
+    "fx_spike_shard": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_spike_shard.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.152,
+          0.25,
+          0.145
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 8,
+      "source": "batch2"
+    },
+    "fx_trap_thrown": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_trap_thrown.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.5,
+          0.149,
+          0.5
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 164,
+      "source": "batch2"
+    },
+    "fx_wind_gust": {
+      "kind": "model",
+      "file": "res://assets/models/p2_fx_wind_gust.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          2.0,
+          0.2,
+          0.05
+        ],
+        "proxy": "sphere",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 6,
+      "source": "batch2"
+    },
+    "item_blueprint": {
+      "kind": "model",
+      "file": "res://assets/models/p2_item_blueprint.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.5,
+          0.03,
+          0.36
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#ff2c01"
+      },
+      "tris": 36,
+      "source": "batch2"
+    },
+    "item_corpse": {
+      "kind": "model",
+      "file": "res://assets/models/p2_item_corpse.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.626,
+          0.25,
+          0.383
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#322816"
+      },
+      "tris": 40,
+      "source": "batch2"
+    },
+    "item_seed_guishi_vein": {
+      "kind": "model",
+      "file": "res://assets/models/p2_item_seed_guishi_vein.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.172,
+          0.336,
+          0.163
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#ff2c01"
+      },
+      "tris": 20,
+      "source": "batch2"
+    },
+    "item_seed_monkey_mushroom": {
+      "kind": "model",
+      "file": "res://assets/models/p2_item_seed_monkey_mushroom.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.172,
+          0.336,
+          0.163
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#0d0603"
+      },
+      "tris": 20,
+      "source": "batch2"
+    },
+    "item_strange_treasure": {
+      "kind": "model",
+      "file": "res://assets/models/p2_item_strange_treasure.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.172,
+          0.336,
+          0.163
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#ff2c01"
+      },
+      "tris": 20,
+      "source": "batch2"
+    },
+    "item_treasure_banner": {
+      "kind": "model",
+      "file": "res://assets/models/p2_item_treasure_banner.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.346,
+          1.0,
+          0.06
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 32,
+      "source": "batch2"
+    },
+    "item_treasure_eye": {
+      "kind": "model",
+      "file": "res://assets/models/p2_item_treasure_eye.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.279,
+          0.28,
+          0.238
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#322816"
+      },
+      "tris": 40,
+      "source": "batch2"
+    },
+    "item_treasure_lantern": {
+      "kind": "model",
+      "file": "res://assets/models/p2_item_treasure_lantern.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.24,
+          0.28,
+          0.24
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 48,
+      "source": "batch2"
+    },
+    "monster_back_ghost": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_back_ghost.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.497,
+          0.98,
+          0.68
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010101"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_day_ghost": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_day_ghost.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.497,
+          0.98,
+          0.68
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#4b4028"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_earth_dragon": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_earth_dragon.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.293,
+          2.548,
+          1.768
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010000"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_giant_turtle": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_giant_turtle.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.895,
+          1.764,
+          1.224
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010101"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_lantern_wisp": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_lantern_wisp.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.249,
+          0.49,
+          0.34
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "fly",
+          "idle"
+        ],
+        "color": "#010101"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_mourner": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_mourner.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.672,
+          0.812,
+          0.487
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010101"
+      },
+      "tris": 100,
+      "source": "batch2"
+    },
+    "monster_octopus_king": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_octopus_king.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.995,
+          1.96,
+          1.36
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010001"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_one_eye_king": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_one_eye_king.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.094,
+          2.156,
+          1.496
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010001"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_pseudo_human": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_pseudo_human.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.497,
+          0.98,
+          0.68
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#030000"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_pseudo_human_disguise": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_pseudo_human_disguise.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.4,
+          1.65,
+          0.556
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010101"
+      },
+      "tris": 564,
+      "source": "batch2"
+    },
+    "monster_sky_cover": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_sky_cover.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.193,
+          2.352,
+          1.632
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "fly",
+          "idle"
+        ],
+        "color": "#000000"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_spit": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_spit.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.448,
+          0.882,
+          0.612
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#050a01"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_thorn": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_thorn.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.547,
+          1.078,
+          0.748
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#050a01"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_wall_charger": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_wall_charger.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.597,
+          1.176,
+          0.816
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#000000"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "monster_yin_yang": {
+      "kind": "model",
+      "file": "res://assets/models/p2_monster_yin_yang.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.597,
+          1.176,
+          0.816
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010001"
+      },
+      "tris": 160,
+      "source": "batch2"
+    },
+    "npc_appraiser": {
+      "kind": "model",
+      "file": "res://assets/models/p2_npc_appraiser.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.4,
+          1.668,
+          0.562
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010001"
+      },
+      "tris": 564,
+      "source": "batch2"
+    },
+    "npc_hou": {
+      "kind": "model",
+      "file": "res://assets/models/p2_npc_hou.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.4,
+          1.568,
+          0.533
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010101"
+      },
+      "tris": 564,
+      "source": "batch2"
+    },
+    "npc_merchant": {
+      "kind": "model",
+      "file": "res://assets/models/p2_npc_merchant.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.4,
+          1.695,
+          0.569
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#030100"
+      },
+      "tris": 564,
+      "source": "batch2"
+    },
+    "npc_refugee": {
+      "kind": "model",
+      "file": "res://assets/models/p2_npc_refugee.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.4,
+          1.65,
+          0.556
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010101"
+      },
+      "tris": 564,
+      "source": "batch2"
+    },
+    "npc_traveler_a": {
+      "kind": "model",
+      "file": "res://assets/models/p2_npc_traveler_a.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.4,
+          1.686,
+          0.567
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010101"
+      },
+      "tris": 564,
+      "source": "batch2"
+    },
+    "npc_traveler_b": {
+      "kind": "model",
+      "file": "res://assets/models/p2_npc_traveler_b.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.4,
+          1.659,
+          0.559
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#030100"
+      },
+      "tris": 564,
+      "source": "batch2"
+    },
+    "npc_traveler_c": {
+      "kind": "model",
+      "file": "res://assets/models/p2_npc_traveler_c.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.4,
+          1.723,
+          0.577
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#010101"
+      },
+      "tris": 564,
+      "source": "batch2"
+    },
+    "npc_wang_kui": {
+      "kind": "model",
+      "file": "res://assets/models/p2_npc_wang_kui.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.4,
+          1.704,
+          0.572
+        ],
+        "proxy": "capsule",
+        "anims": [
+          "attack",
+          "die",
+          "idle",
+          "walk"
+        ],
+        "color": "#030100"
+      },
+      "tris": 564,
+      "source": "batch2"
+    },
+    "tile_corpse_pile": {
+      "kind": "model",
+      "file": "res://assets/models/p2_tile_corpse_pile.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.9,
+          0.236,
+          1.9
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 152,
+      "source": "batch2"
+    },
+    "tile_guishi_vein": {
+      "kind": "model",
+      "file": "res://assets/models/p2_tile_guishi_vein.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.9,
+          0.187,
+          1.9
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 112,
+      "source": "batch2"
+    },
+    "tile_rock_a": {
+      "kind": "model",
+      "file": "res://assets/models/p2_tile_rock_a.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.106,
+          1.125,
+          1.02
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 80,
+      "source": "batch2"
+    },
+    "tile_rock_b": {
+      "kind": "model",
+      "file": "res://assets/models/p2_tile_rock_b.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          0.882,
+          1.125,
+          0.766
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 80,
+      "source": "batch2"
+    },
+    "tile_wasteland_a": {
+      "kind": "model",
+      "file": "res://assets/models/p2_tile_wasteland_a.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.9,
+          0.115,
+          1.9
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 132,
+      "source": "batch2"
+    },
+    "tile_wasteland_b": {
+      "kind": "model",
+      "file": "res://assets/models/p2_tile_wasteland_b.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          1.9,
+          0.113,
+          1.9
+        ],
+        "proxy": "box",
+        "anims": [],
+        "color": "#010101"
+      },
+      "tris": 132,
+      "source": "batch2"
+    },
+    "building_arrow_tower_ref": {
+      "kind": "model",
+      "file": "res://assets/models/ref_building_arrow_tower_ref.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          2.5,
+          4.57,
+          2.5
+        ],
+        "proxy": "cylinder",
+        "anims": [],
+        "color": "#000000"
+      },
+      "tris": 3420,
+      "source": "ref_tower"
+    },
+    "building_arrow_tower_ref_rigged": {
+      "kind": "model",
+      "file": "res://assets/models/ref_building_arrow_tower_ref_rigged.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          2.5,
+          4.57,
+          2.5
+        ],
+        "proxy": "cylinder",
+        "anims": [
+          "attack",
+          "idle"
+        ],
+        "color": "#000000"
+      },
+      "tris": 3420,
+      "source": "ref_tower"
+    },
+    "building_arrow_tower_ref_textured": {
+      "kind": "model",
+      "file": "res://assets/models/ref_building_arrow_tower_ref_textured.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          2.4,
+          4.6,
+          2.4
+        ],
+        "proxy": "cylinder",
+        "anims": [],
+        "color": "#808080"
+      },
+      "tris": 1340,
+      "source": "ref_tower"
+    },
+    "building_arrow_tower_ref_textured_rigged": {
+      "kind": "model",
+      "file": "res://assets/models/ref_building_arrow_tower_ref_textured_rigged.glb",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "facing": "+x",
+        "scale": 1.0,
+        "size": [
+          2.4,
+          4.6,
+          2.4
+        ],
+        "proxy": "cylinder",
+        "anims": [
+          "attack",
+          "idle"
+        ],
+        "color": "#000000"
+      },
+      "tris": 1340,
+      "source": "ref_tower"
     }
   }
 }
