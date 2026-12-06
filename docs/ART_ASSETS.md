@@ -5,6 +5,7 @@
 >
 > **本文档只讲精度与取舍。** 每个模型的**名字、用途、摆放位置**见
 > [`docs/ART_ASSET_LIST.md`](ART_ASSET_LIST.md)——那是逐条的完整清单。
+> **风格**（配色、材质、AI 生成提示词）见 [`docs/ART_STYLE.md`](ART_STYLE.md)。
 
 ## 先看三个硬约束
 
