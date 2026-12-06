@@ -149,6 +149,21 @@ func _view_checks() -> void:
 	check(int(main.get("_resolution_index")) == 2, "切换分辨率后状态更新")
 	main.call("apply_resolution", 1)
 
+	# 重启按钮：首次点击进入确认态，不立刻重开；超时自动复位
+	var restart_btn: Button = hud_label("btn_restart") as Button
+	check(restart_btn != null, "HUD 有重启游戏按钮")
+	var clock_before: Clock = game.get("clock")
+	var day_before: int = int(clock_before.day)
+	main.call("_on_restart_game")
+	check(int(main.get("_restart_confirm_deadline")) > 0, "首次点击重启进入确认态")
+	check(restart_btn != null and restart_btn.text == "确认重启？", "确认态按钮文字变化")
+	check(int(clock_before.day) == day_before, "首次点击不立刻重开")
+	# 模拟确认超时：把 deadline 拨到过去，跑一帧 _process 应复位
+	main.set("_restart_confirm_deadline", 1)
+	main.call("_process", 0.0)
+	check(int(main.get("_restart_confirm_deadline")) == 0, "确认超时后状态复位")
+	check(restart_btn != null and restart_btn.text == "重启游戏", "确认超时后按钮文字还原")
+
 
 func _input_checks() -> void:
 	_view_checks()
@@ -366,8 +381,13 @@ func _start_failure_cycle() -> void:
 	print("=== 主场景：第一轮未失败 ===")
 	check(_over_reason.is_empty(), "续命两轮撑过整夜，不触发失败")
 
-	print("=== 主场景：重开 ===")
-	main.call("_restart_game")
+	print("=== 主场景：重开（走按钮两步确认） ===")
+	main.call("_on_restart_game")  # 第一次：进确认态
+	check(int(main.get("_restart_confirm_deadline")) > 0, "重开按钮首次点击进入确认态")
+	main.call("_on_restart_game")  # 第二次：真重开
+	check(int(main.get("_restart_confirm_deadline")) == 0, "二次点击后确认态清空")
+	var restart_btn: Button = hud_label("btn_restart") as Button
+	check(restart_btn != null and restart_btn.text == "重启游戏", "真重开后按钮文字复位")
 	var eco: Object = game.call("service", Services.ECONOMY)
 	var fire: Object = game.call("service", Services.FIRE)
 	var player: Object = game.call("service", Services.PLAYER)

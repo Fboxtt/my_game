@@ -48,6 +48,9 @@ var _hud_scroll: ScrollContainer
 var _resolution_option: OptionButton
 var _resolution_index: int = 3
 var _display_cfg: Dictionary = {}
+## 重启二次确认：首次点击进入确认态， deadline 为到期毫秒时间戳（0 表示未确认）
+var _restart_confirm_deadline: int = 0
+const RESTART_CONFIRM_MS: int = 5000
 
 ## 相机：角度固定（pitch/yaw 不变），缩放只沿视线推拉距离
 var _cam_target: Vector3 = Vector3.ZERO
@@ -159,6 +162,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _restart_confirm_deadline > 0 and Time.get_ticks_msec() > _restart_confirm_deadline:
+		_restart_confirm_deadline = 0
+		var btn: Button = hud.get("btn_restart") as Button
+		if btn != null:
+			btn.text = "重启游戏"
 	_update_lighting()
 	_refresh_hud()
 	_update_place_preview()
@@ -429,6 +437,10 @@ func _on_game_over(payload: Dictionary) -> void:
 func _restart_game() -> void:
 	var bus: Node = get_node("/root/Bus")
 	var data_node: Node = get_node("/root/Data")
+	_restart_confirm_deadline = 0
+	var restart_btn: Button = hud.get("btn_restart") as Button
+	if restart_btn != null:
+		restart_btn.text = "重启游戏"
 	var layer: CanvasLayer = settlement.get("layer")
 	if layer != null:
 		layer.visible = false
@@ -697,6 +709,9 @@ func _build_hud() -> void:
 	zoom_out.custom_minimum_size = Vector2(34, 0)
 	var zoom_in := _add_button(view_row, "+", func() -> void: _zoom_by(_zoom_step))
 	zoom_in.custom_minimum_size = Vector2(34, 0)
+	var restart_btn := _add_button(view_row, "重启游戏", _on_restart_game)
+	restart_btn.custom_minimum_size = Vector2(72, 0)
+	hud["btn_restart"] = restart_btn
 	_display_cfg = game.data().call("cfg", "display")
 	var presets: Array = _display_cfg.get("presets", [])
 	_resolution_option = OptionButton.new()
@@ -784,6 +799,25 @@ func _layout_hud() -> void:
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	var h := maxf(220.0, vp.y - 32.0)
 	_hud_scroll.custom_minimum_size = Vector2(292, h)
+
+
+## 重启游戏：两步确认，避免误触丢进度。
+## 首次点击进入确认态（按钮变"确认重启？"），RESTART_CONFIRM_MS 内再点一次才真正重开；
+## 超时或在确认态外点击都会复位。结算界面的"重新开始"按钮仍直接调用 _restart_game()。
+func _on_restart_game() -> void:
+	var btn: Button = hud.get("btn_restart") as Button
+	var now: int = Time.get_ticks_msec()
+	if _restart_confirm_deadline == 0 or now > _restart_confirm_deadline:
+		_restart_confirm_deadline = now + RESTART_CONFIRM_MS
+		if btn != null:
+			btn.text = "确认重启？"
+		_set_hint("再点一次“确认重启？”重开本局，当前进度会丢失")
+		return
+	# 确认态内二次点击：真正重开
+	_restart_confirm_deadline = 0
+	if btn != null:
+		btn.text = "重启游戏"
+	_restart_game()
 
 
 func _on_resolution_selected(index: int) -> void:
