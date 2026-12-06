@@ -33,9 +33,12 @@ const NAV := "nav"
 ## 失败结算：状态与结算数据
 const GAMEOVER := "gameover"
 
+## 战利品：击杀掉落、背包与出售
+const LOOT := "loot"
+
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT]
 
 
 ## 服务名是否已登记。

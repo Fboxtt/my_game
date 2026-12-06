@@ -1,0 +1,28 @@
+{
+  "grades": [
+    { "id": "white", "name": "白", "weight": 60, "value": 1 },
+    { "id": "green", "name": "绿", "weight": 25, "value": 3 },
+    { "id": "blue", "name": "蓝", "weight": 10, "value": 8 },
+    { "id": "yellow", "name": "黄", "weight": 4, "value": 20 },
+    { "id": "purple", "name": "紫", "weight": 0.9, "value": 50 },
+    { "id": "red", "name": "红", "weight": 0.09, "value": 150 },
+    { "id": "rainbow", "name": "七彩", "weight": 0.01, "value": 500 }
+  ],
+  "dropChance": {
+    "monkey_ghost": 0.35,
+    "flesh_worm": 0.18
+  },
+  "defaultChance": 0.1,
+  "items": [
+    { "id": "guishi_shard", "name": "诡石碎屑", "grade": "white", "kinds": [] },
+    { "id": "mushroom_seed", "name": "猴头菇种子", "grade": "white", "kinds": ["monkey_ghost"] },
+    { "id": "ghost_skin", "name": "诡皮", "grade": "green", "kinds": [] },
+    { "id": "stone_vein_seed", "name": "诡石矿脉种子", "grade": "green", "kinds": ["monkey_ghost"] },
+    { "id": "wenshanxiang", "name": "问天香", "grade": "blue", "kinds": [] },
+    { "id": "snow_lotus", "name": "雪莲花", "grade": "yellow", "kinds": [] },
+    { "id": "ghost_eye", "name": "诡眼", "grade": "purple", "kinds": [] },
+    { "id": "mourning_lantern", "name": "吊丧灯笼", "grade": "purple", "kinds": ["flesh_worm"] },
+    { "id": "glass_doll", "name": "琉璃人偶", "grade": "red", "kinds": [] },
+    { "id": "heaven_stone", "name": "天道石", "grade": "rainbow", "kinds": [] }
+  ]
+}

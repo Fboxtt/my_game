@@ -69,6 +69,7 @@ func _ready() -> void:
 	check(bool(game.call("has_service", Services.PLAYER)), "装上了角色模块")
 	check(bool(game.call("has_service", Services.MONSTERS)), "装上了诡物模块")
 	check(bool(game.call("has_service", Services.WAVES)), "装上了诡潮模块")
+	check(bool(game.call("has_service", Services.LOOT)), "装上了异宝模块")
 
 	var actors: Node = main.get("actors")
 	check(actors != null, "表现层已创建")
@@ -128,7 +129,31 @@ func _input_checks() -> void:
 	var eco: Object = game.call("service", Services.ECONOMY)
 	check(str(eco.call("state")) == "waiting", "右键抛夹成功")
 
+	# 方向键：按下持续朝屏幕方向走，松开停下
+	_keyboard_checks()
 	_build_ui_checks()
+
+
+## 方向键走的是输入链路 + player.move_to，不靠真的按住键盘。
+func _keyboard_checks() -> void:
+	print("=== 主场景：方向键移动 ===")
+	var player: Object = game.call("service", Services.PLAYER)
+	var before: Vector3 = player.call("position")
+	var down := InputEventKey.new()
+	down.keycode = KEY_RIGHT
+	down.pressed = true
+	main.call("_unhandled_input", down)
+	main.call("_apply_keyboard_move")
+	var target: Vector3 = player.call("target_pos")
+	check(target.x > before.x, "按右键后目标朝 +X")
+	check(str(main.get("_place_def")).is_empty(), "方向键不会误进放置模式")
+
+	var up := InputEventKey.new()
+	up.keycode = KEY_RIGHT
+	up.pressed = false
+	main.call("_unhandled_input", up)
+	main.call("_apply_keyboard_move")
+	check(not bool(player.call("is_moving")), "松开方向键后停下")
 
 
 ## 走一遍主场景的建造交互：按钮 → 放置模式 → 落点 → 升级/拆除。

@@ -10,6 +10,7 @@ extends Node3D
 ## `_process` 每帧只更新表现（光源半径、HUD、角色位置插值）。
 ##
 ## 操作：
+##   - 方向键 / WASD：按住持续移动角色，松开停下（走 nav 路径）
 ##   - 鼠标左键点地面：角色走过去
 ##   - 鼠标右键点地面：朝那一点抛捕兽夹（要求人在光圈内、落点在圈外、距离 1~8 米）
 ##   - 左上面板按钮：投入诡石续命、抛夹、拉回、补刀
@@ -49,6 +50,10 @@ var _place_preview: MeshInstance3D = null
 ## 建筑列表签名，避免每帧重建按钮导致点击丢失
 var _buildings_signature: String = ""
 var building_rows: Dictionary = {}  # 建筑 id -> 行控件
+
+## 方向键 / WASD 持续移动
+var _held_move_keys: Dictionary = {}
+var _keyboard_moving: bool = false
 
 
 func _ready() -> void:
@@ -100,6 +105,7 @@ func _bind_events() -> void:
 	bus.call("on", Events.MONSTER_SPAWNED, _on_monster_spawned)
 	bus.call("on", Events.MONSTER_KILLED, _on_monster_killed)
 	bus.call("on", Events.MONSTER_REMOVED, _on_monster_removed)
+	bus.call("on", Events.LOOT_DROPPED, _on_loot_dropped)
 	bus.call("on", Events.WAVE_STARTED, _on_wave_started)
 	bus.call("on", Events.WAVE_ENDED, _on_wave_ended)
 	bus.call("on", Events.PERK_OFFERED, _on_perk_offered)
@@ -128,6 +134,7 @@ func _place_initial_fire() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_apply_keyboard_move()
 	game.call("step", delta)
 
 
@@ -147,6 +154,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key: InputEventKey = event
 		if key.pressed and key.keycode == KEY_ESCAPE and not _place_def.is_empty():
 			_cancel_place()
+			return
+		if _is_move_key(key.keycode):
+			if key.pressed:
+				_held_move_keys[key.keycode] = true
+			else:
+				_held_move_keys.erase(key.keycode)
+			get_viewport().set_input_as_handled()
 			return
 	if not (event is InputEventMouseButton):
 		return
@@ -382,6 +396,8 @@ func _clear_presentation() -> void:
 	_clear_preview()
 	_buildings_signature = ""
 	building_rows.clear()
+	_held_move_keys.clear()
+	_keyboard_moving = false
 	if actors != null:
 		actors.call("clear")
 	var trap_node := get_node_or_null("TrapPrey")
@@ -461,6 +477,12 @@ func _on_monster_removed(payload: Dictionary) -> void:
 	actors.on_monster_removed(payload)
 
 
+func _on_loot_dropped(payload: Dictionary) -> void:
+	_set_hint("掉落 %s（%s 品级）" % [
+		str(payload.get("name", "异宝")), str(payload.get("grade", "")),
+	])
+
+
 func _on_wave_started(payload: Dictionary) -> void:
 	_set_hint("第 %d 夜：诡潮来袭，%d 只" % [
 		int(payload.get("wave", 0)), int(payload.get("count", 0)),
@@ -524,6 +546,7 @@ func _build_hud() -> void:
 	hud["monsters"] = _add_row(vbox, "诡物")
 	hud["player"] = _add_row(vbox, "角色")
 	hud["hp"] = _add_row(vbox, "生命")
+	hud["loot"] = _add_row(vbox, "异宝")
 
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
@@ -672,11 +695,20 @@ func _refresh_hud() -> void:
 			float(player.call("hp")), float(player.call("max_hp")),
 		]
 
+	var loot: Object = game.call("service", Services.LOOT)
+	if loot != null:
+		var best := str(loot.call("best_grade"))
+		(hud["loot"] as Label).text = "%d 件%s" % [
+			int(loot.call("count")),
+			"（最高 %s）" % best if not best.is_empty() else "",
+		]
+
 	# 建造按钮：放置模式中锁住，游戏结束后也不能再建
 	var can_build := bool(game.get("running")) and _place_def.is_empty()
 	(hud["btn_build_tower"] as Button).disabled = not can_build
 	(hud["btn_build_spike"] as Button).disabled = not can_build
 	_refresh_building_list()
+	_refresh_building_labels()
 
 
 func _phase_label(phase: String) -> String:
@@ -804,6 +836,14 @@ func _on_upgrade_building(building_id: String) -> void:
 		_set_hint("升不了：诡石不够或已是满级")
 
 
+func _on_refuel_building(building_id: String) -> void:
+	var build: Object = game.call("service", Services.BUILD)
+	if build != null and bool(build.call("refuel", building_id)):
+		_set_hint("箭塔供能补满")
+	else:
+		_set_hint("诡石不够，补不了供能")
+
+
 func _on_remove_building(building_id: String) -> void:
 	var build: Object = game.call("service", Services.BUILD)
 	if build != null and bool(build.call("remove", building_id)):
@@ -845,6 +885,12 @@ func _refresh_building_list() -> void:
 		label.custom_minimum_size = Vector2(96, 0)
 		row.add_child(label)
 
+		if def_id == "arrow_tower":
+			var fuel := Button.new()
+			fuel.text = "供能"
+			fuel.pressed.connect(func() -> void: _on_refuel_building(bid))
+			row.add_child(fuel)
+
 		var up := Button.new()
 		var full := level >= _def_max_level(def_id)
 		up.text = "满级" if full else "升级"
@@ -858,10 +904,69 @@ func _refresh_building_list() -> void:
 		row.add_child(rm)
 
 		box.add_child(row)
-		building_rows[bid] = {"row": row, "label": label, "upgrade": up, "remove": rm}
+		building_rows[bid] = {
+			"row": row, "label": label, "upgrade": up, "remove": rm,
+			"defId": def_id, "level": level,
+		}
+	_refresh_building_labels()
+
+
+## 供能数字每帧跟着弹药变，但不重建按钮（避免吃掉点击）。
+func _refresh_building_labels() -> void:
+	var build: Object = game.call("service", Services.BUILD)
+	if build == null:
+		return
+	for bid: String in building_rows.keys():
+		var entry: Dictionary = building_rows[bid]
+		var label: Label = entry["label"]
+		var def_id := str(entry["defId"])
+		var text := "%s Lv%d" % [_def_name(def_id), int(entry["level"])]
+		if def_id == "arrow_tower":
+			text += " 供能%d" % int(build.call("ammo_of", bid))
+		label.text = text
 
 
 # ---------- 输入与按钮 ----------
+
+func _is_move_key(code: int) -> bool:
+	return (
+		code == KEY_UP or code == KEY_DOWN or code == KEY_LEFT or code == KEY_RIGHT
+		or code == KEY_W or code == KEY_A or code == KEY_S or code == KEY_D
+	)
+
+
+## 屏幕方向 → 世界方向：相机在 +Z 侧俯视，屏幕上方是 -Z。
+func _keyboard_direction() -> Vector3:
+	var x := 0.0
+	var z := 0.0
+	if _held_move_keys.has(KEY_LEFT) or _held_move_keys.has(KEY_A):
+		x -= 1.0
+	if _held_move_keys.has(KEY_RIGHT) or _held_move_keys.has(KEY_D):
+		x += 1.0
+	if _held_move_keys.has(KEY_UP) or _held_move_keys.has(KEY_W):
+		z -= 1.0
+	if _held_move_keys.has(KEY_DOWN) or _held_move_keys.has(KEY_S):
+		z += 1.0
+	return Vector3(x, 0.0, z).normalized()
+
+
+## 每个物理步刷新一次目标点：按住就一直往前走，松开立刻停。
+func _apply_keyboard_move() -> void:
+	if not bool(game.get("running")):
+		return
+	var player: Object = game.call("service", Services.PLAYER)
+	if player == null:
+		return
+	var dir := _keyboard_direction()
+	if dir == Vector3.ZERO:
+		if _keyboard_moving:
+			player.call("stop")
+			_keyboard_moving = false
+		return
+	var from: Vector3 = player.call("position")
+	player.call("move_to", _clamp_to_map(from + dir * 2.5))
+	_keyboard_moving = true
+
 
 func _on_click_move(p: Vector3) -> void:
 	var player: Object = game.call("service", Services.PLAYER)

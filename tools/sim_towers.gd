@@ -51,11 +51,18 @@ func _simulate(one_big_tower: bool) -> Dictionary:
 	bus().call("on", Events.TOWER_FIRED, shot_record)
 	var fire: Object = game.call("service", Services.FIRE)
 
+	var refuel_cost := float(data().call("cfg", "build").get("towerRefuelCost", 5.0))
 	for i: int in range(STEPS):
 		# 自动续命：两案同规则，续命花费计入净收入
 		if float(fire.call("fuel_of", "fire_main")) < 10.0 and float(eco.call("get_guishi")) >= 1.0:
 			if bool(eco.call("spend", 1.0)):
 				fire.call("add_fuel", "fire_main", 10.0)
+		# 箭塔打空就补供能，两案同规则，补能花费计入净收入
+		for tid: String in build.call("ids"):
+			var is_tower := str(build.call("def_of", tid)) == "arrow_tower"
+			var empty := float(build.call("ammo_of", tid)) < 1.0
+			if is_tower and empty and bool(eco.call("can_afford", refuel_cost)):
+				build.call("refuel", tid)
 		game.call("step", 0.1)
 
 	var monsters: Object = game.call("service", Services.MONSTERS)

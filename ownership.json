@@ -53,6 +53,7 @@
     "monster.removed": "monsters",
     "wave.started": "waves",
     "wave.ended": "waves",
+    "loot.dropped": "loot",
     "game.started": "core",
     "game.over": "core"
   },
@@ -65,7 +66,8 @@
     "monsters": "monsters",
     "player": "player",
     "nav": "nav",
-    "gameover": "gameover"
+    "gameover": "gameover",
+    "loot": "loot"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset)\\(([a-z0-9_-]+)\\): .{4,}$",
