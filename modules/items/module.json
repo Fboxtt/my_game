@@ -1,0 +1,12 @@
+{
+  "id": "items",
+  "name": "物品与装备",
+  "entry": "items.gd",
+  "order": 26,
+  "contract": "1.7",
+  "provides": ["items"],
+  "requires": [],
+  "emits": ["item.equipped", "item.unequipped", "item.consumed"],
+  "subscribes": ["loot.dropped"],
+  "data": ["data/items/definitions.json"]
+}

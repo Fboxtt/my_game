@@ -57,6 +57,9 @@
     "wave.started": "waves",
     "wave.ended": "waves",
     "loot.dropped": "loot",
+    "item.equipped": "items",
+    "item.unequipped": "items",
+    "item.consumed": "items",
     "game.started": "core",
     "game.over": "core"
   },
@@ -72,7 +75,8 @@
     "gameover": "gameover",
     "loot": "loot",
     "farm": "farm",
-    "weather": "weather"
+    "weather": "weather",
+    "items": "items"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset)\\(([a-z0-9_-]+)\\): .{4,}$",

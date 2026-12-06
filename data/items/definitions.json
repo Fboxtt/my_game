@@ -1,0 +1,62 @@
+{
+  "id": "definitions",
+  "name": "物品定义总表",
+  "kinds": {
+    "material": "材料",
+    "consumable": "消耗品",
+    "equipment": "装备",
+    "blueprint": "蓝图"
+  },
+  "slots": ["head", "hand", "trinket"],
+  "items": {
+    "guishi_shard": {
+      "kind": "material",
+      "stack": true
+    },
+    "mushroom_seed": {
+      "kind": "material",
+      "stack": true
+    },
+    "ghost_skin": {
+      "kind": "material",
+      "stack": true
+    },
+    "stone_vein_seed": {
+      "kind": "material",
+      "stack": true
+    },
+    "wenshanxiang": {
+      "kind": "consumable",
+      "effects": { "fuel": 15.0 },
+      "desc": "点燃后给诡火加 15 燃料"
+    },
+    "snow_lotus": {
+      "kind": "consumable",
+      "effects": { "heal": 8.0 },
+      "desc": "服下回 8 点血"
+    },
+    "ghost_eye": {
+      "kind": "equipment",
+      "slot": "head",
+      "effects": { "visibilityMul": 1.5 },
+      "desc": "夜里能看清更远"
+    },
+    "mourning_lantern": {
+      "kind": "equipment",
+      "slot": "hand",
+      "effects": { "radiusMul": 1.2 },
+      "desc": "手中灯笼让安全圈更亮"
+    },
+    "glass_doll": {
+      "kind": "equipment",
+      "slot": "trinket",
+      "effects": { "damageMul": 1.3 },
+      "desc": "琉璃人偶增幅箭塔伤害"
+    },
+    "heaven_stone": {
+      "kind": "blueprint",
+      "effects": { "unlockFireLevel": 3 },
+      "desc": "天道石图纸：解锁 3 级诡火"
+    }
+  }
+}

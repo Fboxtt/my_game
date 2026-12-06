@@ -558,6 +558,7 @@ func _build_hud() -> void:
 	hud["player"] = _add_row(vbox, "角色")
 	hud["hp"] = _add_row(vbox, "生命")
 	hud["loot"] = _add_row(vbox, "异宝")
+	hud["equipped"] = _add_row(vbox, "装备")
 	hud["farm"] = _add_row(vbox, "农田")
 	hud["weather"] = _add_row(vbox, "天气")
 
@@ -568,6 +569,7 @@ func _build_hud() -> void:
 	hud["btn_throw"] = _add_button(vbox, "抛捕兽夹", _on_throw_trap)
 	hud["btn_reel"] = _add_button(vbox, "拉回", _on_reel)
 	hud["btn_finish"] = _add_button(vbox, "补刀刨尸", _on_finish)
+	hud["btn_item"] = _add_button(vbox, "装备/使用异宝", _on_use_item)
 
 	var sep2 := HSeparator.new()
 	vbox.add_child(sep2)
@@ -728,6 +730,21 @@ func _refresh_hud() -> void:
 			int(loot.call("count")),
 			"（最高 %s）" % best if not best.is_empty() else "",
 		]
+
+	var items: Object = game.call("service", Services.ITEMS)
+	if items != null:
+		var parts: Array[String] = []
+		for slot: String in items.call("slots"):
+			var item_id := str(items.call("equipped", slot))
+			if not item_id.is_empty():
+				parts.append("%s:%s" % [slot, item_id])
+		var text := ""
+		for part: String in parts:
+			if not text.is_empty():
+				text += " "
+			text += part
+		(hud["equipped"] as Label).text = text if not text.is_empty() else "无"
+		(hud["btn_item"] as Button).disabled = (items.call("inventory") as Array).is_empty()
 
 	var weather: Object = game.call("service", Services.WEATHER)
 	if weather != null:
@@ -1148,3 +1165,26 @@ func _on_finish() -> void:
 	var eco: Object = game.call("service", Services.ECONOMY)
 	if eco != null and not bool(eco.call("finish")):
 		_set_hint("还没拉回手边，补不了刀")
+
+
+## 库存第一件：装备就装上，消耗品就使用，材料/蓝图只提示。
+func _on_use_item() -> void:
+	var items: Object = game.call("service", Services.ITEMS)
+	if items == null:
+		return
+	var inv: Array = items.call("inventory")
+	if inv.is_empty():
+		_set_hint("背包是空的")
+		return
+	var item_id := str((inv[0] as Dictionary).get("itemId", ""))
+	var def: Dictionary = items.call("def_of", item_id)
+	var kind := str(def.get("kind", ""))
+	var ok := false
+	if kind == "equipment":
+		ok = bool(items.call("equip", item_id))
+		_set_hint(("已装备 %s" % item_id) if ok else "这件装备已在身上")
+	elif kind == "consumable":
+		ok = bool(items.call("use", item_id))
+		_set_hint(("已使用 %s" % item_id) if ok else "用不了")
+	else:
+		_set_hint("%s 是%s，暂不能直接使用" % [item_id, kind])

@@ -42,9 +42,12 @@ const FARM := "farm"
 ## 天气：晴/雨、风向与战斗倍率
 const WEATHER := "weather"
 
+## 物品：背包、装备、使用与属性加成
+const ITEMS := "items"
+
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS]
 
 
 ## 服务名是否已登记。

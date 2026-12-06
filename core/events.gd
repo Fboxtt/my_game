@@ -34,6 +34,11 @@ const CROP_HARVESTED := "crop.harvested"
 ## 战利品
 const LOOT_DROPPED := "loot.dropped"
 
+## 物品与装备
+const ITEM_EQUIPPED := "item.equipped"
+const ITEM_UNEQUIPPED := "item.unequipped"
+const ITEM_CONSUMED := "item.consumed"
+
 ## 捕兽夹
 const TRAP_THROWN := "trap.thrown"
 const TRAP_SPRUNG := "trap.sprung"
@@ -91,6 +96,10 @@ const DEFS: Dictionary = {
 	CROP_READY: ["buildingId", "cropId"],
 	CROP_HARVESTED: ["buildingId", "cropId", "yield"],
 	LOOT_DROPPED: ["id", "itemId", "name", "grade", "monsterKind", "pos"],
+
+	ITEM_EQUIPPED: ["itemId", "slot", "ownerId"],
+	ITEM_UNEQUIPPED: ["itemId", "slot"],
+	ITEM_CONSUMED: ["itemId", "effect"],
 
 	TRAP_THROWN: ["id", "from", "to"],
 	TRAP_SPRUNG: ["id", "monsterKind"],
