@@ -94,6 +94,21 @@ git commit -m "module(<你>): 描述"
 
 10. **测试里不要在装配后调 `bus().reset()`。** 那会把模块自己注册的订阅一起清掉。
 
+11. **`game` 是 `Object` 类型，从它身上取东西必须显式写类型。**
+    `var angle := game.rng.range_f(0, TAU)` 会报 `Cannot infer the type`。
+    正确：`var angle: float = game.rng.range_f(0, TAU)`。
+    同理 `game.call(...)` 的返回值也是 Variant，赋给变量要写类型。
+
+12. **`--script` 模式的 `_initialize` 阶段场景树还没激活。**
+    这时 `root.add_child(node)` 之后 `node.is_inside_tree()` 仍是 `false`，
+    `get_node("/root/Bus")` 会报错、`get_tree()` 返回 null、主场景的 `_ready` 也不会被引擎调用。
+    **所以主场景不能放进 `--script` 测试里。** 要测真实场景树，写成 `.tscn` 用
+    `godot --headless --path . --fixed-fps 60 res://tests/main_smoke.tscn` 跑
+    （`--fixed-fps` 让游戏时间快进，不等真实时间）。
+
+13. **`check.sh` 会抓 `SCRIPT ERROR` / `Parse Error`。** Godot 遇到脚本编译错误时
+    退出码仍可能是 0，只看退出码会让坏代码"通过"。别绕过这一步。
+
 ## 7. 架构约定
 
 - **模块不持有节点。** 纯逻辑，表现由 `render/` 订阅事件去做。这样模块能无头跑测试。

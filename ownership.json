@@ -12,6 +12,7 @@
     "build": ["modules/build/**"],
     "monsters": ["modules/monsters/**"],
     "waves": ["modules/waves/**"],
+    "player": ["modules/player/**"],
     "render": ["render/**"],
     "assets": ["assets/**"],
     "data": ["data/**"]
@@ -37,6 +38,7 @@
     "trap.expired": "economy",
     "monster.spawned": "monsters",
     "monster.killed": "monsters",
+    "monster.removed": "monsters",
     "wave.started": "waves",
     "wave.ended": "waves",
     "game.started": "core",
@@ -47,7 +49,9 @@
     "economy": "economy",
     "trap": "economy",
     "build": "build",
-    "waves": "waves"
+    "waves": "waves",
+    "monsters": "monsters",
+    "player": "player"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset)\\(([a-z0-9_-]+)\\): .{4,}$",

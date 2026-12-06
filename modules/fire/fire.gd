@@ -100,6 +100,34 @@ func add_fuel(fire_id: String, amount: float) -> float:
 	return added
 
 
+## 抽走燃料（诡物攻击诡火时用）。燃料归零则熄灭。返回实际抽走的量。
+## 与 add_fuel 相对：add_fuel 是玩家续命，drain_fuel 是诡物破坏。
+func drain_fuel(fire_id: String, amount: float) -> float:
+	if not fires.has(fire_id):
+		return 0.0
+	var f: Dictionary = fires[fire_id]
+	if amount <= 0.0:
+		return 0.0
+	if not bool(f["alive"]):
+		return 0.0
+	var capacity := float(f["capacity"])
+	var before := float(f["fuel"])
+	var after := maxf(before - amount, 0.0)
+	f["fuel"] = after
+	var old_radius := float(f["radius"])
+	game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": fire_id, "fuel": after, "capacity": capacity})
+	if after <= 0.0:
+		f["alive"] = false
+		f["radius"] = 0.0
+		game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": fire_id, "radius": 0.0})
+		game.bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": fire_id})
+		return before
+	f["radius"] = float(f["fullRadius"]) * clampf(after / capacity, 0.0, 1.0)
+	if absf(float(f["radius"]) - old_radius) > 0.01:
+		game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": fire_id, "radius": float(f["radius"])})
+	return before - after
+
+
 ## 指定诡火当前的安全半径。熄灭了返回 0。
 func radius_of(fire_id: String) -> float:
 	if not fires.has(fire_id):

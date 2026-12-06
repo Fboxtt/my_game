@@ -1,0 +1,210 @@
+class_name WavesModule
+extends Module
+## 诡潮模块：夜里按波次放出诡物，天亮收波。
+##
+## 调度规则：
+##   - 订阅 night.started：入夜即开波，数量随天数递增（封顶 maxCount）
+##   - 每隔 spawnInterval 秒放一只，位置在诡火圈外的随机方向
+##   - 订阅 phase.changed：离开永夜即收波（剩下的不再放）
+##   - 放完且全部死光也会提前收波
+##
+## 对外能力（服务名见 core/services.gd）：
+##   - is_active() -> bool     当前是否有波次在跑
+##   - current_wave() -> int   当前波次号（= 第几夜）
+##   - total_count() -> int    本波计划总数
+##   - pending_count() -> int  还没放出来的数量
+##   - spawned_count() -> int  已经放出来的数量
+##
+## 发出事件：wave.started / wave.ended
+## 订阅事件：night.started / phase.changed
+##
+## 数值来自 `data/config/waves.json`。诡物的生成走 monsters 服务，
+## 本模块不直接持有诡物。
+
+## 是否有波次在跑
+var active: bool = false
+## 当前波次号（第几夜）
+var wave: int = 0
+## 本波计划总数
+var total: int = 0
+## 还没放出来的数量
+var pending: int = 0
+## 已经放出来的数量
+var spawned: int = 0
+
+var _cfg: Dictionary = {}
+var _map_def: Dictionary = {}
+var _timer: float = 0.0
+
+
+func _init() -> void:
+	module_name = Services.WAVES
+
+
+func setup(game: Object) -> void:
+	super.setup(game)
+	game.register_service(Services.WAVES, self)
+	_cfg = game.data().call("cfg", "waves")
+	var map_id := str(_cfg.get("mapId", ""))
+	_map_def = game.data().call("map", map_id) if not map_id.is_empty() else {}
+	game.bus().call("on", Events.NIGHT_STARTED, _on_night_started)
+	game.bus().call("on", Events.PHASE_CHANGED, _on_phase_changed)
+
+
+func tick(dt: float) -> void:
+	if not active:
+		return
+	if pending > 0:
+		_timer -= dt
+		# while 而不是 if：dt 很大时（测试里一次 step 几十秒）要能补放多只
+		while _timer <= 0.0 and pending > 0:
+			if not _spawn_one():
+				# 没有亮着的诡火或没有可用种类：等下一轮再试
+				_timer = float(_cfg.get("spawnInterval", 4.0))
+				break
+			pending -= 1
+			spawned += 1
+			_timer += float(_cfg.get("spawnInterval", 4.0))
+	# 放完且死光：提前收波
+	if pending <= 0 and _alive_count() == 0:
+		_end_wave()
+
+
+# ---------- 对外服务 ----------
+
+## 当前是否有波次在跑。
+func is_active() -> bool:
+	return active
+
+
+## 当前波次号（= 第几夜）。
+func current_wave() -> int:
+	return wave
+
+
+## 本波计划总数。
+func total_count() -> int:
+	return total
+
+
+## 还没放出来的数量。
+func pending_count() -> int:
+	return pending
+
+
+## 已经放出来的数量。
+func spawned_count() -> int:
+	return spawned
+
+
+# ---------- 内部 ----------
+
+func _on_night_started(payload: Dictionary) -> void:
+	wave = int(payload.get("day", 1))
+	total = _count_for(wave)
+	pending = total
+	spawned = 0
+	_timer = 0.0  # 第一只立刻出
+	active = true
+	game.bus().call("emit", Events.WAVE_STARTED, {"wave": wave, "count": total})
+
+
+func _on_phase_changed(payload: Dictionary) -> void:
+	if str(payload.get("phase", "")) == Clock.PHASE_NIGHT:
+		return
+	# 离开永夜：收波
+	if active:
+		_end_wave()
+
+
+func _end_wave() -> void:
+	active = false
+	pending = 0
+	var survived := _any_fire_alive()
+	game.bus().call("emit", Events.WAVE_ENDED, {"wave": wave, "survived": survived})
+
+
+## 第 n 夜放多少只：首夜 firstWaveCount，之后每夜 +countPerWave，封顶 maxCount。
+func _count_for(n: int) -> int:
+	var first := float(_cfg.get("firstWaveCount", 3.0))
+	var per := float(_cfg.get("countPerWave", 2.0))
+	var cap := float(_cfg.get("maxCount", 20.0))
+	var count := first + per * float(maxi(n - 1, 0))
+	return int(minf(count, cap))
+
+
+func _spawn_one() -> bool:
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	if monsters == null:
+		return false
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire == null:
+		return false
+	var fire_id := _first_alive_fire(fire)
+	if fire_id.is_empty():
+		return false
+	var kinds: Array = _cfg.get("kinds", [])
+	if kinds.is_empty():
+		return false
+
+	var center: Vector3 = fire.call("pos_of", fire_id)
+	var radius := float(fire.call("radius_of", fire_id))
+	var margin := float(_cfg.get("spawnMargin", 2.0))
+	# 保证落点在光圈外：火越大，诡物从越远的地方来
+	var dist := maxf(float(_cfg.get("spawnDistance", 12.0)), radius + margin)
+	var angle: float = game.rng.range_f(0.0, TAU)
+	var pos := Vector3(center.x + cos(angle) * dist, 0.0, center.z + sin(angle) * dist)
+	pos = _clamp_to_map(pos)
+
+	var picked: Variant = game.rng.pick(kinds)
+	var kind := str(picked)
+	if kind.is_empty():
+		return false
+	return not str(monsters.call("spawn", kind, pos)).is_empty()
+
+
+## 把位置夹回地图范围内。地图读不到时原样返回。
+func _clamp_to_map(p: Vector3) -> Vector3:
+	var rows: Array = _map_def.get("rows", [])
+	if rows.is_empty():
+		return p
+	var cell := float(_map_def.get("cellSize", 2.0))
+	var row_count := rows.size()
+	var col_count := str(rows[0]).length()
+	if col_count == 0:
+		return p
+	var margin := float(_cfg.get("spawnMargin", 2.0))
+	var half_x := (col_count - 1) * cell * 0.5
+	var half_z := (row_count - 1) * cell * 0.5
+	# 地图中心在世界原点（与 render/scene_builder.gd 的摆法一致）
+	return Vector3(
+		clampf(p.x, -half_x + margin, half_x - margin),
+		p.y,
+		clampf(p.z, -half_z + margin, half_z - margin)
+	)
+
+
+func _first_alive_fire(fire: Object) -> String:
+	var fire_ids: Array = fire.call("fire_ids")
+	for id: String in fire_ids:
+		if bool(fire.call("is_alive", id)):
+			return id
+	return ""
+
+
+func _alive_count() -> int:
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	if monsters == null:
+		return 0
+	return int(monsters.call("count"))
+
+
+func _any_fire_alive() -> bool:
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire == null:
+		return false
+	var fire_ids: Array = fire.call("fire_ids")
+	for id: String in fire_ids:
+		if bool(fire.call("is_alive", id)):
+			return true
+	return false

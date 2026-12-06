@@ -34,25 +34,44 @@ func check(cond: bool, label: String) -> void:
 
 
 ## 假的诡火服务：光圈半径固定 5 米，中心在原点。
-## 只实现 economy 用到的那几个方法。
+## 只实现别的模块用到的那几个方法。
 class FakeFire:
 	var radius := 5.0
+	var center := Vector3.ZERO
+	var alive := true
+	## 记录被抽走的燃料：[fire_id, amount]
+	var drained: Array = []
 
 	func is_safe(pos: Vector3) -> bool:
-		var dx := pos.x
-		var dz := pos.z
+		var dx := pos.x - center.x
+		var dz := pos.z - center.z
 		return dx * dx + dz * dz <= radius * radius
 
 	func add_fuel(_id: String, _amount: float) -> float:
 		return 0.0
 
 	func radius_of(_id: String) -> float:
-		return radius
+		return radius if alive else 0.0
+
+	func fire_ids() -> Array[String]:
+		var result: Array[String] = ["f1"]
+		return result
+
+	func is_alive(_id: String) -> bool:
+		return alive
+
+	func pos_of(_id: String) -> Vector3:
+		return center
+
+	func drain_fuel(id: String, amount: float) -> float:
+		drained.append([id, amount])
+		return amount
 
 
 ## 构造一个装好模块的 Game。
 ## with_fire=true 用真诡火模块，false 用 FakeFire。
-func make_game(with_fire: bool, eco_override: Dictionary = {}) -> Object:
+## extra 是额外要装的模块（按顺序追加在 economy 之后）。
+func make_game(with_fire: bool, eco_override: Dictionary = {}, extra: Array = []) -> Object:
 	bus().call("reset")
 	data().call("load_all")
 	if not eco_override.is_empty():
@@ -68,6 +87,8 @@ func make_game(with_fire: bool, eco_override: Dictionary = {}) -> Object:
 		mods.append(FireModule.new())
 	mods.append(DayNightModule.new())
 	mods.append(EconomyModule.new())
+	for m: Variant in extra:
+		mods.append(m)
 	game.call("install", mods)
 	if not with_fire:
 		game.call("register_service", "fire", FakeFire.new())
@@ -77,10 +98,15 @@ func make_game(with_fire: bool, eco_override: Dictionary = {}) -> Object:
 func _initialize() -> void:
 	_test_fire()
 	_test_fire_upgrade()
+	_test_fire_drain()
 	_test_daynight()
 	_test_economy_ledger()
 	_test_trap_cycle()
 	_test_trap_timeout()
+	_test_player()
+	_test_monsters()
+	_test_monsters_fire_choice()
+	_test_waves()
 
 	print("")
 	print("通过 %d 项，失败 %d 项" % [passes, fails])
@@ -421,3 +447,284 @@ func _test_trap_timeout() -> void:
 	var trap3: Object = game3.call("service", "trap")
 	check(not bool(trap3.call("throw_trap", Vector3.ZERO, Vector3(7, 0, 0))), "余额不足不能抛夹")
 	check(str(trap3.call("state")) == "idle", "状态仍为 idle")
+
+
+func _test_fire_drain() -> void:
+	print("=== 诡火：被抽燃料 ===")
+	var game := make_game(true)
+	var fire: Object = game.call("service", "fire")
+	bus().call("emit", Events.BUILDING_PLACED, {"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1})
+	var before := float(fire.call("fuel_of", "f1"))
+	var taken := float(fire.call("drain_fuel", "f1", 5.0))
+	check(is_equal_approx(taken, 5.0), "抽走 5 燃料")
+	check(is_equal_approx(float(fire.call("fuel_of", "f1")), before - 5.0), "燃料减少 5")
+	check(bool(fire.call("is_alive", "f1")), "还有燃料时仍亮着")
+
+	print("=== 诡火：抽到熄灭 ===")
+	var extinguished: Array = []
+	var record := func(payload: Dictionary) -> void:
+		extinguished.append(str(payload.get("fireId", "")))
+	bus().call("on", Events.FIRE_EXTINGUISHED, record)
+	var taken2 := float(fire.call("drain_fuel", "f1", 999.0))
+	check(is_equal_approx(taken2, before - 5.0), "抽走的量不超过剩余燃料")
+	check(not bool(fire.call("is_alive", "f1")), "抽干后熄灭")
+	check(is_equal_approx(float(fire.call("radius_of", "f1")), 0.0), "熄灭后半径 0")
+	check(extinguished.has("f1"), "发出 fire.extinguished")
+
+	print("=== 诡火：抽燃料边界 ===")
+	check(is_equal_approx(float(fire.call("drain_fuel", "f1", 5.0)), 0.0), "已熄灭时抽不动")
+	check(is_equal_approx(float(fire.call("drain_fuel", "nonexistent", 5.0)), 0.0), "不存在的诡火返回 0")
+	fire.call("add_fuel", "f1", 10.0)
+	check(is_equal_approx(float(fire.call("drain_fuel", "f1", -5.0)), 0.0), "负数无效")
+	check(is_equal_approx(float(fire.call("drain_fuel", "f1", 0.0)), 0.0), "0 无效")
+
+
+func _test_player() -> void:
+	print("=== 玩家：注册与初始状态 ===")
+	var game := make_game(false, {}, [PlayerModule.new()])
+	var player: Object = game.call("service", Services.PLAYER)
+	check(player != null, "player 服务已注册")
+	var p0: Vector3 = player.call("position")
+	check(p0.is_equal_approx(Vector3.ZERO), "初始在原点")
+	check(not bool(player.call("is_moving")), "初始没在走")
+	check(is_equal_approx(float(player.call("move_speed")), 4.0), "速度取自配置（4 米/秒）")
+
+	print("=== 玩家：移动 ===")
+	check(bool(player.call("move_to", Vector3(4, 0, 0))), "设目标后开始走")
+	check(bool(player.call("is_moving")), "is_moving 为真")
+	game.call("step", 0.1)
+	var p1: Vector3 = player.call("position")
+	check(is_equal_approx(p1.x, 0.4), "0.1 秒走 0.4 米")
+	check(is_equal_approx(p1.z, 0.0), "不偏离直线")
+	game.call("step", 1.0)
+	var p2: Vector3 = player.call("position")
+	check(is_equal_approx(p2.x, 4.0), "走到目标点")
+	check(not bool(player.call("is_moving")), "到达后停下")
+
+	print("=== 玩家：不会走过头 ===")
+	player.call("place", Vector3.ZERO)
+	player.call("move_to", Vector3(0, 0, 0.2))
+	game.call("step", 1.0)
+	var p3: Vector3 = player.call("position")
+	check(is_equal_approx(p3.z, 0.2), "一步比目标远时正好停在目标上")
+	check(not bool(player.call("is_moving")), "没有来回抖")
+
+	print("=== 玩家：只动水平面 ===")
+	player.call("place", Vector3(0, 5, 0))
+	player.call("move_to", Vector3(2, 99, 0))
+	game.call("step", 0.1)
+	var p4: Vector3 = player.call("position")
+	check(is_equal_approx(p4.y, 5.0), "高度不变")
+	check(is_equal_approx(p4.x, 0.4), "水平方向照常移动")
+
+	print("=== 玩家：停与摆位 ===")
+	player.call("place", Vector3.ZERO)
+	player.call("move_to", Vector3(10, 0, 0))
+	player.call("stop")
+	check(not bool(player.call("is_moving")), "stop 后不再移动")
+	game.call("step", 1.0)
+	var p5: Vector3 = player.call("position")
+	check(p5.is_equal_approx(Vector3.ZERO), "停下后位置不变")
+	check(not bool(player.call("move_to", Vector3.ZERO)), "目标就是当前位置时返回 false")
+	check(not bool(player.call("is_moving")), "原地不动不算移动")
+	player.call("move_to", Vector3(10, 0, 0))
+	player.call("place", Vector3(3, 0, 3))
+	check(not bool(player.call("is_moving")), "place 清掉移动状态")
+	var p6: Vector3 = player.call("position")
+	check(p6.is_equal_approx(Vector3(3, 0, 3)), "place 直接摆位")
+
+	print("=== 玩家：安全判定 ===")
+	player.call("place", Vector3.ZERO)
+	check(bool(player.call("is_safe")), "在光圈内算安全")
+	player.call("place", Vector3(20, 0, 0))
+	check(not bool(player.call("is_safe")), "在圈外不安全")
+
+
+func _test_monsters() -> void:
+	print("=== 诡物：生成 ===")
+	var mm := MonstersModule.new()
+	var game := make_game(false, {}, [mm])
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	check(monsters != null, "monsters 服务已注册")
+	check(int(monsters.call("count")) == 0, "初始没有诡物")
+
+	var spawned: Array = []
+	var record := func(payload: Dictionary) -> void:
+		spawned.append(payload)
+	bus().call("on", Events.MONSTER_SPAWNED, record)
+
+	check(str(monsters.call("spawn", "nonexistent_kind", Vector3.ZERO)).is_empty(), "不存在的种类生成失败")
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(10, 0, 0)))
+	check(not id.is_empty(), "生成猴头鬼成功")
+	check(int(monsters.call("count")) == 1, "数量 1")
+	check(spawned.size() == 1, "发出 monster.spawned")
+	check(str(spawned[0]["kind"]) == "monkey_ghost", "事件带种类")
+	var mpos: Vector3 = monsters.call("pos_of", id)
+	check(is_equal_approx(mpos.x, 10.0), "位置正确")
+	check(str(monsters.call("kind_of", id)) == "monkey_ghost", "kind_of 正确")
+	check(str(monsters.call("state_of", id)) == "walk", "初始状态 walk")
+	check(is_equal_approx(float(monsters.call("hp_of", id)), 20.0), "生命取自数据（20）")
+
+	print("=== 诡物：飞行高度 ===")
+	var worm_id := str(monsters.call("spawn", "flesh_worm", Vector3(0, 0, 12)))
+	var wpos: Vector3 = monsters.call("pos_of", worm_id)
+	check(is_equal_approx(wpos.y, 6.0), "肉虫诡按 altitude 浮在 6 米")
+
+	print("=== 诡物：查询不存在的 id ===")
+	check(str(monsters.call("kind_of", "nope")).is_empty(), "kind_of 返回空")
+	check(str(monsters.call("state_of", "nope")).is_empty(), "state_of 返回空")
+	check(is_equal_approx(float(monsters.call("hp_of", "nope")), 0.0), "hp_of 返回 0")
+	var npos: Vector3 = monsters.call("pos_of", "nope")
+	check(npos.is_equal_approx(Vector3.ZERO), "pos_of 返回原点")
+
+	print("=== 诡物：趋光移动 ===")
+	var mm2 := MonstersModule.new()
+	var game2 := make_game(false, {}, [mm2])
+	var m2: Object = game2.call("service", Services.MONSTERS)
+	var fake: FakeFire = game2.call("service", Services.FIRE)
+	var id2 := str(m2.call("spawn", "monkey_ghost", Vector3(10, 0, 0)))
+	game2.call("step", 1.0)
+	var p2: Vector3 = m2.call("pos_of", id2)
+	check(is_equal_approx(p2.x, 10.0 - 2.2), "1 秒走 2.2 米（朝诡火）")
+	check(is_equal_approx(p2.y, 0.0), "地面诡物高度不变")
+
+	print("=== 诡物：贴上诡火就抽燃料 ===")
+	game2.call("step", 5.0)
+	game2.call("step", 0.1)
+	check(str(m2.call("state_of", id2)) == "attack", "贴上后状态 attack")
+	check(fake.drained.size() > 0, "调用了 drain_fuel")
+
+	print("=== 诡物：光圈灼烧致死并结算 ===")
+	var killed: Array = []
+	var kill_record := func(payload: Dictionary) -> void:
+		killed.append(payload)
+	bus().call("on", Events.MONSTER_KILLED, kill_record)
+	var eco2: Object = game2.call("service", Services.ECONOMY)
+	var g_before := float(eco2.call("get_guishi"))
+	game2.call("step", 5.0)
+	check(int(m2.call("count")) == 0, "烧死后移除")
+	check(killed.size() == 1, "发出 monster.killed")
+	check(str(killed[0]["kind"]) == "monkey_ghost", "事件带种类")
+	check(is_equal_approx(float(killed[0]["guishi"]), 1.0), "事件带诡石收益")
+	check(is_equal_approx(float(eco2.call("get_guishi")), g_before + 1.0), "击杀入账 1 诡石")
+
+	print("=== 诡物：清场不算击杀 ===")
+	var removed: Array = []
+	var remove_record := func(payload: Dictionary) -> void:
+		removed.append(str(payload.get("reason", "")))
+	bus().call("on", Events.MONSTER_REMOVED, remove_record)
+	m2.call("spawn", "monkey_ghost", Vector3(20, 0, 0))
+	m2.call("spawn", "flesh_worm", Vector3(-20, 0, 0))
+	check(int(m2.call("count")) == 2, "生成 2 只")
+	var g2 := float(eco2.call("get_guishi"))
+	m2.call("clear", "test")
+	check(int(m2.call("count")) == 0, "清场后数量 0")
+	check(removed.size() == 2, "每只都发出 monster.removed")
+	check(removed.has("test"), "事件带原因")
+	check(is_equal_approx(float(eco2.call("get_guishi")), g2), "清场不给诡石")
+
+	print("=== 诡物：天亮撤退 ===")
+	m2.call("spawn", "monkey_ghost", Vector3(20, 0, 0))
+	m2.call("spawn", "flesh_worm", Vector3(-20, 0, 0))
+	bus().call("emit", Events.PHASE_CHANGED, {"phase": Clock.PHASE_DAY, "day": 2})
+	check(int(m2.call("count")) == 0, "天亮后全部撤退")
+	check(removed.has("dawn"), "撤退原因是 dawn")
+
+	print("=== 诡物：没有亮着的诡火时原地不动 ===")
+	fake.alive = false
+	var id5 := str(m2.call("spawn", "monkey_ghost", Vector3(20, 0, 0)))
+	game2.call("step", 1.0)
+	var p5: Vector3 = m2.call("pos_of", id5)
+	check(is_equal_approx(p5.x, 20.0), "无目标时不动")
+	check(str(m2.call("state_of", id5)) == "walk", "状态保持 walk")
+
+
+func _test_monsters_fire_choice() -> void:
+	print("=== 诡物：选最近的亮着的诡火 ===")
+	var mm := MonstersModule.new()
+	var game := make_game(true, {}, [mm])
+	var fire: Object = game.call("service", "fire")
+	bus().call("emit", Events.BUILDING_PLACED, {"id": "near", "defId": "fire", "pos": Vector3.ZERO, "level": 1})
+	bus().call("emit", Events.BUILDING_PLACED, {"id": "far", "defId": "fire", "pos": Vector3(40, 0, 0), "level": 1})
+	var m: Object = game.call("service", Services.MONSTERS)
+	var id := str(m.call("spawn", "monkey_ghost", Vector3(30, 0, 0)))
+	game.call("step", 0.1)
+	var entry: Dictionary = mm.monsters[id]
+	check(str(entry["targetFire"]) == "far", "选更近的诡火")
+
+	fire.call("drain_fuel", "far", 999.0)
+	check(not bool(fire.call("is_alive", "far")), "far 已熄灭")
+	game.call("step", 0.1)
+	entry = mm.monsters[id]
+	check(str(entry["targetFire"]) == "near", "近的灭了改选另一座")
+
+
+func _test_waves() -> void:
+	print("=== 诡潮：入夜开波 ===")
+	var mm := MonstersModule.new()
+	var wm := WavesModule.new()
+	var game := make_game(false, {}, [mm, wm])
+	var waves: Object = game.call("service", Services.WAVES)
+	var m: Object = game.call("service", Services.MONSTERS)
+	check(waves != null, "waves 服务已注册")
+	check(not bool(waves.call("is_active")), "初始没有波次")
+
+	var started: Array = []
+	var start_record := func(payload: Dictionary) -> void:
+		started.append(payload)
+	var ended: Array = []
+	var end_record := func(payload: Dictionary) -> void:
+		ended.append(payload)
+	bus().call("on", Events.WAVE_STARTED, start_record)
+	bus().call("on", Events.WAVE_ENDED, end_record)
+
+	bus().call("emit", Events.NIGHT_STARTED, {"day": 1})
+	check(bool(waves.call("is_active")), "入夜后开波")
+	check(int(waves.call("current_wave")) == 1, "波次号 = 第 1 夜")
+	check(int(waves.call("total_count")) == 3, "首夜 3 只（firstWaveCount）")
+	check(int(waves.call("pending_count")) == 3, "待出 3")
+	check(started.size() == 1, "发出 wave.started")
+	check(int(started[0]["count"]) == 3, "事件带数量")
+
+	print("=== 诡潮：按间隔放怪 ===")
+	game.call("step", 0.1)
+	check(int(waves.call("spawned_count")) == 1, "第一只立刻出")
+	check(int(m.call("count")) == 1, "场上 1 只")
+	check(int(waves.call("pending_count")) == 2, "待出 2")
+	game.call("step", 4.0)
+	check(int(waves.call("spawned_count")) == 2, "4 秒后出第二只")
+
+	print("=== 诡潮：数量随天数递增并封顶 ===")
+	bus().call("emit", Events.NIGHT_STARTED, {"day": 3})
+	check(int(waves.call("total_count")) == 7, "第 3 夜 7 只（3 + 2×2）")
+	bus().call("emit", Events.NIGHT_STARTED, {"day": 100})
+	check(int(waves.call("total_count")) == 20, "封顶 maxCount 20")
+
+	print("=== 诡潮：放完且死光提前收波 ===")
+	bus().call("emit", Events.NIGHT_STARTED, {"day": 1})
+	for i: int in 12:
+		game.call("step", 1.0)
+	m.call("clear", "test")
+	game.call("step", 0.1)
+	check(not bool(waves.call("is_active")), "放完且场上无怪时收波")
+	check(ended.size() >= 1, "发出 wave.ended")
+	check(bool(ended[ended.size() - 1]["survived"]), "诡火还亮着算 survived")
+
+	print("=== 诡潮：离开永夜收波 ===")
+	bus().call("emit", Events.NIGHT_STARTED, {"day": 2})
+	check(bool(waves.call("is_active")), "重新开波")
+	bus().call("emit", Events.PHASE_CHANGED, {"phase": Clock.PHASE_DAY, "day": 2})
+	check(not bool(waves.call("is_active")), "天亮收波")
+	check(int(waves.call("pending_count")) == 0, "收波后待出清零")
+
+	print("=== 诡潮：没有亮着的诡火时放不出来 ===")
+	var fake: FakeFire = game.call("service", Services.FIRE)
+	fake.alive = false
+	bus().call("emit", Events.NIGHT_STARTED, {"day": 1})
+	game.call("step", 1.0)
+	check(int(waves.call("spawned_count")) == 0, "诡火灭着时放不出怪")
+	check(int(waves.call("pending_count")) == 3, "待出数量不变")
+	check(bool(waves.call("is_active")), "波次仍在（等天亮）")
+	bus().call("emit", Events.PHASE_CHANGED, {"phase": Clock.PHASE_DAY, "day": 2})
+	check(not bool(waves.call("is_active")), "天亮收波")
+	check(not bool(ended[ended.size() - 1]["survived"]), "诡火灭了算没撑过")

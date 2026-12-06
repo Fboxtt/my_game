@@ -36,6 +36,8 @@ const TRAP_EXPIRED := "trap.expired"
 ## 诡物
 const MONSTER_SPAWNED := "monster.spawned"
 const MONSTER_KILLED := "monster.killed"
+## 诡物离场但不算击杀（天亮撤退、清场）。渲染层据此移除节点。
+const MONSTER_REMOVED := "monster.removed"
 
 ## 诡潮
 const WAVE_STARTED := "wave.started"
@@ -70,6 +72,7 @@ const DEFS: Dictionary = {
 
 	MONSTER_SPAWNED: ["id", "kind", "pos"],
 	MONSTER_KILLED: ["id", "kind", "pos", "guishi"],
+	MONSTER_REMOVED: ["id", "reason"],
 
 	WAVE_STARTED: ["wave", "count"],
 	WAVE_ENDED: ["wave", "survived"],

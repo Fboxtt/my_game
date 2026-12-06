@@ -12,6 +12,7 @@
 |---|---|
 | `is_safe(pos) -> bool` | 某位置是否在任意光圈内（只比水平距离，光圈是地面圆） |
 | `add_fuel(fire_id, amount) -> float` | 加燃料，超出容量丢弃，返回实际加入量。能重新点燃已熄灭的 |
+| `drain_fuel(fire_id, amount) -> float` | 抽走燃料（诡物攻击用），归零则熄灭，返回实际抽走的量 |
 | `radius_of(fire_id) -> float` | 当前安全半径，熄灭返回 0 |
 | `fuel_of` / `capacity_of` / `is_alive` / `level_of` / `pos_of` | 状态查询 |
 | `upgrade(fire_id, new_level) -> bool` | 升级。等级不高于当前则无效 |
@@ -41,8 +42,11 @@
 ## 关键规则
 
 1. **半径随燃料线性收缩**：`radius = fullRadius × (fuel / capacity)`。燃料越少光圈越小，制造压迫感。
+   副作用：光圈缩到比诡物攻击距离（`combat.json` 的 `attackRange`）还小时，贴上来的诡物烧不掉——
+   所以入夜前要把火喂饱。
 2. **升级保留燃料比例**：避免升级瞬间光圈跳变。
 3. **熄灭后可重燃**：`add_fuel` 会把 `alive` 置回 true。
+4. **`drain_fuel` 与 `add_fuel` 相对**：前者是诡物破坏，后者是玩家续命。已熄灭时抽不动。
 
 ## 常见改动在哪
 

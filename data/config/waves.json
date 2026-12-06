@@ -1,0 +1,10 @@
+{
+  "mapId": "site37",
+  "firstWaveCount": 3,
+  "countPerWave": 2,
+  "maxCount": 20,
+  "spawnInterval": 4.0,
+  "spawnDistance": 12,
+  "spawnMargin": 2,
+  "kinds": ["monkey_ghost", "flesh_worm"]
+}

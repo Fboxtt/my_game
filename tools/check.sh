@@ -38,10 +38,18 @@ run_step() {
   local script="$2"
   echo ""
   echo "########## $label"
-  "$GODOT" --headless --path . --script "$script" 2>&1 | grep -v "^Godot Engine\|^$" || true
-  local code=${PIPESTATUS[0]}
+  local out
+  out="$("$GODOT" --headless --path . --script "$script" 2>&1)"
+  local code=$?
+  echo "$out" | grep -v "^Godot Engine\|^$" || true
   if [ "$code" -ne 0 ]; then
     echo ">>> $label 失败（退出码 $code）"
+    fail=1
+    return 1
+  fi
+  # 脚本编译/运行出错时 Godot 仍可能返回 0，必须自己抓——否则坏代码会"通过"
+  if echo "$out" | grep -q "SCRIPT ERROR\|Parse Error\|Failed to load script"; then
+    echo ">>> $label 失败（脚本编译或运行出错）"
     fail=1
     return 1
   fi
@@ -57,6 +65,20 @@ run_step "核心层" "res://tests/core_test.gd"
 run_step "模块" "res://tests/modules_test.gd"
 if [ "$FAST" -eq 0 ]; then
   run_step "集成" "res://tests/integration_test.gd"
+fi
+
+# 主场景冒烟：真跑一整夜（--fixed-fps 60 快进，不等真实时间）。
+# 测试脚本覆盖不到 _process / _unhandled_input / 真实场景树，这里补上。
+echo ""
+echo "########## 主场景冒烟"
+smoke_out="$("$GODOT" --headless --path . --fixed-fps 60 res://tests/main_smoke.tscn 2>&1)"
+smoke_code=$?
+echo "$smoke_out" | grep -v "^Godot Engine\|^$" || true
+if [ "$smoke_code" -ne 0 ] || echo "$smoke_out" | grep -q "SCRIPT ERROR\|Parse Error\|Failed to load script"; then
+  echo ">>> 主场景冒烟 失败"
+  fail=1
+else
+  echo ">>> 主场景冒烟 通过"
 fi
 
 echo ""

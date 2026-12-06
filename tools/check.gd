@@ -79,6 +79,9 @@ func _check_assets(data: Node) -> void:
 		for ch: String in legend.keys():
 			var entry: Dictionary = legend[ch]
 			refs.append(str(entry.get("assetId", "")))
+	var player_cfg: Dictionary = data.call("cfg", "player")
+	if not player_cfg.is_empty():
+		refs.append(str(player_cfg.get("assetId", "")))
 
 	var missing: Array[String] = []
 	for asset_id: String in refs:
@@ -238,7 +241,7 @@ func _event_name_of(const_name: String) -> String:
 ## 扫到的是常量名，要解析成服务名字符串。
 func _find_services(text: String) -> Array[String]:
 	var result: Array[String] = []
-	for pattern: String in ["call(\"service\", Services.", "register_service(Services."]:
+	for pattern: String in ["call(\"service\", Services.", "register_service(Services.", ".service(Services."]:
 		var idx := text.find(pattern)
 		while idx != -1:
 			var start := idx + pattern.length()

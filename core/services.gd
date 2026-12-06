@@ -21,9 +21,15 @@ const BUILD := "build"
 ## 诡潮：波次调度
 const WAVES := "waves"
 
+## 诡物：生成、移动、灼烧、击杀
+const MONSTERS := "monsters"
+
+## 玩家角色：位置与移动
+const PLAYER := "player"
+
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER]
 
 
 ## 服务名是否已登记。

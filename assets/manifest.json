@@ -84,6 +84,18 @@
         "proxy": "sphere",
         "color": "#9ab04a"
       }
+    },
+    "player_survivor": {
+      "kind": "model",
+      "spec": {
+        "size": [0.7, 1.7, 0.7],
+        "anchor": [0, 0, 0],
+        "facing": "+x",
+        "scale": 1,
+        "anims": ["idle", "walk"],
+        "proxy": "capsule",
+        "color": "#d8c9a3"
+      }
     }
   }
 }

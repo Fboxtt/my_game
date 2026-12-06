@@ -44,11 +44,33 @@ func make_game() -> Object:
 	return game
 
 
+## 装上全部模块（含角色、诡物、诡潮）。老用例用 make_game()，
+## 避免新模块的夜间行为改动已有断言。
+func make_game_full() -> Object:
+	bus().call("reset")
+	data().call("load_all")
+	var game: Node = root.get_node("Game")
+	game.call("shutdown")
+	game.call("bind", bus(), data())
+	game.call("init_runtime", 7)
+	game.call("install", [
+		FireModule.new(),
+		DayNightModule.new(),
+		EconomyModule.new(),
+		PlayerModule.new(),
+		MonstersModule.new(),
+		WavesModule.new(),
+	])
+	return game
+
+
 func _initialize() -> void:
 	_test_data()
 	_test_assets()
 	_test_playthrough()
 	_test_survival_loop()
+	_test_night_wave()
+	_test_player_integration()
 
 	print("")
 	print("通过 %d 项，失败 %d 项" % [passes, fails])
@@ -267,3 +289,94 @@ func _test_survival_loop() -> void:
 			crashed = true
 	check(not crashed, "连续推进 100 步无异常")
 	check(not bool(fire2.call("is_alive", "f1")), "燃料早已烧尽")
+
+
+func _test_night_wave() -> void:
+	print("=== 诡潮：整夜流程（2 级诡火） ===")
+	var game := make_game_full()
+	var fire: Object = game.call("service", "fire")
+	var eco: Object = game.call("service", "economy")
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var waves: Object = game.call("service", Services.WAVES)
+	var clock: Clock = game.get("clock")
+
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 2,
+	})
+
+	var killed: Array = []
+	var kill_record := func(payload: Dictionary) -> void:
+		killed.append(payload)
+	bus().call("on", Events.MONSTER_KILLED, kill_record)
+	var started: Array = []
+	var start_record := func(payload: Dictionary) -> void:
+		started.append(payload)
+	bus().call("on", Events.WAVE_STARTED, start_record)
+	var ended: Array = []
+	var end_record := func(payload: Dictionary) -> void:
+		ended.append(payload)
+	bus().call("on", Events.WAVE_ENDED, end_record)
+
+	var start_guishi := float(eco.call("get_guishi"))
+	var saw_night := false
+	var max_alive := 0
+	# 推进 200 秒（跨过整夜），按 0.1 秒的固定步长
+	for i: int in 2000:
+		game.call("step", 0.1)
+		if clock.is_night():
+			saw_night = true
+		max_alive = maxi(max_alive, int(monsters.call("count")))
+
+	check(saw_night, "进入了永夜")
+	check(started.size() >= 1, "入夜开了波")
+	check(int(started[0]["wave"]) == 1, "第 1 夜")
+	check(max_alive >= 1, "场上出现过诡物（最多 %d 只）" % max_alive)
+	check(killed.size() >= 1, "有诡物被光圈烧死（%d 只）" % killed.size())
+	var gained := float(eco.call("get_guishi")) - start_guishi
+	check(gained > 0.0, "击杀带来诡石收入（+%.0f）" % gained)
+	check(ended.size() >= 1, "波次结束")
+	check(bool(ended[0]["survived"]), "诡火撑过了这一夜")
+	check(int(monsters.call("count")) == 0, "天亮后场上无诡物")
+	check(not bool(waves.call("is_active")), "波次已收")
+	check(bool(fire.call("is_alive", "f1")), "2 级诡火整夜没烧完")
+
+	print("=== 数值事实：诡潮是真正的收入来源 ===")
+	# 捕兽夹入不敷出（造价 3 / 收益 1），诡潮击杀才是正收入。
+	# 这条和"捕兽夹净亏"一起锁定经济结构，避免以后误调数值。
+	var net := float(eco.call("get_guishi")) - start_guishi
+	check(net > 0.0, "一夜诡潮净赚 %.0f 诡石" % net)
+
+
+func _test_player_integration() -> void:
+	print("=== 角色：移动与安全判定接入真实诡火 ===")
+	var game := make_game_full()
+	var fire: Object = game.call("service", "fire")
+	var player: Object = game.call("service", Services.PLAYER)
+	check(player != null, "player 服务已注册")
+
+	bus().call("emit", Events.BUILDING_PLACED, {
+		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
+	})
+	player.call("place", Vector3(2, 0, 0))
+	check(bool(player.call("is_safe")), "站在火旁算安全")
+
+	player.call("move_to", Vector3(3, 0, 0))
+	game.call("step", 1.0)
+	var p: Vector3 = player.call("position")
+	check(is_equal_approx(p.x, 3.0), "角色走到目标点")
+
+	print("=== 角色：走出光圈就不安全 ===")
+	player.call("move_to", Vector3(20, 0, 0))
+	game.call("step", 10.0)
+	check(not bool(player.call("is_safe")), "走出光圈后不安全")
+	var outside: Vector3 = player.call("position")
+	check(is_equal_approx(outside.x, 20.0), "走到了圈外目标点")
+
+	print("=== 角色：圈外不能抛夹，回到圈内可以 ===")
+	var eco: Object = game.call("service", "economy")
+	check(not bool(eco.call("throw_trap", outside, Vector3(27, 0, 0))), "人在圈外不能抛夹")
+	player.call("place", Vector3(2, 0, 0))
+	check(bool(eco.call("throw_trap", Vector3(2, 0, 0), Vector3(8, 0, 0))), "回到圈内可以抛夹")
+
+# 主场景本身不在这里测：`_initialize` 阶段场景树还没激活，
+# 主场景的 `_ready` 拿不到 `/root/Bus`。改由 `tests/main_smoke.tscn` 在真实场景树里跑。

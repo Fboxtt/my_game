@@ -220,6 +220,37 @@ func _validate_cross_refs() -> void:
 		if not (dusk < night and night < dawn):
 			errors.append("config/daynight 必须满足 duskStart < nightStart < dawnStart")
 
+	# 波次配置：kinds 里的诡物必须存在，mapId 必须是已登记的地图
+	var waves := cfg("waves")
+	if not waves.is_empty():
+		var kinds: Array = waves.get("kinds", [])
+		if kinds.is_empty():
+			errors.append("config/waves 的 kinds 不能为空")
+		for kind: Variant in kinds:
+			var kind_name := str(kind)
+			if not monsters.has(kind_name):
+				errors.append("config/waves 的 kinds 引用了不存在的诡物 \"%s\"" % kind_name)
+		var map_id := str(waves.get("mapId", ""))
+		if map_id.is_empty():
+			errors.append("config/waves 缺少 mapId")
+		elif not maps.has(map_id):
+			errors.append("config/waves 的 mapId 引用了不存在的地图 \"%s\"" % map_id)
+
+	# 战斗配置：灼烧、攻击距离、抽燃料速度必须是正数
+	var combat := cfg("combat")
+	if not combat.is_empty():
+		for field: String in ["lightBurnPerSec", "attackRange", "fireDrainPerSec"]:
+			if not combat.has(field):
+				errors.append("config/combat 缺少字段 %s" % field)
+			elif not _is_number(combat[field]) or float(combat[field]) <= 0.0:
+				errors.append("config/combat 的 %s 必须是正数" % field)
+
+	# 玩家配置：速度必须是正数
+	var player_cfg := cfg("player")
+	if not player_cfg.is_empty():
+		if not player_cfg.has("speed") or not _is_number(player_cfg["speed"]) or float(player_cfg["speed"]) <= 0.0:
+			errors.append("config/player 的 speed 必须是正数")
+
 
 func _require_fields(data: Dictionary, fields: Array, label: String) -> void:
 	for f: String in fields:

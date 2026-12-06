@@ -1,5 +1,5 @@
 extends Node3D
-## 主场景：装配逻辑模块 + 构建 3D 场景 + HUD。
+## 主场景：装配逻辑模块 + 构建 3D 场景 + HUD + 鼠标输入。
 ##
 ## 职责边界：
 ##   - 逻辑模块（modules/）只管状态，不碰节点
@@ -7,7 +7,12 @@ extends Node3D
 ##   - 这里负责把两者接起来
 ##
 ## 固定步长：`_physics_process` 按 project.godot 的 10 Hz 推进逻辑，
-## `_process` 每帧只更新表现（光源半径、HUD）。
+## `_process` 每帧只更新表现（光源半径、HUD、角色位置插值）。
+##
+## 操作：
+##   - 鼠标左键点地面：角色走过去
+##   - 鼠标右键点地面：朝那一点抛捕兽夹（要求人在光圈内、落点在圈外、距离 1~8 米）
+##   - 左上面板按钮：投入诡石续命、抛夹、拉回、补刀
 
 const MAP_ID := "site37"
 
@@ -17,10 +22,18 @@ var map_def: Dictionary
 ## 渲染对象
 var sun: DirectionalLight3D
 var world_env: WorldEnvironment
+var cam: Camera3D
+var actors: ActorView
 var fire_nodes: Dictionary = {}  # 诡火 id -> { "light": OmniLight3D, "ring": MeshInstance3D }
+
+## 地图半宽（世界坐标），用来把点击位置夹回地图内
+var _half_x: float = 15.0
+var _half_z: float = 15.0
 
 ## HUD 元素
 var hud: Dictionary = {}
+## 面板底部的一行提示（操作结果）
+var _hint: Label
 
 
 func _ready() -> void:
@@ -33,28 +46,23 @@ func _ready() -> void:
 		push_error("地图 %s 不存在" % MAP_ID)
 		return
 
-	# 1. 装配逻辑模块
+	_compute_map_extent()
+
+	# 1. 装配逻辑模块（顺序：被依赖的先装）
 	game.call("bind", bus, data)
 	game.call("init_runtime", 20261206)
 	var mods: Array = [
 		FireModule.new(),
 		DayNightModule.new(),
 		EconomyModule.new(),
+		PlayerModule.new(),
+		MonstersModule.new(),
+		WavesModule.new(),
 	]
 	game.call("install", mods)
 
-	# 2. 构建场景
-	_build_scene()
-
-	# 3. 放一座初始诡火（地图里的 F 位置）
-	var fire_pos: Variant = SceneBuilder.find_cell(map_def, "F")
-	if fire_pos != null:
-		var pos: Vector3 = fire_pos
-		bus.call("emit", Events.BUILDING_PLACED, {
-			"id": "fire_main", "defId": "fire", "pos": pos, "level": 1,
-		})
-
-	# 4. 订阅事件做表现
+	# 2. 先订阅事件，再放初始诡火——否则放置时的表现回调收不到，
+	#    诡火的模型和光圈就不会被创建。
 	bus.call("on", Events.BUILDING_PLACED, _on_building_placed)
 	bus.call("on", Events.FIRE_RADIUS_CHANGED, _on_fire_radius_changed)
 	bus.call("on", Events.FIRE_EXTINGUISHED, _on_fire_extinguished)
@@ -62,6 +70,25 @@ func _ready() -> void:
 	bus.call("on", Events.TRAP_REELED, _on_trap_reeled)
 	bus.call("on", Events.TRAP_CLEARED, _on_trap_cleared)
 	bus.call("on", Events.TRAP_EXPIRED, _on_trap_expired)
+	bus.call("on", Events.MONSTER_SPAWNED, _on_monster_spawned)
+	bus.call("on", Events.MONSTER_KILLED, _on_monster_killed)
+	bus.call("on", Events.MONSTER_REMOVED, _on_monster_removed)
+	bus.call("on", Events.WAVE_STARTED, _on_wave_started)
+	bus.call("on", Events.WAVE_ENDED, _on_wave_ended)
+
+	# 3. 放一座初始诡火（地图里的 F 位置），角色站在火旁边
+	var fire_pos: Variant = SceneBuilder.find_cell(map_def, "F")
+	if fire_pos != null:
+		var pos: Vector3 = fire_pos
+		bus.call("emit", Events.BUILDING_PLACED, {
+			"id": "fire_main", "defId": "fire", "pos": pos, "level": 1,
+		})
+		var player: Object = game.call("service", Services.PLAYER)
+		if player != null:
+			player.call("place", pos + Vector3(1.5, 0, 0))
+
+	# 4. 构建场景（地形、光照、相机、角色与诡物）
+	_build_scene()
 
 	# 5. HUD
 	_build_hud()
@@ -72,9 +99,30 @@ func _physics_process(delta: float) -> void:
 	game.call("step", delta)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_lighting()
 	_refresh_hud()
+	actors.sync(
+		game.call("service", Services.MONSTERS),
+		game.call("service", Services.PLAYER),
+		delta
+	)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton):
+		return
+	var mb: InputEventMouseButton = event
+	if not mb.pressed:
+		return
+	var hit: Variant = _pick_ground(mb.position)
+	if hit == null:
+		return
+	var p: Vector3 = hit
+	if mb.button_index == MOUSE_BUTTON_LEFT:
+		_on_click_move(p)
+	elif mb.button_index == MOUSE_BUTTON_RIGHT:
+		_on_click_throw(p)
 
 
 # ---------- 场景 ----------
@@ -94,9 +142,20 @@ func _build_scene() -> void:
 	add_child(world_env)
 
 	# 相机
-	var cam := SceneBuilder.create_camera(style)
+	cam = SceneBuilder.create_camera(style)
 	add_child(cam)
 	cam.make_current()
+
+	# 角色与诡物
+	actors = ActorView.new()
+	actors.name = "Actors"
+	add_child(actors)
+	actors.setup(get_node("/root/Data"))
+	var player: Object = game.call("service", Services.PLAYER)
+	if player != null:
+		var asset_id := str(player.call("get_asset_id"))
+		var p: Vector3 = player.call("position")
+		actors.setup_player(asset_id, p)
 
 
 func _load_style() -> Dictionary:
@@ -108,6 +167,39 @@ func _load_style() -> Dictionary:
 		return {}
 	var d: Dictionary = parsed
 	return d
+
+
+## 地图半宽（世界坐标）。与 render/scene_builder.gd 的摆法一致：地图中心在原点。
+func _compute_map_extent() -> void:
+	var rows: Array = map_def.get("rows", [])
+	if rows.is_empty():
+		return
+	var cell := float(map_def.get("cellSize", 2.0))
+	_half_x = (str(rows[0]).length() - 1) * cell * 0.5
+	_half_z = (rows.size() - 1) * cell * 0.5
+
+
+## 屏幕坐标 -> 地面（y=0）上的点。射线平行于地面时返回 null。
+func _pick_ground(screen_pos: Vector2) -> Variant:
+	if cam == null:
+		return null
+	var origin := cam.project_ray_origin(screen_pos)
+	var dir := cam.project_ray_normal(screen_pos)
+	if absf(dir.y) < 0.0001:
+		return null
+	var t := -origin.y / dir.y
+	if t < 0.0:
+		return null
+	return origin + dir * t
+
+
+## 把点夹回地图范围内。
+func _clamp_to_map(p: Vector3) -> Vector3:
+	return Vector3(
+		clampf(p.x, -_half_x, _half_x),
+		0.0,
+		clampf(p.z, -_half_z, _half_z)
+	)
 
 
 # ---------- 事件表现 ----------
@@ -155,6 +247,7 @@ func _on_fire_extinguished(payload: Dictionary) -> void:
 	var ring: MeshInstance3D = entry["ring"]
 	light.light_energy = 0.0
 	ring.visible = false
+	_set_hint("诡火熄灭了！投入诡石重新点燃")
 
 
 func _on_trap_thrown(payload: Dictionary) -> void:
@@ -185,6 +278,34 @@ func _on_trap_expired(_payload: Dictionary) -> void:
 	var node := get_node_or_null("TrapPrey")
 	if node != null:
 		node.queue_free()
+
+
+func _on_monster_spawned(payload: Dictionary) -> void:
+	actors.on_monster_spawned(payload)
+
+
+func _on_monster_killed(payload: Dictionary) -> void:
+	actors.on_monster_killed(payload)
+	var reward := float(payload.get("guishi", 0.0))
+	if reward > 0.0:
+		_set_hint("击杀 %s，+%d 诡石" % [str(payload.get("kind", "")), int(reward)])
+
+
+func _on_monster_removed(payload: Dictionary) -> void:
+	actors.on_monster_removed(payload)
+
+
+func _on_wave_started(payload: Dictionary) -> void:
+	_set_hint("第 %d 夜：诡潮来袭，%d 只" % [
+		int(payload.get("wave", 0)), int(payload.get("count", 0)),
+	])
+
+
+func _on_wave_ended(payload: Dictionary) -> void:
+	if bool(payload.get("survived", false)):
+		_set_hint("天亮了，诡潮退去")
+	else:
+		_set_hint("诡火没能撑过这一夜")
 
 
 # ---------- 昼夜光照 ----------
@@ -224,7 +345,7 @@ func _build_hud() -> void:
 	layer.add_child(panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(240, 0)
+	vbox.custom_minimum_size = Vector2(260, 0)
 	panel.add_child(vbox)
 
 	hud["day"] = _add_row(vbox, "天数")
@@ -233,6 +354,9 @@ func _build_hud() -> void:
 	hud["radius"] = _add_row(vbox, "安全半径")
 	hud["guishi"] = _add_row(vbox, "诡石")
 	hud["trap"] = _add_row(vbox, "捕兽夹")
+	hud["wave"] = _add_row(vbox, "诡潮")
+	hud["monsters"] = _add_row(vbox, "诡物")
+	hud["player"] = _add_row(vbox, "角色")
 
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
@@ -242,11 +366,16 @@ func _build_hud() -> void:
 	hud["btn_reel"] = _add_button(vbox, "拉回", _on_reel)
 	hud["btn_finish"] = _add_button(vbox, "补刀刨尸", _on_finish)
 
-	var hint := Label.new()
-	hint.text = "燃料耗尽后光圈熄灭"
-	hint.modulate = Color(1, 1, 1, 0.6)
-	hint.add_theme_font_size_override("font_size", 12)
-	vbox.add_child(hint)
+	var sep2 := HSeparator.new()
+	vbox.add_child(sep2)
+
+	_hint = Label.new()
+	_hint.text = "左键点地面移动，右键点地面抛夹"
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.custom_minimum_size = Vector2(240, 0)
+	_hint.add_theme_font_size_override("font_size", 12)
+	_hint.modulate = Color(1, 1, 1, 0.75)
+	vbox.add_child(_hint)
 
 
 func _add_row(parent: Control, title: String) -> Label:
@@ -270,6 +399,11 @@ func _add_button(parent: Control, text: String, handler: Callable) -> Button:
 	return btn
 
 
+func _set_hint(text: String) -> void:
+	if _hint != null:
+		_hint.text = text
+
+
 func _refresh_hud() -> void:
 	var clock: Clock = game.get("clock")
 	if clock == null or hud.is_empty():
@@ -278,7 +412,7 @@ func _refresh_hud() -> void:
 	(hud["day"] as Label).text = str(clock.day)
 	(hud["phase"] as Label).text = _phase_label(clock.phase())
 
-	var fire: Object = game.call("service", "fire")
+	var fire: Object = game.call("service", Services.FIRE)
 	if fire != null:
 		(hud["fuel"] as Label).text = "%.1f / %.0f" % [
 			float(fire.call("fuel_of", "fire_main")),
@@ -286,7 +420,7 @@ func _refresh_hud() -> void:
 		]
 		(hud["radius"] as Label).text = "%.1f 米" % float(fire.call("radius_of", "fire_main"))
 
-	var eco: Object = game.call("service", "economy")
+	var eco: Object = game.call("service", Services.ECONOMY)
 	if eco != null:
 		(hud["guishi"] as Label).text = "%.0f" % float(eco.call("get_guishi"))
 		(hud["trap"] as Label).text = "%s（耐久 %d）" % [
@@ -297,6 +431,27 @@ func _refresh_hud() -> void:
 		(hud["btn_throw"] as Button).disabled = str(eco.call("state")) != "idle"
 		(hud["btn_reel"] as Button).disabled = str(eco.call("state")) != "sprung"
 		(hud["btn_finish"] as Button).disabled = str(eco.call("state")) != "reeled"
+
+	var waves: Object = game.call("service", Services.WAVES)
+	if waves != null:
+		if bool(waves.call("is_active")):
+			(hud["wave"] as Label).text = "第 %d 夜（待出 %d/%d）" % [
+				int(waves.call("current_wave")),
+				int(waves.call("pending_count")),
+				int(waves.call("total_count")),
+			]
+		else:
+			(hud["wave"] as Label).text = "平静"
+
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	if monsters != null:
+		(hud["monsters"] as Label).text = "%d 只" % int(monsters.call("count"))
+
+	var player: Object = game.call("service", Services.PLAYER)
+	if player != null:
+		var safe := bool(player.call("is_safe"))
+		(hud["player"] as Label).text = "在光圈内" if safe else "在圈外！"
+		(hud["player"] as Label).modulate = Color(1, 1, 1) if safe else Color(1.0, 0.45, 0.4)
 
 
 func _phase_label(phase: String) -> String:
@@ -323,34 +478,73 @@ func _state_label(state: String) -> String:
 	return state
 
 
-# ---------- 按钮 ----------
+# ---------- 输入与按钮 ----------
+
+func _on_click_move(p: Vector3) -> void:
+	var player: Object = game.call("service", Services.PLAYER)
+	if player == null:
+		return
+	player.call("move_to", _clamp_to_map(p))
+
+
+func _on_click_throw(p: Vector3) -> void:
+	var player: Object = game.call("service", Services.PLAYER)
+	if player == null:
+		return
+	var from: Vector3 = player.call("position")
+	_throw_trap(from, _clamp_to_map(p))
+
 
 func _on_add_fuel() -> void:
-	var eco: Object = game.call("service", "economy")
-	var fire: Object = game.call("service", "fire")
+	var eco: Object = game.call("service", Services.ECONOMY)
+	var fire: Object = game.call("service", Services.FIRE)
 	if eco == null or fire == null:
 		return
 	if bool(eco.call("spend", 1.0)):
 		fire.call("add_fuel", "fire_main", 10.0)
+		_set_hint("投入 1 诡石，燃料 +10")
+	else:
+		_set_hint("诡石不够了")
 
 
+## 按钮抛夹：从角色位置朝"远离诡火"的方向抛到圈外。
 func _on_throw_trap() -> void:
-	var eco: Object = game.call("service", "economy")
-	var fire: Object = game.call("service", "fire")
-	if eco == null or fire == null:
+	var player: Object = game.call("service", Services.PLAYER)
+	var fire: Object = game.call("service", Services.FIRE)
+	if player == null or fire == null:
 		return
-	var from: Vector3 = fire.call("pos_of", "fire_main")
-	# 往圈外 7 米抛（1 级半径 5）
-	eco.call("throw_trap", from, from + Vector3(7, 0, 0))
+	var from: Vector3 = player.call("position")
+	var center: Vector3 = fire.call("pos_of", "fire_main")
+	var radius := float(fire.call("radius_of", "fire_main"))
+	var offset := Vector3(from.x - center.x, 0.0, from.z - center.z)
+	var d := offset.length()
+	var out := Vector3(1, 0, 0)
+	if d > 0.01:
+		out = offset / d
+	# 抛到刚好出圈（留 1 米余量），受最大抛掷距离 8 米限制
+	var need := radius + 1.0 - d
+	var dist := clampf(need, 1.0, 8.0)
+	_throw_trap(from, from + out * dist)
+
+
+func _throw_trap(from: Vector3, to: Vector3) -> void:
+	var eco: Object = game.call("service", Services.ECONOMY)
+	if eco == null:
+		return
+	var ok := bool(eco.call("throw_trap", from, to))
+	if ok:
+		_set_hint("夹子抛出去了，等咬钩")
+	else:
+		_set_hint("抛不了：人要在光圈内、落点在圈外、距离 1~8 米")
 
 
 func _on_reel() -> void:
-	var eco: Object = game.call("service", "economy")
-	if eco != null:
-		eco.call("reel")
+	var eco: Object = game.call("service", Services.ECONOMY)
+	if eco != null and bool(eco.call("reel")):
+		_set_hint("往回拉……")
 
 
 func _on_finish() -> void:
-	var eco: Object = game.call("service", "economy")
-	if eco != null:
-		eco.call("finish")
+	var eco: Object = game.call("service", Services.ECONOMY)
+	if eco != null and not bool(eco.call("finish")):
+		_set_hint("还没拖进光圈，补不了刀")
