@@ -647,7 +647,8 @@ func _build_hud() -> void:
 	vbox.add_child(sep)
 
 	hud["btn_fuel"] = _add_button(vbox, "投入诡石 +10", _on_add_fuel)
-	hud["btn_throw"] = _add_button(vbox, "抛捕兽夹", _on_throw_trap)
+	hud["btn_throw"] = _add_button(vbox, "抛捕兽夹（免费）", _on_throw_trap)
+	hud["btn_replace_trap"] = _add_button(vbox, "换新夹子（免费）", _on_replace_trap)
 	hud["btn_reel"] = _add_button(vbox, "拉回", _on_reel)
 	hud["btn_finish"] = _add_button(vbox, "补刀刨尸", _on_finish)
 	hud["btn_item"] = _add_button(vbox, "装备/使用异宝", _on_use_item)
@@ -846,7 +847,7 @@ func _refresh_hud() -> void:
 	var eco: Object = game.call("service", Services.ECONOMY)
 	if eco != null:
 		(hud["guishi"] as Label).text = "%.0f" % float(eco.call("get_guishi"))
-		(hud["trap"] as Label).text = "%s（耐久 %d）" % [
+		(hud["trap"] as Label).text = "%s（免费·耐久 %d）" % [
 			_state_label(str(eco.call("state"))),
 			int(eco.call("durability")),
 		]
@@ -1291,6 +1292,16 @@ func _on_add_fuel() -> void:
 		_set_hint("投入 1 诡石，燃料 +10")
 	else:
 		_set_hint("诡石不够了")
+
+
+## 免费换新捕兽夹：只在 idle 时能换（用完的夹子本来就会自动换，这里给玩家主动权）
+func _on_replace_trap() -> void:
+	var eco: Object = game.call("service", Services.ECONOMY)
+	if eco == null or str(eco.call("state")) != "idle":
+		_set_hint("先收好当前夹子再换新")
+		return
+	eco.call("replace")
+	_set_hint("换好了新夹子（免费）")
 
 
 ## 按钮抛夹：从角色位置朝"远离诡火"的方向抛到圈外。

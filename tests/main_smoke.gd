@@ -201,7 +201,7 @@ func _build_ui_checks() -> void:
 	print("=== 主场景：建造交互 ===")
 	var build: Object = game.call("service", Services.BUILD)
 	var eco: Object = game.call("service", Services.ECONOMY)
-	# 抛夹已先花掉 3 点，这里先补足预算；结束时回到入口余额，
+	# 建造测试要花诡石，先补足预算；结束时回到入口余额，
 	# 否则后面捕兽夹净收益的基线（_guishi_before_trap）会被带偏。
 	var baseline := float(eco.call("get_guishi"))
 	eco.call("add", 100.0)
@@ -343,8 +343,8 @@ func _trap_flow() -> void:
 func _final_checks() -> void:
 	print("=== 主场景：捕兽夹走完一轮 ===")
 	check(_trap_finished, "抛夹 → 咬钩 → 拉回 → 补刀 全部完成")
-	# 基线在抛夹扣费之后记，所以这里只算补刀收益 +1（造价 3 已在基线里）
-	check(is_equal_approx(_net_trap, 1.0), "补刀刨尸收益 1 诡石（实际 %.0f）" % _net_trap)
+	# 基线在抛夹之后记；抛夹免费，所以这里算的就是补刀净收益 +1
+	check(is_equal_approx(_net_trap, 1.0), "免费抛夹后补刀净赚 1 诡石（实际 %.0f）" % _net_trap)
 
 	print("=== 主场景：整夜诡潮 ===")
 	check(_wave_started >= 1, "入夜开了波（%d 次）" % _wave_started)

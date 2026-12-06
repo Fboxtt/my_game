@@ -211,9 +211,9 @@ func _test_survival_loop() -> void:
 		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
 	})
 	var start_guishi := float(eco.call("get_guishi"))
-	var cost := 3.0
+	var cost := 0.0
 	var cycles := 0
-	# 抛夹 3 次：每次花 3 赚 1，净亏 2 —— 验证"单靠捕兽夹入不敷出"这个数值事实
+	# 抛夹 3 次：免费工具每次赚 1 —— 验证"免费捕获是正收益"这个数值事实
 	for i: int in 3:
 		var thrown := bool(eco.call("throw_trap", Vector3.ZERO, Vector3(7, 0, 0)))
 		if not thrown:
@@ -231,15 +231,18 @@ func _test_survival_loop() -> void:
 	var end_guishi := float(eco.call("get_guishi"))
 	var net := end_guishi - start_guishi
 	print("    起始 %.0f 诡石，结束 %.0f，净变化 %.0f" % [start_guishi, end_guishi, net])
-	check(is_equal_approx(net, -6.0), "3 次循环净亏 6（每次 -3 +1）")
+	check(is_equal_approx(net, 3.0), "3 次循环净赚 3（免费抛夹，每次 +1）")
 	check(int(eco.call("durability")) == 2, "耐久 5→2")
 
-	print("=== 数值事实：捕兽夹单靠自身入不敷出 ===")
-	# 猴头鬼 1 诡石，夹子造价 3 —— 捕兽夹不是赚钱手段，只是"以小博大"的机会。
-	# 真正的收入要靠箭塔击杀和更高阶诡物。这条记录下来避免以后误调数值。
+	print("=== 数值事实：捕兽夹是免费的普通人力机械 ===")
+	# 小说设定：捕兽夹与地刺是人力机械，不消耗诡石；箭塔等高级设备才要供能。
+	# 免费工具收益低（猴头鬼 1），高级诡物才是主要收入来源。记录下来避免误调。
 	var monkey: Dictionary = data().call("monster", "monkey_ghost")
 	var reward := float(monkey.get("guishi", 0.0))
-	check(reward < cost, "猴头鬼收益（%.0f）低于夹子造价（%.0f）" % [reward, cost])
+	check(is_equal_approx(cost, 0.0), "捕兽夹造价为 0")
+	check(reward > 0.0, "免费捕获仍有正收益（猴头鬼 %.0f）" % reward)
+	var trap_cfg: Dictionary = data().call("cfg", "economy").get("trap", {})
+	check(is_equal_approx(float(trap_cfg.get("cost", -1.0)), 0.0), "配置里 trap.cost 为 0")
 
 	print("=== 诡火长期运行：烧完不会崩 ===")
 	var game2 := make_game_basic()

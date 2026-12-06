@@ -17,7 +17,8 @@
 
 ## 关键规则
 
-- 放置与升级都按 `data/buildings/*.json` 的 `cost` 扣诡石，走 `economy.spend()`；失败不扣钱不发事件。
+- 放置与升级按 `data/buildings/*.json` 的 `cost` 扣诡石，走 `economy.spend()`；失败不扣钱不发事件。
+  **地刺是免费人力机械**（1/2 级 cost 均为 0），只有诡火、箭塔、农田这类设施才消耗诡石。
 - `building.placed` 载荷 `{id, defId, pos, level}`；`building.upgraded` 载荷 `{id, defId, level}`。
 - 升级流程：扣钱 → `perk.offered` → `choose_perk()` → 应用等级与效果 → `perk.chosen` + `building.upgraded`。
 - 词条定义在 `data/config/perks.json`，代码只认 `*Mul` / `*Add` 后缀，不为单个词条写 if-else。

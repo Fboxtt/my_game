@@ -88,14 +88,13 @@ func _test_trap_cycle() -> void:
 
 	var safe := Vector3.ZERO
 	var outside := Vector3(7, 0, 0)
-	var cost := 3.0
 	var before := float(eco.call("get_guishi"))
 
-	# 抛夹
+	# 抛夹：免费，不扣诡石
 	var thrown := bool(trap.call("throw_trap", safe, outside))
 	check(thrown, "抛夹成功")
 	check(str(trap.call("state")) == "waiting", "状态 waiting")
-	check(is_equal_approx(float(eco.call("get_guishi")), before - cost), "抛夹扣 3 诡石")
+	check(is_equal_approx(float(eco.call("get_guishi")), before), "抛夹免费（普通人力机械）")
 
 	print("=== 捕兽夹：等待咬钩 ===")
 	check(not bool(trap.call("throw_trap", safe, outside)), "waiting 时不能再抛")
@@ -186,7 +185,7 @@ func _test_trap_timeout() -> void:
 	var override := {
 		"startGuishi": 100.0,
 		"trap": {
-			"cost": 3.0,
+			"cost": 0.0,
 			"durability": 5,
 			"minBiteDelay": 60.0,
 			"maxBiteDelay": 90.0,
@@ -211,11 +210,11 @@ func _test_trap_timeout() -> void:
 	check(reasons.has("timeout"), "发出 trap.expired(timeout)")
 	check(int(trap.call("durability")) == 5, "落空不损耐久")
 
-	print("=== 捕兽夹：余额不足 ===")
+	print("=== 捕兽夹：免费工具不看余额 ===")
 	var override2 := {
-		"startGuishi": 1.0,
+		"startGuishi": 0.0,
 		"trap": {
-			"cost": 3.0, "durability": 5,
+			"cost": 0.0, "durability": 5,
 			"minBiteDelay": 1.0, "maxBiteDelay": 2.0, "maxWait": 30.0,
 			"reelTime": 1.5, "minThrowDistance": 1.0, "maxThrowDistance": 8.0,
 		},
@@ -223,8 +222,8 @@ func _test_trap_timeout() -> void:
 	}
 	var game2 := _eco_game(override2)
 	var trap2: Object = game2.call("service", Services.TRAP)
-	check(not bool(trap2.call("throw_trap", Vector3.ZERO, Vector3(7, 0, 0))), "余额不足不能抛夹")
-	check(str(trap2.call("state")) == "idle", "状态仍为 idle")
+	check(bool(trap2.call("throw_trap", Vector3.ZERO, Vector3(7, 0, 0))), "0 诡石也能抛夹")
+	check(str(trap2.call("state")) == "waiting", "状态变为 waiting")
 
 
 func _test_trap_no_prey() -> void:
@@ -232,7 +231,7 @@ func _test_trap_no_prey() -> void:
 	var override := {
 		"startGuishi": 100.0,
 		"trap": {
-			"cost": 3.0, "durability": 5,
+			"cost": 0.0, "durability": 5,
 			"minBiteDelay": 1.0, "maxBiteDelay": 2.0, "maxWait": 30.0,
 			"reelTime": 1.5, "minThrowDistance": 1.0, "maxThrowDistance": 8.0,
 		},
@@ -267,6 +266,6 @@ func _test_trap_broke() -> void:
 	trap.call("reel")
 	game.call("step", 2.0)
 	trap.call("finish")
-	check(int(trap.call("durability")) == 0, "耐久归零")
 	check(expired.has("worn"), "耐久耗尽发出 trap.expired(worn)")
-	check(not bool(trap.call("throw_trap", safe, outside)), "耐久为 0 时不能抛夹")
+	check(int(trap.call("durability")) == 5, "夹子免费，坏了自动换新（耐久回到 5）")
+	check(bool(trap.call("throw_trap", safe, outside)), "换新后能立刻再抛")

@@ -6,12 +6,12 @@
   "levels": [
     {
       "level": 1,
-      "cost": 2,
+      "cost": 0,
       "stats": { "triggerRadius": 1.5, "damage": 6, "cooldown": 1.0 }
     },
     {
       "level": 2,
-      "cost": 6,
+      "cost": 0,
       "stats": { "triggerRadius": 2.0, "damage": 10, "cooldown": 0.8 }
     }
   ],

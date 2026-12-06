@@ -1,7 +1,7 @@
 {
   "startGuishi": 10,
   "trap": {
-    "cost": 3,
+    "cost": 0,
     "durability": 5,
     "minBiteDelay": 6,
     "maxBiteDelay": 14,
