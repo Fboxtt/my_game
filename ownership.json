@@ -6,6 +6,7 @@
   "branchPrefix": "agent/",
   "owners": {
     "integration": ["**"],
+    "arch": ["docs/**", "ownership.json"],
     "fire": ["modules/fire/**"],
     "daynight": ["modules/daynight/**"],
     "economy": ["modules/economy/**"],
@@ -83,10 +84,15 @@
     "boss": "boss"
   },
   "commits": {
-    "pattern": "^(module|global|fix|data|asset)\\(([a-z0-9_-]+)\\): .{4,}$",
+    "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",
     "types": {
       "module": {
         "meaning": "模块修改：新增或调整自己模块的功能",
+        "scopeMustBeOwner": true,
+        "onlyOwner": null
+      },
+      "plan": {
+        "meaning": "规划文档：只改 docs/ 下的规划与清单（不改代码、不改数据）",
         "scopeMustBeOwner": true,
         "onlyOwner": null
       },
