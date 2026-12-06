@@ -38,6 +38,7 @@
   `building.placed` / `building.upgraded` / `building.removed`
 - 数据：`data/buildings/fire.json`（等级与 stats 结构）、`data/buildings/arrow_tower.json`
 - 小说设定：`worldbook/05-建造与基地.md`（建筑表、升级树）
+- **设计定稿**：`docs/BUILDING_UPGRADE.md`（升级树数值、词条作用域、形态变化、放置拆除规则）
 - 已有实现参考：`modules/fire/fire.gd` 的 `_on_building_placed` 与 `upgrade()`
 
 ## 建议的服务接口
@@ -67,6 +68,10 @@
 3. **扣钱走 `economy` 服务的 `spend()`**，余额不足返回 false 且不扣款。
 4. **建筑 id 要唯一**，建议 `"b%d"` 自增。
 5. **放置失败不扣钱、不发事件。**
+6. **升级先不扣钱**：发起升级 → 进入 pending 状态 → 玩家选完词条才扣钱并生效。
+   理由见 `docs/BUILDING_UPGRADE.md` 第 2.1 节（否则玩家取消升级会丢钱）。
+7. **拆除返还 50%**（按当前等级总造价算）——不是 100%，防止"拆了重建"刷词条重随。
+8. **`walkable` 字段要接入放置校验**：现在 `site37.json` 标了 `walkable` 但没人读。
 
 ## 验收
 

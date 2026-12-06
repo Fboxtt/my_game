@@ -6,6 +6,7 @@
 > 精度档位见 `docs/ART_ASSETS.md`；屏幕占比、相机与光照约束也在那份文档里。
 > **诡物怎么打、多大、掉什么**见 [`docs/MONSTER_DESIGN.md`](MONSTER_DESIGN.md)。
 > **物品的分类、机制、鉴定、物品栏**见 [`docs/ITEMS_DESIGN.md`](ITEMS_DESIGN.md)。
+> **建筑升级树、词条、形态变化**见 [`docs/BUILDING_UPGRADE.md`](BUILDING_UPGRADE.md)。
 > **地图上会发生什么事件**见 [`docs/MAP_EVENTS.md`](MAP_EVENTS.md)。
 > **风格**（暗黑写实配色、材质、AI 生成提示词）见 [`docs/ART_STYLE.md`](ART_STYLE.md)。
 > **面数上限以 [`docs/PERF_BUDGET.md`](PERF_BUDGET.md) 为准**（同屏 100 模型、4060 跑 60 帧、
@@ -550,8 +551,11 @@ assets/cursors/<资产ID>.png               鼠标光标（2D，尺寸按实际�
 
 ## 9. 统计与制作顺序
 
-**模型总数**：**112 个资产 ID** —— 建筑 34、诡物 17、物品 24、人物 7（玩家 1 + NPC 6）、
+**模型总数**：**113 个资产 ID** —— 建筑 35、诡物 17、物品 24、人物 7（玩家 1 + NPC 6）、
 地块 7（3 类 + 2 个变体 + 2 个事件地块）、特效与飞行物 20（飞行物 12 + 纯特效 8）。
+
+**建筑的 35 个里有 21 个是升级形态 / 拼接件**：`_lv2` / `_lv3` 等级形态、
+`_corner` / `_gate` 城墙拼接件、`_stage2` / `_stage3` 农田作物阶段。
 
 **飞行物里只有 `fx_pickup_text` 是 2D**（屏幕空间飘字），其余 11 个弹道一律 3D 模型 —— 判定依据见 6.3 节。
 

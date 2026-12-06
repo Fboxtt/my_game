@@ -427,6 +427,7 @@ data/config/equipment.json     装备槽定义与属性加成表
 | `docs/ART_ASSET_LIST.md` | 物品的资产 ID、档位、摆放位置 |
 | `docs/UI_STANDARDS.md` | 物品栏 / 鉴定 / 商店面板、品质色 |
 | `docs/MONSTER_DESIGN.md` | 掉落表（哪种诡物掉什么） |
+| `docs/BUILDING_UPGRADE.md` | **建筑升级**：蓝图解锁建筑、避天诡器官嵌入建筑 |
 | `docs/MAP_EVENTS.md` | 矿脉、尸堆、商队等物品相关事件 |
 | `worldbook/06-资源与物品.md` | 设定原文 |
 

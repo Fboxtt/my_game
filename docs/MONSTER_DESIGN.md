@@ -293,6 +293,7 @@
 | `docs/PERF_BUDGET.md` | 面数预算（按 tier 定档） |
 | `docs/MAP_EVENTS.md` | 地图事件（诡潮是事件之一） |
 | `docs/ITEMS_DESIGN.md` | **物品**：掉落物的机制、鉴定、物品栏 |
+| `docs/BUILDING_UPGRADE.md` | **建筑升级**：冲墙诡攻击的城墙、箭塔等级 |
 | `worldbook/07-敌人与生态.md` | 设定原文 |
 
 > **数值冲突时以 `data/monsters/*.json` 为准**——本文是设计稿，JSON 是运行时数据。

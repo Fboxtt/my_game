@@ -4,7 +4,8 @@
 > 配套：`docs/ART_ASSETS.md`（精度档位）、`docs/ART_ASSET_LIST.md`（模型清单与骨架碰撞）、
 > `docs/PERF_BUDGET.md`（面数预算与骨骼 LOD）、`docs/QUALITY_SETTINGS.md`（画质与 LOD 切换）、
 > `docs/UI_STANDARDS.md`（UI 视觉标准）、`docs/MONSTER_DESIGN.md`（诡物机制与体型）、
-> `docs/MAP_EVENTS.md`（地图事件）、`docs/ITEMS_DESIGN.md`（物品机制与鉴定）。
+> `docs/MAP_EVENTS.md`（地图事件）、`docs/ITEMS_DESIGN.md`（物品机制与鉴定）、
+> `docs/BUILDING_UPGRADE.md`（建筑升级树与词条）。
 >
 > 回答四个问题：
 > **模型长什么样**（风格与配色）、**用什么材质**、**怎么动**（骨架 vs 变换）、
