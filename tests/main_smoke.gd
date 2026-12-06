@@ -128,6 +128,70 @@ func _input_checks() -> void:
 	var eco: Object = game.call("service", Services.ECONOMY)
 	check(str(eco.call("state")) == "waiting", "右键抛夹成功")
 
+	_build_ui_checks()
+
+
+## 走一遍主场景的建造交互：按钮 → 放置模式 → 落点 → 升级/拆除。
+func _build_ui_checks() -> void:
+	print("=== 主场景：建造交互 ===")
+	var build: Object = game.call("service", Services.BUILD)
+	var eco: Object = game.call("service", Services.ECONOMY)
+	# 抛夹已先花掉 3 点，这里先补足预算；结束时回到入口余额，
+	# 否则后面捕兽夹净收益的基线（_guishi_before_trap）会被带偏。
+	var baseline := float(eco.call("get_guishi"))
+	eco.call("add", 100.0)
+	var guishi_before := float(eco.call("get_guishi"))
+	var count_before: int = (build.call("ids") as Array).size()
+
+	main.call("_start_place", "arrow_tower")
+	check(str(main.get("_place_def")) == "arrow_tower", "建造按钮进入放置模式")
+	check(main.get("_place_preview") != null, "放置模式有地面预览圈")
+
+	main.call("_try_place", Vector3(3, 0, -3))
+	var tid := ""
+	for id: Variant in build.call("ids"):
+		if str(build.call("def_of", str(id))) == "arrow_tower":
+			tid = str(id)
+	check(not tid.is_empty(), "左键落点后箭塔出现")
+	check((build.call("ids") as Array).size() == count_before + 1, "建筑数量 +1")
+	check(is_equal_approx(float(eco.call("get_guishi")), guishi_before - 10.0), "建造扣 10 诡石")
+	check((main.get("building_nodes") as Dictionary).has(tid), "箭塔模型已创建")
+	check(str(main.get("_place_def")).is_empty(), "建完自动退出放置模式")
+	check(main.get("_place_preview") == null, "退出放置模式后预览圈清掉")
+
+	# 同位置再放：校验失败、不扣钱、仍留在放置模式
+	main.call("_start_place", "arrow_tower")
+	var g2 := float(eco.call("get_guishi"))
+	main.call("_try_place", Vector3(3, 0, -3))
+	check((build.call("ids") as Array).size() == count_before + 1, "重叠位置建不了")
+	check(is_equal_approx(float(eco.call("get_guishi")), g2), "建造失败不扣钱")
+	check(str(main.get("_place_def")) == "arrow_tower", "失败后仍在放置模式可重试")
+	main.call("_cancel_place")
+	check(str(main.get("_place_def")).is_empty(), "右键/Esc 能取消放置")
+
+	# 升级：扣钱 → 弹三选一 → 选完才升级
+	main.call("_on_upgrade_building", tid)
+	check(int(build.call("level_of", tid)) == 1, "选词条前等级不变")
+	var pending: Dictionary = build.call("pending_perks")
+	check(pending.has(tid), "升级弹出三选一")
+	if pending.has(tid):
+		var options: Array = pending[tid]["options"]
+		build.call("choose_perk", str((options[0] as Dictionary).get("id", "")))
+	check(int(build.call("level_of", tid)) == 2, "选完词条后升到 2 级")
+
+	# 拆除：服务与表现层一起移除
+	main.call("_on_remove_building", tid)
+	check(not (build.call("ids") as Array).has(tid), "拆除后建筑移除")
+	check(not (main.get("building_nodes") as Dictionary).has(tid), "拆除后模型移除")
+
+	# 账目复原到入口余额，别影响后面捕兽夹的净收益断言
+	var current := float(eco.call("get_guishi"))
+	if current > baseline:
+		eco.call("spend", current - baseline)
+	elif current < baseline:
+		eco.call("add", baseline - current)
+	check(is_equal_approx(float(eco.call("get_guishi")), baseline), "建造测试账目复原")
+
 
 ## 入夜前续命：点两次"投入诡石"。
 func _refuel_checks() -> void:

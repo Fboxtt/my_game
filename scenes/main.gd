@@ -13,6 +13,8 @@ extends Node3D
 ##   - 鼠标左键点地面：角色走过去
 ##   - 鼠标右键点地面：朝那一点抛捕兽夹（要求人在光圈内、落点在圈外、距离 1~8 米）
 ##   - 左上面板按钮：投入诡石续命、抛夹、拉回、补刀
+##   - 左上面板"建造"按钮：进入放置模式，左键点地面落建筑，右键/Esc 取消；
+##     下方建筑列表可对每座建筑升级（弹三选一）或拆除
 
 const MAP_ID := "site37"
 
@@ -38,6 +40,15 @@ var hud: Dictionary = {}
 var settlement: Dictionary = {}
 ## 面板底部的一行提示（操作结果）
 var _hint: Label
+
+## 建造交互状态
+## 当前放置的建筑 defId（arrow_tower / spike），为空表示普通操作模式
+var _place_def: String = ""
+## 放置预览：地面光圈（绿=可放，红=不可放）
+var _place_preview: MeshInstance3D = null
+## 建筑列表签名，避免每帧重建按钮导致点击丢失
+var _buildings_signature: String = ""
+var building_rows: Dictionary = {}  # 建筑 id -> 行控件
 
 
 func _ready() -> void:
@@ -123,6 +134,7 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	_update_lighting()
 	_refresh_hud()
+	_update_place_preview()
 	actors.sync(
 		game.call("service", Services.MONSTERS),
 		game.call("service", Services.PLAYER),
@@ -131,10 +143,24 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key: InputEventKey = event
+		if key.pressed and key.keycode == KEY_ESCAPE and not _place_def.is_empty():
+			_cancel_place()
+			return
 	if not (event is InputEventMouseButton):
 		return
 	var mb: InputEventMouseButton = event
 	if not mb.pressed:
+		return
+	# 放置模式优先消费左右键：左键落地，右键取消（不抛夹）
+	if not _place_def.is_empty():
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			_cancel_place()
+			return
+		var place_hit: Variant = _pick_ground(mb.position)
+		if place_hit != null and mb.button_index == MOUSE_BUTTON_LEFT:
+			_try_place(place_hit)
 		return
 	var hit: Variant = _pick_ground(mb.position)
 	if hit == null:
@@ -351,6 +377,11 @@ func _clear_presentation() -> void:
 			if obj != null and is_instance_valid(obj):
 				(obj as Node).queue_free()
 	fire_nodes.clear()
+	# 建造交互状态也随重开复位，否则会残留放置模式/旧按钮
+	_place_def = ""
+	_clear_preview()
+	_buildings_signature = ""
+	building_rows.clear()
 	if actors != null:
 		actors.call("clear")
 	var trap_node := get_node_or_null("TrapPrey")
@@ -505,6 +536,21 @@ func _build_hud() -> void:
 	var sep2 := HSeparator.new()
 	vbox.add_child(sep2)
 
+	# 建造：按钮进入放置模式，下面的列表逐座管理升级/拆除
+	hud["btn_build_tower"] = _add_button(
+		vbox, "建造箭塔（%d）" % int(_def_cost("arrow_tower")),
+		func() -> void: _start_place("arrow_tower")
+	)
+	hud["btn_build_spike"] = _add_button(
+		vbox, "建造地刺（%d）" % int(_def_cost("spike")),
+		func() -> void: _start_place("spike")
+	)
+	hud["buildings_box"] = VBoxContainer.new()
+	vbox.add_child(hud["buildings_box"])
+
+	var sep3 := HSeparator.new()
+	vbox.add_child(sep3)
+
 	hud["perk_box"] = VBoxContainer.new()
 	var perk_box: VBoxContainer = hud["perk_box"]
 	perk_box.visible = false
@@ -626,6 +672,12 @@ func _refresh_hud() -> void:
 			float(player.call("hp")), float(player.call("max_hp")),
 		]
 
+	# 建造按钮：放置模式中锁住，游戏结束后也不能再建
+	var can_build := bool(game.get("running")) and _place_def.is_empty()
+	(hud["btn_build_tower"] as Button).disabled = not can_build
+	(hud["btn_build_spike"] as Button).disabled = not can_build
+	_refresh_building_list()
+
 
 func _phase_label(phase: String) -> String:
 	match phase:
@@ -649,6 +701,164 @@ func _state_label(state: String) -> String:
 		"reeled":
 			return "拉回中"
 	return state
+
+
+# ---------- 建造交互 ----------
+
+func _def_of_building(def_id: String) -> Dictionary:
+	return game.data().call("building", def_id)
+
+
+func _def_name(def_id: String) -> String:
+	return str(_def_of_building(def_id).get("name", def_id))
+
+
+func _def_cost(def_id: String) -> float:
+	var levels: Array = _def_of_building(def_id).get("levels", [])
+	if levels.is_empty():
+		return 0.0
+	return float((levels[0] as Dictionary).get("cost", 0.0))
+
+
+func _def_max_level(def_id: String) -> int:
+	return maxi(1, (_def_of_building(def_id).get("levels", []) as Array).size())
+
+
+## 点"建造"按钮：进入放置模式并创建地面预览光圈。
+func _start_place(def_id: String) -> void:
+	if not bool(game.get("running")):
+		return
+	if _def_of_building(def_id).is_empty():
+		return
+	_place_def = def_id
+	_clear_preview()
+	_place_preview = SceneBuilder.create_fire_ring(Color(0.3, 1.0, 0.45))
+	_place_preview.name = "PlacePreview"
+	_place_preview.scale = Vector3(1.2, 0.05, 1.2)
+	add_child(_place_preview)
+	_set_hint("放置%s：左键点地面确认，右键/Esc 取消" % _def_name(def_id))
+	_update_place_preview()
+
+
+func _cancel_place() -> void:
+	if _place_def.is_empty():
+		return
+	_place_def = ""
+	_clear_preview()
+	_set_hint("左键点地面移动，右键点地面抛夹")
+
+
+func _clear_preview() -> void:
+	if _place_preview != null and is_instance_valid(_place_preview):
+		_place_preview.queue_free()
+	_place_preview = null
+
+
+## 预览跟着鼠标走，绿=可放，红=不可放。
+func _update_place_preview() -> void:
+	if _place_preview == null or _place_def.is_empty():
+		return
+	var hit: Variant = _pick_ground(get_viewport().get_mouse_position())
+	if hit == null:
+		return
+	var pos := _clamp_to_map(hit)
+	_place_preview.position = pos + Vector3(0, 0.12, 0)
+	var build: Object = game.call("service", Services.BUILD)
+	var ok := build != null and bool(build.call("can_place", _place_def, pos, 1))
+	var color := Color(0.3, 1.0, 0.45) if ok else Color(1.0, 0.3, 0.3)
+	var mat: StandardMaterial3D = _place_preview.material_override as StandardMaterial3D
+	if mat != null:
+		mat.albedo_color = color
+		mat.emission = color
+
+
+## 放置模式下左键落点：服务端校验通过后建造，成功即退出放置模式。
+func _try_place(raw_pos: Vector3) -> void:
+	if _place_def.is_empty():
+		return
+	var build: Object = game.call("service", Services.BUILD)
+	if build == null:
+		return
+	var pos := _clamp_to_map(raw_pos)
+	if not bool(build.call("can_place", _place_def, pos, 1)):
+		_set_hint("这里放不下：格子被占/不可通行，或诡石不够")
+		return
+	var id := str(build.call("place", _place_def, pos, 1))
+	if id.is_empty():
+		_set_hint("建造失败")
+		return
+	var name := _def_name(_place_def)
+	_cancel_place()
+	_set_hint("建好%s（%s）" % [name, id])
+	_refresh_building_list()
+
+
+func _on_upgrade_building(building_id: String) -> void:
+	var build: Object = game.call("service", Services.BUILD)
+	if build == null:
+		return
+	var next := int(build.call("level_of", building_id)) + 1
+	if bool(build.call("upgrade", building_id, next)):
+		_set_hint("%s 升级：选一个词条" % _def_name(str(build.call("def_of", building_id))))
+	else:
+		_set_hint("升不了：诡石不够或已是满级")
+
+
+func _on_remove_building(building_id: String) -> void:
+	var build: Object = game.call("service", Services.BUILD)
+	if build != null and bool(build.call("remove", building_id)):
+		_set_hint("已拆除 %s" % building_id)
+		_refresh_building_list()
+
+
+## 只在建筑集合/等级/升级等待状态变化时重建列表。
+func _refresh_building_list() -> void:
+	if not hud.has("buildings_box"):
+		return
+	var build: Object = game.call("service", Services.BUILD)
+	if build == null:
+		return
+	var ids: Array = build.call("ids")
+	var pending: Dictionary = build.call("pending_perks")
+	var sig := ""
+	for id: Variant in ids:
+		var bid := str(id)
+		sig += "%s:%s:%d:%s," % [
+			bid, str(build.call("def_of", bid)), int(build.call("level_of", bid)),
+			"p" if pending.has(bid) else "-",
+		]
+	if sig == _buildings_signature:
+		return
+	_buildings_signature = sig
+	var box: VBoxContainer = hud["buildings_box"]
+	for child: Node in box.get_children():
+		child.queue_free()
+	building_rows.clear()
+	for id: Variant in ids:
+		var bid := str(id)
+		var def_id := str(build.call("def_of", bid))
+		var level := int(build.call("level_of", bid))
+		var row := HBoxContainer.new()
+
+		var label := Label.new()
+		label.text = "%s Lv%d" % [_def_name(def_id), level]
+		label.custom_minimum_size = Vector2(96, 0)
+		row.add_child(label)
+
+		var up := Button.new()
+		var full := level >= _def_max_level(def_id)
+		up.text = "满级" if full else "升级"
+		up.disabled = full or pending.has(bid) or not bool(game.get("running"))
+		up.pressed.connect(func() -> void: _on_upgrade_building(bid))
+		row.add_child(up)
+
+		var rm := Button.new()
+		rm.text = "拆除"
+		rm.pressed.connect(func() -> void: _on_remove_building(bid))
+		row.add_child(rm)
+
+		box.add_child(row)
+		building_rows[bid] = {"row": row, "label": label, "upgrade": up, "remove": rm}
 
 
 # ---------- 输入与按钮 ----------
