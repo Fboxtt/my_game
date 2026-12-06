@@ -185,6 +185,7 @@
 | `charge` / `ranged` / `split` / `boss` | 各机制自己的参数块 |
 | `drops` | 掉落表（物品 ID + 数量 / 概率） |
 | `minDay` | 最早出现天数，波次生成器据此筛选 |
+| `activity` | **时间周期**（来自 `EXTENDED_MECHANICS.md` 3.3）：`period`（night/day/dusk/any）、`frequency`（每几天一次）、`windowStart`/`windowEnd`（占夜长比例） |
 
 **兼容性**：`hp` / `speed` / `flying` / `altitude` / `guishi` / `tags` 全部保留，
 现有 `monkey_ghost` 和 `flesh_worm` 的 JSON **不用改**（新字段都是可选的，
@@ -275,6 +276,7 @@
 
 | 事件 | 载荷 | 用途 |
 |---|---|---|
+| `monster.killed`（**要扩充**） | 现有 `id`,`kind`,`pos`,`guishi` **+ 新增 `method`** | **`method` = `burn` / `arrow` / `blast`**——区分击杀方式。<br>**这是血雾血浆机制的前提**（`EXTENDED_MECHANICS.md` 3.2）：<br>`blast` 击杀不留尸体、产生血雾血浆 |
 | `monster.attacked` | `id`, `kind`, `target`, `damage` | 渲染层播攻击动画、音效 |
 | `monster.exploded` | `id`, `kind`, `pos`, `radius` | 自爆特效 |
 | `monster.split` | `parentId`, `childIds` | 分裂特效 |
@@ -293,6 +295,7 @@
 | `docs/PERF_BUDGET.md` | 面数预算（按 tier 定档） |
 | `docs/MAP_EVENTS.md` | 地图事件（诡潮是事件之一） |
 | `docs/ITEMS_DESIGN.md` | **物品**：掉落物的机制、鉴定、物品栏 |
+| `docs/EXTENDED_MECHANICS.md` | **扩展机制**：时间周期、击杀方式分支（血雾血浆） |
 | `docs/BUILDING_UPGRADE.md` | **建筑升级**：冲墙诡攻击的城墙、箭塔等级 |
 | `worldbook/07-敌人与生态.md` | 设定原文 |
 

@@ -6,6 +6,7 @@
 > `docs/UI_STANDARDS.md`（UI 视觉标准）、`docs/MONSTER_DESIGN.md`（诡物机制与体型）、
 > `docs/MAP_EVENTS.md`（地图事件）、`docs/ITEMS_DESIGN.md`（物品机制与鉴定）、
 > `docs/BUILDING_UPGRADE.md`（建筑升级树与词条）。
+> `docs/EXTENDED_MECHANICS.md`（扩展机制：双燃料视野、血雾血浆）。
 >
 > 回答四个问题：
 > **模型长什么样**（风格与配色）、**用什么材质**、**怎么动**（骨架 vs 变换）、
