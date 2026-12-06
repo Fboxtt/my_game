@@ -1,0 +1,14 @@
+{
+  "corpseChance": 1.0,
+  "rewards": {
+    "guishi": 60.0,
+    "item": 25.0,
+    "blueprint": 15.0
+  },
+  "guishiMin": 2,
+  "guishiMax": 6,
+  "itemPool": ["ghost_skin", "guishi_shard", "mushroom_seed"],
+  "blueprintPool": ["heaven_stone"],
+  "copperPipeRepairInterval": 15.0,
+  "copperPipeDefId": "copper_pipe"
+}

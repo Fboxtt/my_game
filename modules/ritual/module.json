@@ -1,0 +1,12 @@
+{
+  "id": "ritual",
+  "name": "祭塔与铜管",
+  "entry": "ritual.gd",
+  "order": 62,
+  "contract": "1.10",
+  "provides": ["ritual"],
+  "requires": ["economy", "items", "fire", "build"],
+  "emits": ["ritual.sacrificed", "ritual.repaired"],
+  "subscribes": ["monster.killed", "building.placed", "building.removed"],
+  "data": ["data/config/ritual.json"]
+}

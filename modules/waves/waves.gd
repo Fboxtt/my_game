@@ -159,6 +159,7 @@ func _on_night_started(payload: Dictionary) -> void:
 		"wave": wave, "count": total, "subWave": 1,
 		"subWaveCount": sub_total, "subCount": _sub_remaining,
 	})
+	_emit_landings()
 
 
 func _on_phase_changed(payload: Dictionary) -> void:
@@ -175,6 +176,33 @@ func _end_wave() -> void:
 	_rest_timer = 0.0
 	var survived := _any_fire_alive()
 	game.bus().call("emit", Events.WAVE_ENDED, {"wave": wave, "survived": survived})
+
+
+## 可用的登陆点（配置关闭时为空，回退到随机方向）。
+func _landing_points() -> Array:
+	if not bool(_cfg.get("landingEnabled", false)):
+		return []
+	var points: Array = _cfg.get("landingPoints", [])
+	var valid: Array = []
+	for value: Variant in points:
+		if value is Array and (value as Array).size() >= 3:
+			valid.append(value)
+	return valid
+
+
+## 诡潮登陆：入夜时预告本夜的登陆点，表现层可据此画警示圈。
+func _emit_landings() -> void:
+	if not bool(_cfg.get("landingEnabled", false)):
+		return
+	var points: Array = _cfg.get("landingPoints", [])
+	for value: Variant in points:
+		if not value is Array:
+			continue
+		var arr: Array = value
+		if arr.size() < 3:
+			continue
+		var pos := Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+		game.bus().call("emit", Events.WAVE_LANDING, {"pos": pos, "wave": wave})
 
 
 ## 第 n 夜放多少只：首夜 firstWaveCount，之后每夜 +countPerWave，封顶 maxCount。
@@ -210,10 +238,29 @@ func _spawn_one() -> bool:
 	var center: Vector3 = fire.call("pos_of", fire_id)
 	var radius := float(fire.call("radius_of", fire_id))
 	var margin := float(_cfg.get("spawnMargin", 2.0))
-	# 保证落点在光圈外：火越大，诡物从越远的地方来
-	var dist := maxf(float(_cfg.get("spawnDistance", 12.0)), radius + margin)
-	var angle: float = game.rng.range_f(0.0, TAU)
-	var pos := Vector3(center.x + cos(angle) * dist, 0.0, center.z + sin(angle) * dist)
+	var pos: Vector3
+	if _landing_points().is_empty():
+		# 老行为：圈外随机方向。火越大，诡物从越远的地方来。
+		var dist := maxf(float(_cfg.get("spawnDistance", 12.0)), radius + margin)
+		var angle: float = game.rng.range_f(0.0, TAU)
+		pos = Vector3(center.x + cos(angle) * dist, 0.0, center.z + sin(angle) * dist)
+	else:
+		# 完整版：从地图边缘登陆点涌来，方向固定，玩家可提前布防
+		var picked: Variant = game.rng.pick(_landing_points())
+		var arr: Array = picked
+		var jitter := float(_cfg.get("landingJitter", 3.0))
+		pos = Vector3(
+			float(arr[0]) + game.rng.range_f(-jitter, jitter), 0.0,
+			float(arr[2]) + game.rng.range_f(-jitter, jitter)
+		)
+		# 登陆点必须仍在光圈外，否则会被直接灼烧
+		var d := Vector2(pos.x - center.x, pos.z - center.z).length()
+		if d < radius + margin:
+			var out := Vector2(pos.x - center.x, pos.z - center.z)
+			if out.length() < 0.001:
+				out = Vector2.RIGHT
+			out = out.normalized() * (radius + margin)
+			pos = Vector3(center.x + out.x, 0.0, center.z + out.y)
 	pos = _clamp_to_map(pos)
 
 	var picked: Variant = game.rng.pick(kinds)

@@ -9,6 +9,7 @@ extends Module
 ## 对外能力（服务名见 core/services.gd）：
 ##   position / move_to / stop / is_moving / target_pos / is_safe / place
 ##   hp / max_hp / damage / is_dead / move_speed / get_asset_id / attack
+##   charm / is_charmed / charm_left（诡王魅惑：移动方向反转）
 ##
 ## 人物互动：建筑师肉体孱弱但能近战自卫——attack() 打贴身最近的诡物，
 ## 有冷却，伤害/范围/冷却都来自 data/config/player.json。
@@ -34,6 +35,9 @@ var _attack_range: float = 2.0
 var _attack_cooldown: float = 0.8
 var _attack_cd: float = 0.0
 
+## 诡王魅惑：持续时间内朝目标的反方向走（完整版 Boss 技能）
+var _charm_left: float = 0.0
+
 
 func _init() -> void:
 	module_name = Services.PLAYER
@@ -56,6 +60,7 @@ func setup(game: Object) -> void:
 
 func tick(dt: float) -> void:
 	_attack_cd = maxf(_attack_cd - dt, 0.0)
+	_charm_left = maxf(_charm_left - dt, 0.0)
 	if not moving or dead:
 		return
 	# 地形互动：踩进肉虫诡自爆留下的绿粘液会减速（小说设定）
@@ -73,8 +78,12 @@ func tick(dt: float) -> void:
 				break
 			waypoint = _path[_path_index]
 		var to := Vector3(waypoint.x - pos.x, 0.0, waypoint.z - pos.z)
+		# 魅惑：方向反转，且不会"走到"目标点——只能被推着远离
+		var charmed := _charm_left > 0.0
+		if charmed:
+			to = -to
 		var dist := to.length()
-		if dist <= remaining:
+		if not charmed and dist <= remaining:
 			pos = Vector3(waypoint.x, pos.y, waypoint.z)
 			remaining -= dist
 			if _path.is_empty():
@@ -149,6 +158,22 @@ func is_safe() -> bool:
 
 func move_speed() -> float:
 	return speed
+
+
+## 诡王魅惑：让角色在 duration 秒内反向移动。重复施加取较长时间。
+func charm(duration: float, _source: String = "boss") -> bool:
+	if dead or duration <= 0.0:
+		return false
+	_charm_left = maxf(_charm_left, duration)
+	return true
+
+
+func is_charmed() -> bool:
+	return _charm_left > 0.0
+
+
+func charm_left() -> float:
+	return _charm_left
 
 
 func get_asset_id() -> String:

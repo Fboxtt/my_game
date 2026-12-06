@@ -163,6 +163,29 @@ func repair_fire(fire_id: String) -> bool:
 	return true
 
 
+## 铜管自动修复：由 ritual 模块调用，免费但同样只修损坏态。
+## 与 repair_fire 的区别只是不走 economy.spend（铜管是已建成的基础设施）。
+func auto_repair(fire_id: String) -> bool:
+	if not fires.has(fire_id):
+		return false
+	var f: Dictionary = fires[fire_id]
+	if not bool(f["damaged"]):
+		return false
+	f["damaged"] = false
+	f["byPlayer"] = false
+	f["extinguishReason"] = ""
+	game.bus().call("emit", Events.FIRE_REPAIRED, {"fireId": fire_id, "cost": 0.0})
+	var capacity := float(f["capacity"])
+	var fuel := maxf(float(f["fuel"]), capacity * float(f["repairFuelRatio"]))
+	f["fuel"] = fuel
+	f["alive"] = fuel > 0.0
+	f["radius"] = float(f["fullRadius"]) * clampf(fuel / maxf(capacity, 0.0001), 0.0, 1.0)
+	_refresh_brightness(f)
+	game.bus().call("emit", Events.FIRE_FUEL_CHANGED, {"fireId": fire_id, "fuel": fuel, "capacity": capacity})
+	game.bus().call("emit", Events.FIRE_RADIUS_CHANGED, {"fireId": fire_id, "radius": float(f["radius"])})
+	return true
+
+
 ## 熄灭入口。敌对熄灭（诡物扑火 / 暴雨 / 诡王能量弹）带 reason 并进入损坏态；
 ## by_player=true 是战术主动熄火：不烧掉燃料、不损坏，随时可 relight。
 ## 已经灭掉的火不重复发事件。返回是否真的熄灭了。

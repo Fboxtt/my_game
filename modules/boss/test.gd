@@ -37,6 +37,7 @@ func _run() -> void:
 	_test_split()
 	_test_day_clear()
 	_test_bolt_fire()
+	_test_charm()
 
 
 func _test_spawn_nights() -> void:
@@ -145,3 +146,33 @@ func _test_bolt_fire() -> void:
 
 	print("=== 诡王：命中火台时玩家不掉血 ===")
 	check(int(player.get("damage_calls")) == 0, "能量弹打了火台，没打玩家")
+
+
+func _test_charm() -> void:
+	print("=== 诡王：魅惑弹 ===")
+	var cfg: Dictionary = TEST_CFG.duplicate()
+	cfg["charmChance"] = 1.0
+	cfg["charmDuration"] = 3.0
+	cfg["boltFireChance"] = 0.0
+	var monsters := FakeMonsters.new()
+	var player := FakePlayer.new()
+	var fire := FakeFire.new()
+	fire.add_fire("fire_main", Vector3.ZERO, 6.0)
+	var game := make_game(
+		[BossModule.new()],
+		{"monsters": monsters, "player": player, "fire": fire},
+		7, {"boss": cfg}
+	)
+	var charmed: Array = []
+	bus().call("on", Events.PLAYER_CHARMED, func(p: Dictionary) -> void: charmed.append(p))
+	_night(game, 2)
+	for i: int in range(40):
+		game.call("step", 0.1)
+	check(charmed.size() >= 1, "魅惑弹发出 player.charmed")
+	if charmed.size() > 0:
+		var p: Dictionary = charmed[0]
+		check(is_equal_approx(float(p.get("duration", 0.0)), 3.0), "事件带持续时间")
+		check(str(p.get("source", "")) == "boss_charm", "事件带来源")
+	check((player.get("charm_sources") as Array).has("boss_charm"), "对玩家施加了魅惑")
+	check(int(player.get("damage_calls")) == 0, "魅惑弹不扣血")
+

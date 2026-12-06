@@ -1,0 +1,35 @@
+{
+  "name": "站点同伴",
+  "npcs": [
+    {
+      "id": "hou",
+      "name": "瘸猴",
+      "giftItem": "mushroom_seed",
+      "giftAffinity": 1,
+      "recruitAt": 3,
+      "bonus": { "guishiMul": 0.15 },
+      "greeting": "你兜里那股蘑菇味……是猴头菇种子吧？我闻得出来。",
+      "line": "跟上，夜里我替你多捡几块诡石。"
+    },
+    {
+      "id": "wang_kui",
+      "name": "王奎",
+      "giftItem": "wenshanxiang",
+      "giftAffinity": 1,
+      "recruitAt": 5,
+      "bonus": { "damageMul": 0.2 },
+      "greeting": "站住。问天香这味道，我隔着半条街都认得。",
+      "line": "箭塔交给我，来多少诡物都给你钉回去。"
+    },
+    {
+      "id": "appraiser",
+      "name": "鉴定师",
+      "giftItem": "ghost_skin",
+      "giftAffinity": 1,
+      "recruitAt": 4,
+      "bonus": { "visibilityMul": 0.3 },
+      "greeting": "把那张诡皮摊开给我瞧瞧？品级这东西，我一眼就准。",
+      "line": "你背包里的东西我替你盯着，是宝是草都瞒不过我。"
+    }
+  ]
+}

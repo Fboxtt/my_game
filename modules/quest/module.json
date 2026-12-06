@@ -1,0 +1,12 @@
+{
+  "id": "quest",
+  "name": "任务节点",
+  "entry": "quest.gd",
+  "order": 63,
+  "contract": "1.10",
+  "provides": ["quest"],
+  "requires": ["economy", "waves", "monsters", "boss"],
+  "emits": ["quest.started", "quest.completed"],
+  "subscribes": ["monster.killed", "wave.ended", "boss.spawned", "day.started"],
+  "data": ["data/config/quests.json"]
+}

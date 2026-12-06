@@ -6,7 +6,7 @@
   "contract": "1.8",
   "provides": ["boss"],
   "requires": ["monsters", "player", "fire", "weather"],
-  "emits": ["boss.spawned", "boss.bolt", "boss.split"],
+  "emits": ["boss.spawned", "boss.bolt", "boss.split", "player.charmed"],
   "subscribes": ["night.started", "monster.killed", "phase.changed"],
   "data": ["data/config/boss.json", "data/monsters/ghost_king.json"]
 }

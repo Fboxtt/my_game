@@ -8,7 +8,8 @@
   "requires": ["fire", "monsters"],
   "emits": [
     "wave.started",
-    "wave.ended"
+    "wave.ended",
+    "wave.landing"
   ],
   "subscribes": [
     "night.started",

@@ -3,6 +3,7 @@ extends "res://tests/testkit.gd"
 
 func _run() -> void:
 	_test_register_and_initial()
+	_test_charm()
 	_test_move()
 	_test_no_overshoot()
 	_test_horizontal_only()
@@ -171,3 +172,22 @@ func _test_slime_slow() -> void:
 	game.call("step", 1.0)
 	var p: Vector3 = player.call("position")
 	check(is_equal_approx(p.x, 2.0), "粘液里速度减半：1 秒走 2 米（%.2f）" % p.x)
+
+
+func _test_charm() -> void:
+	print("=== 玩家：诡王魅惑反向移动 ===")
+	var game := _player_game()
+	var player: Object = game.call("service", Services.PLAYER)
+	check(not bool(player.call("is_charmed")), "初始未被魅惑")
+	check(not bool(player.call("charm", 0.0, "boss_charm")), "零时长魅惑无效")
+	player.call("move_to", Vector3(4, 0, 0))
+	check(bool(player.call("charm", 2.0, "boss_charm")), "施加魅惑成功")
+	check(bool(player.call("is_charmed")), "魅惑状态生效")
+	game.call("step", 0.1)
+	var p: Vector3 = player.call("position")
+	check(p.x < 0.0, "魅惑期间朝目标反方向走（%.2f）" % p.x)
+	check(bool(player.call("is_charmed")), "魅惑期间仍在状态里")
+	game.call("step", 2.1)
+	check(not bool(player.call("is_charmed")), "魅惑到期自动解除")
+	check(is_equal_approx(float(player.call("charm_left")), 0.0), "剩余时间为 0")
+

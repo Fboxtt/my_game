@@ -8,6 +8,8 @@ var dead: bool = false
 var _hp_val: float = 20.0
 var _max_hp_val: float = 20.0
 var damage_calls: int = 0
+var charm_left: float = 0.0
+var charm_sources: Array = []
 
 
 func position() -> Vector3:
@@ -52,3 +54,15 @@ func damage(amount: float, _source: String = "fake") -> bool:
 	if _hp_val <= 0.0:
 		dead = true
 	return true
+
+
+func charm(duration: float, source: String = "boss") -> bool:
+	if dead or duration <= 0.0:
+		return false
+	charm_left = maxf(charm_left, duration)
+	charm_sources.append(source)
+	return true
+
+
+func is_charmed() -> bool:
+	return charm_left > 0.0

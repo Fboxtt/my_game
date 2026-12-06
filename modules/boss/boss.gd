@@ -75,6 +75,18 @@ func tick(dt: float) -> void:
 		var dist := Vector2(ppos.x - pos.x, ppos.z - pos.z).length()
 		if dist > float(_cfg.get("boltRange", 30.0)):
 			continue
+		# 完整版：诡王魅惑弹——不扣血，但让角色反向跑一段时间
+		var charm_chance := clampf(float(_cfg.get("charmChance", 0.0)), 0.0, 1.0)
+		if charm_chance > 0.0 and game.rng.next() < charm_chance:
+			var duration := maxf(float(_cfg.get("charmDuration", 4.0)), 0.0)
+			if bool(player.call("charm", duration, "boss_charm")):
+				game.bus().call("emit", Events.PLAYER_CHARMED, {
+					"duration": duration, "source": "boss_charm",
+				})
+				game.bus().call("emit", Events.BOSS_BOLT, {
+					"id": id, "targetId": "player_charm", "pos": pos, "damage": 0.0,
+				})
+				continue
 		player.call("damage", damage, "boss_bolt")
 		game.bus().call("emit", Events.BOSS_BOLT, {
 			"id": id, "targetId": "player", "pos": pos, "damage": damage,

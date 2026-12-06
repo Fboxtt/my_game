@@ -1,0 +1,29 @@
+{
+  "stock": [
+    {"itemId": "mushroom_seed", "price": 2, "daily": 5},
+    {"itemId": "stone_vein_seed", "price": 3, "daily": 5},
+    {"itemId": "wenshanxiang", "price": 5, "daily": 3},
+    {"itemId": "snow_lotus", "price": 8, "daily": 2},
+    {"itemId": "ghost_skin", "price": 6, "daily": 4},
+    {"itemId": "ghost_eye", "price": 12, "daily": 2},
+    {"itemId": "mourning_lantern", "price": 15, "daily": 2},
+    {"itemId": "glass_doll", "price": 20, "daily": 1},
+    {"itemId": "heaven_stone", "price": 40, "daily": 1}
+  ],
+  "sellMultiplier": 0.5,
+  "appraiseCost": 1,
+  "reputationPerTrade": 1,
+  "discountPerRep": 0.01,
+  "maxDiscount": 0.2,
+  "grades": {
+    "mushroom_seed": "white",
+    "stone_vein_seed": "white",
+    "ghost_skin": "green",
+    "wenshanxiang": "green",
+    "snow_lotus": "blue",
+    "ghost_eye": "purple",
+    "mourning_lantern": "yellow",
+    "glass_doll": "red",
+    "heaven_stone": "rainbow"
+  }
+}

@@ -27,6 +27,8 @@ var _reeled := false
 var _trap_finished := false
 var _guishi_before_trap := 0.0
 var _net_trap := 0.0
+## 本轮招募的同伴带来的击杀加成，捕兽夹净收益要算进去
+var _companion_guishi_bonus: float = 0.0
 var _refueled := false
 ## 重开后的第二轮：不续命，验证失败结算
 var _over_reason: String = ""
@@ -175,6 +177,8 @@ func _view_checks() -> void:
 
 	# P2 主动熄火：按钮状态、渐灭、诱敌黑雾、免费重燃
 	_quench_checks()
+	# 完整版系统：坊市 / 同伴 / 祭塔 / 任务
+	_full_version_checks()
 
 	# 近战按钮与空格键
 	var attack_btn: Button = hud_label("btn_attack") as Button
@@ -232,6 +236,91 @@ func _quench_checks() -> void:
 	main.call("_refresh_hud")
 	check(relight_btn != null and relight_btn.disabled, "重燃后按钮再次禁用")
 	check(quench_btn != null and not quench_btn.disabled, "重燃后熄火按钮恢复可用")
+
+
+## 完整版批次：坊市买卖鉴定、NPC 赠礼招募、祭塔献祭、任务领奖的 UI 链路。
+func _full_version_checks() -> void:
+	print("=== 主场景：坊市 / 同伴 / 祭塔 / 任务 ===")
+	var eco: Object = game.call("service", Services.ECONOMY)
+	var market_svc: Object = game.call("service", Services.MARKET)
+	var npc_svc: Object = game.call("service", Services.NPC)
+	var ritual_svc: Object = game.call("service", Services.RITUAL)
+	var quest_svc: Object = game.call("service", Services.QUEST)
+	var items_svc: Object = game.call("service", Services.ITEMS)
+	check(market_svc != null and npc_svc != null, "装上了坊市与 NPC 模块")
+	check(ritual_svc != null and quest_svc != null, "装上了祭塔与任务模块")
+
+	var baseline := float(eco.call("get_guishi"))
+	for key: String in ["market", "npc", "ritual", "quest", "charm"]:
+		check(hud_label(key) != null, "HUD 有 %s 行" % key)
+	for key: String in ["btn_buy_seed", "btn_sell_item", "btn_appraise",
+			"btn_gift", "btn_recruit", "btn_sacrifice", "btn_claim_quest"]:
+		check(hud_label(key) != null, "HUD 有 %s 按钮" % key)
+	main.call("_refresh_hud")
+	check((hud_label("market") as Label).text.contains("声望 0"), "坊市行显示声望")
+	check((hud_label("quest") as Label).text.contains("第一桶金"), "任务行显示当前节点")
+	check((hud_label("charm") as Label).text == "无", "未被魅惑时显示无")
+	check((hud_label("btn_claim_quest") as Button).disabled, "任务未完成不能领奖")
+	check((hud_label("btn_recruit") as Button).disabled, "好感不足不能招募")
+	check((hud_label("btn_sacrifice") as Button).disabled, "没有尸体不能献祭")
+
+	# 坊市买种子 → 赠礼三次 → 招募瘸猴
+	main.call("_on_buy_seed")
+	check(int(items_svc.call("count_of", "mushroom_seed")) >= 1, "坊市买种子进背包")
+	main.call("_refresh_hud")
+	check((hud_label("market") as Label).text.contains("声望 1"), "交易提升坊市声望")
+	main.call("_on_gift_npc")
+	check(int(npc_svc.call("affinity_of", "hou")) == 1, "赠礼提升瘸猴好感")
+	for i: int in 2:
+		market_svc.call("buy", "mushroom_seed")
+		main.call("_on_gift_npc")
+	check(int(npc_svc.call("affinity_of", "hou")) == 3, "凑够 3 点好感")
+	main.call("_refresh_hud")
+	check(not (hud_label("btn_recruit") as Button).disabled, "好感够了招募按钮可用")
+	main.call("_on_recruit_npc")
+	check((npc_svc.call("companions") as Array).has("hou"), "瘸猴成功入队")
+	_companion_guishi_bonus = float(npc_svc.call("bonus_of", "guishiMul"))
+	check(_companion_guishi_bonus > 0.0, "同伴提供击杀加成")
+
+	# 鉴定与出售（赠礼把种子送完了，先补一件）
+	market_svc.call("buy", "mushroom_seed")
+	main.call("_on_appraise")
+	check((main.get("_hint") as Label).text.contains("品级"), "鉴定给出品级提示")
+	main.call("_on_sell_item")
+	check(float(eco.call("get_guishi")) > 0.0, "出售异宝有诡石入账")
+
+	# 击杀留尸 → 献祭
+	bus.call("emit", Events.MONSTER_KILLED, {
+		"id": "test_kill", "kind": "monkey_ghost", "guishi": 0.0, "pos": Vector3.ZERO,
+	})
+	check(int(ritual_svc.call("corpses")) >= 1, "击杀留下尸体")
+	main.call("_refresh_hud")
+	check(not (hud_label("btn_sacrifice") as Button).disabled, "有尸体后献祭按钮可用")
+	main.call("_on_sacrifice")
+	check(int(ritual_svc.call("corpses")) == 0, "献祭消耗尸体")
+
+	# 任务推进 → 领奖 → 链式开启下一节点
+	for i: int in 3:
+		bus.call("emit", Events.MONSTER_KILLED, {
+			"id": "quest_kill%d" % i, "kind": "monkey_ghost", "guishi": 0.0,
+			"pos": Vector3.ZERO,
+		})
+	check(bool(quest_svc.call("is_complete", "first_gold")), "击杀推进第一桶金任务")
+	main.call("_refresh_hud")
+	check(not (hud_label("btn_claim_quest") as Button).disabled, "完成后领奖按钮可用")
+	main.call("_on_claim_quest")
+	var active: Array = quest_svc.call("active")
+	check(not active.is_empty(), "领奖后开启下一任务")
+	if not active.is_empty():
+		check(str((active[0] as Dictionary).get("id", "")) == "mimic_expose", "链式进入伪装者节点")
+
+	# 账目复原：新系统的钱不能影响后面捕兽夹净收益基线
+	var current := float(eco.call("get_guishi"))
+	if current > baseline:
+		eco.call("spend", current - baseline)
+	elif current < baseline:
+		eco.call("add", baseline - current)
+	check(is_equal_approx(float(eco.call("get_guishi")), baseline), "完整版系统测试账目复原")
 
 
 func _input_checks() -> void:
@@ -428,7 +517,9 @@ func _final_checks() -> void:
 	print("=== 主场景：捕兽夹走完一轮 ===")
 	check(_trap_finished, "抛夹 → 咬钩 → 拉回 → 补刀 全部完成")
 	# 基线在抛夹之后记；抛夹免费，所以这里算的就是补刀净收益 +1
-	check(is_equal_approx(_net_trap, 1.0), "免费抛夹后补刀净赚 1 诡石（实际 %.0f）" % _net_trap)
+	var expected_net := 1.0 * (1.0 + _companion_guishi_bonus)
+	check(is_equal_approx(_net_trap, expected_net),
+		"免费抛夹后补刀净赚 %.2f 诡石（含同伴加成，实际 %.2f）" % [expected_net, _net_trap])
 
 	print("=== 主场景：整夜诡潮 ===")
 	check(_wave_started >= 1, "入夜开了波（%d 次）" % _wave_started)

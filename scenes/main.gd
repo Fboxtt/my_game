@@ -721,6 +721,11 @@ func _build_hud() -> void:
 	hud["farm"] = _add_row(vbox, "农田")
 	hud["weather"] = _add_row(vbox, "天气")
 	hud["lure"] = _add_row(vbox, "诱敌")
+	hud["market"] = _add_row(vbox, "坊市")
+	hud["npc"] = _add_row(vbox, "同伴")
+	hud["ritual"] = _add_row(vbox, "祭塔")
+	hud["quest"] = _add_row(vbox, "任务")
+	hud["charm"] = _add_row(vbox, "魅惑")
 
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
@@ -754,6 +759,17 @@ func _build_hud() -> void:
 	)
 	hud["buildings_box"] = VBoxContainer.new()
 	vbox.add_child(hud["buildings_box"])
+
+	# 完整版系统：坊市 / 同伴 / 祭塔 / 任务
+	var sep_full := HSeparator.new()
+	vbox.add_child(sep_full)
+	hud["btn_buy_seed"] = _add_button(vbox, "坊市买猴头菇种子", _on_buy_seed)
+	hud["btn_sell_item"] = _add_button(vbox, "卖一件异宝", _on_sell_item)
+	hud["btn_appraise"] = _add_button(vbox, "鉴定异宝（1 诡石）", _on_appraise)
+	hud["btn_gift"] = _add_button(vbox, "给瘸猴赠礼", _on_gift_npc)
+	hud["btn_recruit"] = _add_button(vbox, "招募瘸猴", _on_recruit_npc)
+	hud["btn_sacrifice"] = _add_button(vbox, "献祭尸体", _on_sacrifice)
+	hud["btn_claim_quest"] = _add_button(vbox, "领取任务奖励", _on_claim_quest)
 
 	var sep3 := HSeparator.new()
 	vbox.add_child(sep3)
@@ -1050,6 +1066,58 @@ func _refresh_hud() -> void:
 	if monsters != null:
 		var left := float(monsters.call("lure_left"))
 		(hud["lure"] as Label).text = ("%.1f 秒（诡物聚向旧火）" % left) if left > 0.0 else "无"
+
+	# 完整版系统：坊市 / 同伴 / 祭塔 / 任务 / 魅惑
+	var market_svc: Object = game.call("service", Services.MARKET)
+	if market_svc != null:
+		(hud["market"] as Label).text = "声望 %d" % int(market_svc.call("reputation"))
+		var seed_price := float(market_svc.call("price_of", "mushroom_seed"))
+		var seed_count := 0
+		for entry: Dictionary in market_svc.call("stock"):
+			if str(entry.get("itemId", "")) == "mushroom_seed":
+				seed_count = int(entry.get("count", 0))
+		(hud["btn_buy_seed"] as Button).disabled = seed_count <= 0 or seed_price <= 0.0 \
+			 or eco == null or float(eco.call("get_guishi")) < seed_price
+		var inv: Array = items.call("inventory") if items != null else []
+		(hud["btn_sell_item"] as Button).disabled = inv.is_empty()
+		(hud["btn_appraise"] as Button).disabled = inv.is_empty() or eco == null \
+			or float(eco.call("get_guishi")) < 1.0
+
+	var npc_svc: Object = game.call("service", Services.NPC)
+	if npc_svc != null:
+		var comps: Array = npc_svc.call("companions")
+		var aff := int(npc_svc.call("affinity_of", "hou"))
+		(hud["npc"] as Label).text = "同伴 %d（瘸猴好感 %d）" % [comps.size(), aff]
+		(hud["btn_gift"] as Button).disabled = items == null \
+			or int(items.call("count_of", "mushroom_seed")) <= 0
+		(hud["btn_recruit"] as Button).disabled = bool(npc_svc.call("recruited", "hou")) \
+			or aff < 3
+
+	var ritual_svc: Object = game.call("service", Services.RITUAL)
+	if ritual_svc != null:
+		(hud["ritual"] as Label).text = "尸体 %d · 铜管 %d" % [
+			int(ritual_svc.call("corpses")), int(ritual_svc.call("copper_pipe_count")),
+		]
+		(hud["btn_sacrifice"] as Button).disabled = int(ritual_svc.call("corpses")) <= 0
+
+	var quest_svc: Object = game.call("service", Services.QUEST)
+	if quest_svc != null:
+		var active: Array = quest_svc.call("active")
+		if active.is_empty():
+			(hud["quest"] as Label).text = "全部完成"
+			(hud["btn_claim_quest"] as Button).disabled = true
+		else:
+			var q: Dictionary = active[0]
+			(hud["quest"] as Label).text = "%s %d/%d" % [
+				str(q.get("title", "")), int(q.get("count", 0)), int(q.get("target", 0)),
+			]
+			(hud["btn_claim_quest"] as Button).disabled = not bool(
+				quest_svc.call("is_complete", str(q.get("id", "")))
+			)
+
+	if player != null:
+		(hud["charm"] as Label).text = ("魅惑 %.1f 秒" % float(player.call("charm_left"))) \
+			if bool(player.call("is_charmed")) else "无"
 
 	var farm: Object = game.call("service", Services.FARM)
 	if farm != null:
@@ -1486,6 +1554,101 @@ func _on_relight_fire() -> void:
 		_set_hint("重燃失败：只有主动熄的火能免费重燃，损坏的要修")
 		return
 	_set_hint("诡火重新亮起，安全圈恢复")
+
+
+## 坊市：买种子（农田与赠礼都要用）。
+func _on_buy_seed() -> void:
+	var market_svc: Object = game.call("service", Services.MARKET)
+	if market_svc == null:
+		return
+	if bool(market_svc.call("buy", "mushroom_seed")):
+		_set_hint("坊市买到猴头菇种子（声望 %d）" % int(market_svc.call("reputation")))
+	else:
+		_set_hint("买不了：钱不够或今天卖完了")
+
+
+## 坊市：卖掉背包里第一件东西换诡石。
+func _on_sell_item() -> void:
+	var market_svc: Object = game.call("service", Services.MARKET)
+	var items_svc: Object = game.call("service", Services.ITEMS)
+	if market_svc == null or items_svc == null:
+		return
+	var inv: Array = items_svc.call("inventory")
+	if inv.is_empty():
+		_set_hint("背包是空的，卖不了")
+		return
+	var item_id := str((inv[0] as Dictionary).get("itemId", ""))
+	if bool(market_svc.call("sell", item_id)):
+		_set_hint("卖掉 %s，换回诡石" % item_id)
+	else:
+		_set_hint("这件东西卖不掉")
+
+
+## 坊市鉴定师：揭示第一件物品品级。
+func _on_appraise() -> void:
+	var market_svc: Object = game.call("service", Services.MARKET)
+	var items_svc: Object = game.call("service", Services.ITEMS)
+	if market_svc == null or items_svc == null:
+		return
+	var inv: Array = items_svc.call("inventory")
+	if inv.is_empty():
+		_set_hint("背包是空的，鉴定不了")
+		return
+	var item_id := str((inv[0] as Dictionary).get("itemId", ""))
+	var grade := str(market_svc.call("appraise", item_id))
+	_set_hint(("鉴定 %s：%s 品级" % [item_id, grade]) if not grade.is_empty() else "诡石不够，鉴定要 1 诡石")
+
+
+## 站点 NPC：给瘸猴送猴头菇种子，攒好感才能招募。
+func _on_gift_npc() -> void:
+	var npc_svc: Object = game.call("service", Services.NPC)
+	var items_svc: Object = game.call("service", Services.ITEMS)
+	if npc_svc == null or items_svc == null:
+		return
+	if bool(npc_svc.call("gift", "hou", "mushroom_seed")):
+		_set_hint("瘸猴收下种子，好感 %d" % int(npc_svc.call("affinity_of", "hou")))
+	else:
+		_set_hint("没有猴头菇种子，瘸猴不搭理你")
+
+
+func _on_recruit_npc() -> void:
+	var npc_svc: Object = game.call("service", Services.NPC)
+	if npc_svc == null:
+		return
+	if bool(npc_svc.call("recruit", "hou")):
+		_set_hint("瘸猴入队：击杀额外获得诡石")
+	else:
+		_set_hint("好感不够（需要 3），先送种子")
+
+
+## 祭塔：把尸体换成诡石 / 异宝 / 蓝图。
+func _on_sacrifice() -> void:
+	var ritual_svc: Object = game.call("service", Services.RITUAL)
+	if ritual_svc == null:
+		return
+	var reward: Dictionary = ritual_svc.call("sacrifice")
+	if reward.is_empty():
+		_set_hint("没有尸体可献祭，先去杀诡物")
+		return
+	_set_hint("献祭得到 %s ×%d" % [
+		str(reward.get("reward", "东西")), int(reward.get("amount", 1)),
+	])
+
+
+## 任务节点：完成后手动领奖，链式开启下一节点。
+func _on_claim_quest() -> void:
+	var quest_svc: Object = game.call("service", Services.QUEST)
+	if quest_svc == null:
+		return
+	var active: Array = quest_svc.call("active")
+	if active.is_empty():
+		_set_hint("没有待办任务")
+		return
+	var id := str((active[0] as Dictionary).get("id", ""))
+	if bool(quest_svc.call("claim", id)):
+		_set_hint("任务完成，奖励已入账")
+	else:
+		_set_hint("任务还没完成，继续推进")
 
 
 ## 免费换新捕兽夹：只在 idle 时能换（用完的夹子本来就会自动换，这里给玩家主动权）

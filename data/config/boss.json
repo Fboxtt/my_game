@@ -6,6 +6,8 @@
   "boltDamage": 4.0,
   "boltRange": 30.0,
   "boltFireChance": 0.25,
+  "charmChance": 0.15,
+  "charmDuration": 4.0,
   "splitCount": 2,
   "splitKind": "monkey_ghost",
   "rainFireRateMul": 1.25,

@@ -11,6 +11,7 @@ func _run() -> void:
 	_test_phase_end()
 	_test_no_fire()
 	_test_multi_wave()
+	_test_landing()
 
 
 func _waves_game() -> Object:
@@ -33,8 +34,12 @@ func _test_night_start() -> void:
 	var ended: Array = []
 	var end_record := func(payload: Dictionary) -> void:
 		ended.append(payload)
+	var landings: Array = []
+	var landing_record := func(payload: Dictionary) -> void:
+		landings.append(payload)
 	bus().call("on", Events.WAVE_STARTED, start_record)
 	bus().call("on", Events.WAVE_ENDED, end_record)
+	bus().call("on", Events.WAVE_LANDING, landing_record)
 
 	bus().call("emit", Events.NIGHT_STARTED, {"day": 1})
 	check(bool(waves.call("is_active")), "入夜后开波")
@@ -47,6 +52,11 @@ func _test_night_start() -> void:
 	check(started.size() == 1, "发出 wave.started")
 	check(int(started[0]["count"]) == 3, "事件带数量")
 	check(ended.is_empty(), "开波时还没有 wave.ended")
+	check(landings.size() == 4, "入夜预告 4 个登陆点")
+	if not landings.is_empty():
+		var first: Dictionary = landings[0]
+		check((first.get("pos") as Vector3).is_equal_approx(Vector3(-30, 0, 0)), "登陆点带坐标")
+		check(int(first.get("wave", 0)) == 1, "登陆点带波次")
 
 
 func _test_spawn_interval() -> void:
@@ -174,3 +184,38 @@ func _test_multi_wave() -> void:
 	game.call("step", 0.1)
 	check(not bool(waves.call("is_active")), "全部放完且死光后收波")
 	check(ended.size() == 1, "一整夜只发一次 wave.ended")
+
+
+func _test_landing() -> void:
+	print("=== 诡潮：从地图边缘登陆 ===")
+	var game := _waves_game()
+	var m: FakeMonsters = game.call("service", Services.MONSTERS)
+	bus().call("emit", Events.NIGHT_STARTED, {"day": 1})
+	game.call("step", 0.1)
+	var points: Array = [
+		Vector3(-30, 0, 0), Vector3(30, 0, 0),
+		Vector3(0, 0, -30), Vector3(0, 0, 30),
+	]
+	for id: String in m.ids():
+		var p: Vector3 = m.pos_of(id)
+		var nearest := INF
+		for point: Vector3 in points:
+			nearest = minf(nearest, Vector2(p.x - point.x, p.z - point.z).length())
+		check(nearest <= 5.0, "诡物从登陆点附近出现（距 %.2f 米）" % nearest)
+
+	print("=== 诡潮：关闭登陆后回退随机圈 ===")
+	var cfg: Dictionary = {
+		"landingEnabled": false, "firstWaveCount": 1,
+		"wavesPerNight": 1, "spawnDistance": 12,
+	}
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0)
+	var g2 := make_game(
+		[WavesModule.new()],
+		{"fire": fire, "monsters": FakeMonsters.new()},
+		7, {"waves": cfg}
+	)
+	var landings: Array = []
+	bus().call("on", Events.WAVE_LANDING, func(p: Dictionary) -> void: landings.append(p))
+	bus().call("emit", Events.NIGHT_STARTED, {"day": 1})
+	check(landings.is_empty(), "关闭登陆后不发 wave.landing")

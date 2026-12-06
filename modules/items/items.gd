@@ -6,7 +6,7 @@ extends Module
 ## 数值来自 data/items/definitions.json。
 ##
 ## 对外能力（服务名见 core/services.gd）：
-##   inventory / equip / unequip / equipped / use / bonus_of / slot_of
+##   inventory / grant / take / equip / unequip / equipped / use / bonus_of / slot_of
 ## 订阅事件：loot.dropped
 ## 发出事件：item.equipped / item.unequipped / item.consumed
 
@@ -53,6 +53,26 @@ func inventory() -> Array[Dictionary]:
 ## 某物品数量。
 func count_of(item_id: String) -> int:
 	return int(_stock.get(item_id, 0))
+
+
+## 直接发放一件物品（坊市购买、祭塔奖励用）。成功返回 true。
+func grant(item_id: String) -> bool:
+	if not _defs.has(item_id):
+		return false
+	_stock[item_id] = int(_stock.get(item_id, 0)) + 1
+	return true
+
+
+## 从库存移除一件物品（坊市出售、赠礼用）。成功返回 true。
+func take(item_id: String) -> bool:
+	if int(_stock.get(item_id, 0)) <= 0:
+		return false
+	var n := int(_stock[item_id]) - 1
+	if n <= 0:
+		_stock.erase(item_id)
+	else:
+		_stock[item_id] = n
+	return true
 
 
 ## 物品定义。

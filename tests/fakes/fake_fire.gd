@@ -16,6 +16,10 @@ var fires: Dictionary = {}
 var drained: Array = []
 ## 记录被敌对熄灭：[fire_id, reason]
 var extinguished: Array = []
+## 测试祭塔铜管时手动把某座火标记为损坏
+var damaged: Dictionary = {}
+## 记录自动修复过的火
+var auto_repaired: Array = []
 
 
 ## 加一座诡火。fuel 初始等于 radius（够烧一阵）。
@@ -139,3 +143,27 @@ func level_of(_id: String) -> int:
 
 func repair_cost_of(_id: String) -> float:
 	return 3.0
+
+
+## 假火是否损坏（祭塔铜管测试用）。
+func is_damaged(id: String) -> bool:
+	return bool(damaged.get(id, false))
+
+
+## 免费自动修复：只清损坏态并点亮，不动燃料。
+func auto_repair(id: String) -> bool:
+	if not bool(damaged.get(id, false)):
+		return false
+	damaged.erase(id)
+	if fires.has(id):
+		(fires[id] as Dictionary)["alive"] = true
+	auto_repaired.append(id)
+	return true
+
+
+func damage_reason_of(_id: String) -> String:
+	return ""
+
+
+func is_quenched(_id: String) -> bool:
+	return false
