@@ -802,15 +802,27 @@ func apply_resolution(index: int) -> void:
 	if DisplayServer.get_name() != "headless":
 		var win := get_window()
 		if w <= 0 or h <= 0:
+			var screen: Vector2i = DisplayServer.screen_get_size()
+			w = maxi(screen.x, 640)
+			h = maxi(screen.y, 360)
 			win.mode = Window.MODE_FULLSCREEN
 		else:
 			win.mode = Window.MODE_WINDOWED
-			win.size = Vector2i(w, h)
+			# 编辑器内嵌的 Game 演示窗尺寸由 Godot 面板控制，
+			# 强行改 Window.size 只会把面板撑出滚动条；独立运行才改真实窗口。
+			if not OS.has_feature("editor"):
+				win.size = Vector2i(w, h)
+		# 关键：同步内容缩放基准。只改窗口尺寸的话，project.godot 里
+		# 写死的 1280×720 会让 canvas_items 把整个 UI 等比放大，
+		# 看起来只是"变大"，渲染分辨率其实没换。
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		win.content_scale_size = Vector2i(w, h)
 		var saved_cfg := ConfigFile.new()
 		saved_cfg.set_value("display", "preset", index)
 		saved_cfg.save("user://display.cfg")
 	_layout_hud()
-	_set_hint("分辨率：%s" % str(preset.get("label", "?")))
+	_set_hint(("分辨率 %dx%d" % [w, h]) if int(preset.get("width", 0)) > 0 else "分辨率：全屏")
 
 
 func _refresh_hud() -> void:
