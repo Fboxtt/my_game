@@ -103,19 +103,62 @@ fire_light.shadow_enabled = true/false    # OmniLight3D
 
 | 项目 | 现状值 | 怎么改 |
 |---|---|---|
-| 渲染器 | `forward_plus` | 只能改 `project.godot`，**玩家不能在设置里切** |
-| 手机渲染器 | `mobile` | `project.godot` 用平台后缀覆盖成 `gl_compatibility` |
+| 桌面渲染器 | `forward_plus` | 只能改 `project.godot`，**玩家不能在设置里切** |
+| 手机渲染器 | `mobile`（**默认已正确**） | **不用改**。Godot 原生支持平台覆盖 |
 | 贴图压缩 | `import_etc2_astc = false` | **手机必须开**，否则显存爆 |
 | 自动 LOD 生成 | 导入时生成 | 导入设置里可关 |
 
-**平台覆盖写法**（`project.godot`）：
+**平台覆盖是 Godot 原生行为**（实测确认）：
+
+```
+rendering/renderer/rendering_method        = forward_plus
+rendering/renderer/rendering_method.mobile = mobile          ← 手机自动用 Mobile
+rendering/renderer/rendering_method.web    = gl_compatibility
+```
+
+**同一个项目导出时，PC 自动用 Forward+，手机自动切 Mobile 渲染器，不用改代码。**
+
+**但要在 Mobile 渲染器下实际验收**（不能只看 PC）：
+
+| Mobile 渲染器缺什么 | 对我们的影响 |
+|---|---|
+| 无体积雾 | `scene_builder.gd` 用了 `fog_enabled`，要单独验证 |
+| 无 SDFGI / VoxelGI / SSAO / SSIL / SSR | 画面层次会变简单 |
+| 无 TAA / FSR | 抗锯齿只能 MSAA 或 FXAA |
+| `visibility_range` 淡入淡出退化为硬切 | LOD 切换会跳变 |
+| 每网格 8 omni + 8 spot 光源上限 | **不要给每支箭加光源** |
+| `force_lambert_over_burley.mobile = true` | 材质简化 |
+
+> **纠正一个常见误解**：Godot 4 的 Mobile 渲染器**不是逐顶点光照**。
+> `rendering/shading/overrides/force_vertex_shading` 默认 `false` 且**没有 `.mobile` 覆盖**。
+> "移动端逐顶点光照"是 **Godot 3.x** 的行为。
+> **不要因为这个误解给网格加密细分——那会白费面数预算。**
+
+**平台覆盖写法**（`project.godot`，只写需要改的）：
 
 ```ini
 [rendering]
 renderer/rendering_method="forward_plus"
-renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 ```
+
+### 2.3 导出预设（承载平台差异）
+
+**不要用 `if OS.has_feature()` 在代码里堆平台判断。**
+标准做法是**每个目标平台一个导出预设**，在预设层面完成渲染器与关键设置的分流。
+
+**`export_presets.cfg` 要提交到版本库**（凭据文件除外），
+这样平台差异是**可审计、可复现**的。
+
+**现状：项目里还没有 `export_presets.cfg`，需要新建。**
+
+| 预设 | 渲染器 | 纹理压缩 | 用途 |
+|---|---|---|---|
+| Windows / macOS / Linux | `Forward+` | 默认 | 桌面完整特性 |
+| Android / iOS | `Mobile` | **ETC2 / ASTC** | 手机，**必须真机验证** |
+| Windows（低配） | `Mobile` | 默认 | 覆盖老显卡的"低配模式" |
+
+**导出用命令行 headless 模式**，可以把 Windows 和 Android 构建纳入同一条 CI 流水线。
 
 ---
 
@@ -159,13 +202,27 @@ building_arrow_tower_lod2: begin=60, end=0    （远，600 面，不限距离）
 所以要按"相机到模型"的实际距离范围来设——屏幕边缘的模型比中心的远，
 **同一时刻可能同时有多个 LOD 档在用**，这是正常的。
 
+> **重要限制**：`visibility_range` 的淡入淡出模式（`FADE_SELF` / `FADE_DEPENDENCIES`）
+> **仅 Forward+ 支持**。Mobile 和 Compatibility 下会退化成 `DISABLED`（无滞回硬切）。
+> **手机端 LOD 切换会硬切**，可能看到跳变。
+>
+> 官方文档明确写：*"Only supported when using the Forward+ rendering method.
+> When using the Mobile or Compatibility rendering method, this mode acts like
+> Disabled but with hysteresis disabled."*
+>
+> 所以手机端**优先依赖网格 LOD（`mesh_lod_threshold`）而不是 HLOD**，
+> `visibility_range` 用 `DISABLED` 并手动设合理边距。
+
+**会动的模型（人物 / 诡物）的 LOD 更复杂**——有三种类型
+（网格 LOD / 骨骼数 LOD / 动画频率 LOD），详见 `docs/PERF_BUDGET.md` 第 7 节。
+
 ### 路径 C：手机专用模型（真正减面）
 
 **命名**：`<资产ID>_mobile.glb`，与桌面版并列。
 
 ```
 assets/models/buildings/building_fire.glb         桌面 5000 面
-assets/models/buildings/building_fire_mobile.glb  手机 800 面
+assets/models/buildings/building_fire_mobile.glb  手机 450 面
 ```
 
 **面数上限**见 `docs/PERF_BUDGET.md`：
@@ -262,14 +319,31 @@ assets/models/buildings/building_fire_mobile.glb  手机 800 面
 
 ```
 rendering/renderer/rendering_method        = forward_plus
-rendering/renderer/rendering_method.mobile = mobile      ← 不是 Compatibility！
+rendering/renderer/rendering_method.mobile = mobile      ← 默认已正确，不用改
+rendering/renderer/rendering_method.web    = gl_compatibility
 ```
 
-**要求**：手机用 `gl_compatibility`（Compatibility 渲染器），
-因为 Forward+ 在手机上跑不动。
+**Godot 原生支持平台覆盖**：同一个项目导出时，PC 自动用 Forward+，
+手机自动切 Mobile 渲染器，**不用改代码**。
 
-**注意**：Compatibility 下 `fog_enabled`（`scene_builder.gd` 用了）表现不同，
-**手机端要单独验证**。后处理也有限（无 SSR / SSAO / SDFGI）。
+**渲染器不能运行时切换**（启动时决定），所以**设置面板里不该有这一项**。
+
+**但必须在 Mobile 渲染器下实际验收**，因为特性差异会静默消失：
+
+| Mobile 缺的 | 影响 |
+|---|---|
+| 体积雾 | `scene_builder.gd` 用了 `fog_enabled`，**要单独验证** |
+| SDFGI / VoxelGI / SSAO / SSIL / SSR | 画面层次变简单 |
+| TAA / FSR | 只能 MSAA 或 FXAA |
+| `visibility_range` 淡入淡出 | LOD 硬切 |
+| 每网格 8 omni + 8 spot 光源 | 不要给每支箭加光源 |
+
+> **不是逐顶点光照**：Godot 4 的 Mobile 渲染器默认仍是逐像素
+> （`force_vertex_shading` 默认 false 且无 `.mobile` 覆盖）。
+> 那是 Godot 3.x 的行为，**不要因此给网格加密细分**。
+
+**实操建议**：如果希望编辑器预览更接近手机效果，可以把移动端覆盖项直接应用到
+项目设置，代价是桌面编辑器也以接近移动端的质量运行。
 
 ### 6.2 贴图压缩
 
@@ -287,6 +361,27 @@ rendering/textures/vram_compression/import_etc2_astc = false   ← 现在没开
 | 手机 | 低 | `OS.has_feature("mobile")` |
 
 **首次启动按平台自动选**，玩家可在设置里改。
+
+**判定当前渲染器**（4.4+ 推荐用这个，能看到 CLI 参数和自动回退）：
+
+```gdscript
+RenderingServer.get_current_rendering_method()
+```
+
+### 6.4 验证顺序（多平台最容易忽略的）
+
+改动多平台后，**按这个节奏验收**：
+
+| 步骤 | 做什么 | 为什么 |
+|---|---|---|
+| **1** | 先在 PC（Forward+）上完成功能和视觉验收 | 这是基线 |
+| **2** | **切到 Mobile 渲染器，在 PC 上跑一遍** | 最廉价的"移动端预检"，抓特性缺失导致的报错和视觉断裂 |
+| **3** | 导出 Android 预设，在**真机（最好中低端）**上跑 | 重点看骨骼动画在真实移动 CPU 上的表现，据此收紧 LOD 阈值 |
+| **4** | 低端 Windows 设备用 Mobile 预设再跑一次（如果有） | 确认 PC 低配档可用 |
+
+**第 2 步最容易被跳过，但它能提前暴露 80% 的问题**——不用等真机。
+
+**设置菜单要按当前渲染器隐藏它无法支持的选项。**
 
 ---
 
@@ -406,7 +501,8 @@ Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
 | 文档 | 讲什么 |
 |---|---|
 | 本文 | **画质**：档位、减面实现、平台适配 |
-| `docs/PERF_BUDGET.md` | **预算**：面数上限、实例数、帧率目标 |
+| `docs/PERF_BUDGET.md` | **预算**：面数上限、实例数、骨骼 LOD、帧率目标 |
+| `docs/ASSET_PIPELINE.md` | **管线**：两条 AI 生成管线、每步做什么 |
 | `docs/ART_ASSET_LIST.md` | **清单**：模型名字、用途、位置、骨架碰撞 |
 | `docs/ART_STYLE.md` | **风格**：配色、材质、提示词 |
 | `docs/UI_STANDARDS.md` | **界面**：设置面板、主题 |
