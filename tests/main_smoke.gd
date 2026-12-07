@@ -373,6 +373,11 @@ func _stage23_checks() -> void:
 	var story_svc: Object = game.call("service", Services.STORY)
 	check(story_svc != null, "story 服务已装配")
 	check(int(story_svc.call("chapter_count")) == 6, "六章剧情已配置")
+	var pop_svc: Object = game.call("service", Services.POPULATION)
+	check(pop_svc != null, "population 服务已装配")
+	check(int(pop_svc.call("population")) >= 0, "人口可查询")
+	check(int(pop_svc.call("lord_level")) >= 1, "领主等级可查询")
+	check(str((hud_label("npc") as Label).text).contains("人口"), "同伴行显示人口信息")
 	var qsvc: Object = game.call("service", Services.QUALITY)
 	check(qsvc != null, "quality 服务已装配")
 	if qsvc != null and qopt != null:

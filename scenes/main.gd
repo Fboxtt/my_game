@@ -1435,7 +1435,14 @@ func _refresh_hud() -> void:
 	if npc_svc != null:
 		var comps: Array = npc_svc.call("companions")
 		var aff := int(npc_svc.call("affinity_of", "hou"))
-		(hud["npc"] as Label).text = "同伴 %d（瘸猴好感 %d）" % [comps.size(), aff]
+		var npc_text := "同伴 %d（瘸猴好感 %d）" % [comps.size(), aff]
+		var pop_svc: Object = game.call("service", Services.POPULATION)
+		if pop_svc != null:
+			npc_text += "｜人口 %d/%d 领主%d 士气%d" % [
+				int(pop_svc.call("population")), int(pop_svc.call("capacity")),
+				int(pop_svc.call("lord_level")), int(pop_svc.call("morale")),
+			]
+		(hud["npc"] as Label).text = npc_text
 		(hud["btn_gift"] as Button).disabled = items == null \
 			or int(items.call("count_of", "mushroom_seed")) <= 0
 		(hud["btn_recruit"] as Button).disabled = bool(npc_svc.call("recruited", "hou")) \

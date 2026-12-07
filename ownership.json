@@ -152,6 +152,10 @@
       "modules/story/**",
       "data/config/story.json",
       "data/config/dialogues.json"
+    ],
+    "population": [
+      "modules/population/**",
+      "data/config/population.json"
     ]
   },
   "anyone": [
@@ -250,7 +254,11 @@
     "dialog.started": "story",
     "dialog.ended": "story",
     "flag.changed": "story",
-    "achievement.unlocked": "story"
+    "achievement.unlocked": "story",
+    "npc.left": "population",
+    "satiety.low": "population",
+    "tag.added": "population",
+    "lord.levelChanged": "population"
   },
   "serviceOwners": {
     "fire": "fire",
@@ -283,7 +291,8 @@
     "vision": "vision",
     "events": "events",
     "quality": "quality",
-    "story": "story"
+    "story": "story",
+    "population": "population"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",

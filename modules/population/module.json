@@ -1,0 +1,12 @@
+{
+  "id": "population",
+  "name": "人口与社交",
+  "entry": "population.gd",
+  "order": 96,
+  "contract": "1.16",
+  "provides": ["population"],
+  "requires": ["npc"],
+  "emits": ["npc.left", "satiety.low", "tag.added", "lord.levelChanged", "morale.changed"],
+  "subscribes": ["npc.recruited", "day.started", "monster.killed"],
+  "data": ["data/config/population.json"]
+}

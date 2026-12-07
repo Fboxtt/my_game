@@ -133,6 +133,12 @@ const MAP_EVENT_RESOLVED := "mapEvent.resolved"
 const QUALITY_CHANGED := "quality.changed"
 const QUALITY_AUTO_DOWNSHIFT := "quality.autoDownshift"
 
+## 人口社交（WP-10）：叛离 / 饱食度告警 / 印象标签 / 领主等级
+const NPC_LEFT := "npc.left"
+const SATIETY_LOW := "satiety.low"
+const TAG_ADDED := "tag.added"
+const LORD_LEVEL_CHANGED := "lord.levelChanged"
+
 ## 剧情（WP-08）：章节 / 对话 / 进度标记 / 成就
 const CHAPTER_STARTED := "chapter.started"
 const CHAPTER_COMPLETED := "chapter.completed"
@@ -185,6 +191,10 @@ const DEFS: Dictionary = {
 	ITEM_APPRAISED: ["itemId", "grade"],
 	NPC_AFFINITY: ["npcId", "affinity"],
 	NPC_RECRUITED: ["npcId"],
+	NPC_LEFT: ["npcId", "reason"],
+	SATIETY_LOW: ["npcId", "satiety"],
+	TAG_ADDED: ["tag", "scope"],
+	LORD_LEVEL_CHANGED: ["level"],
 	RITUAL_SACRIFICED: ["kind", "reward", "amount"],
 	RITUAL_REPAIRED: ["fireId"],
 	QUEST_STARTED: ["questId"],
