@@ -386,6 +386,12 @@ func _stage23_checks() -> void:
 	var ls_svc: Object = game.call("service", Services.LIVESTOCK)
 	check(ls_svc != null, "livestock 服务已装配")
 	check(int(ls_svc.call("pen_count")) >= 0, "养殖场可查询")
+	# 互动系统（WP-15）
+	var interact_svc: Object = game.call("service", Services.INTERACT)
+	check(interact_svc != null, "interact 服务已装配")
+	check(int(interact_svc.call("action_ids").size()) == 22, "22 种互动已配置")
+	var loot_def: Dictionary = interact_svc.call("action_def", "pickup")
+	check(str(loot_def.get("detect", "")) == "screen", "拾取用屏幕投影检测")
 	check(str((hud_label("npc") as Label).text).contains("人口"), "同伴行显示人口信息")
 	var qsvc: Object = game.call("service", Services.QUALITY)
 	check(qsvc != null, "quality 服务已装配")

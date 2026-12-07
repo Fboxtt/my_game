@@ -167,6 +167,10 @@
     "livestock": [
       "modules/livestock/**",
       "data/config/livestock.json"
+    ],
+    "interact": [
+      "modules/interact/**",
+      "data/config/interactions.json"
     ]
   },
   "anyone": [
@@ -277,7 +281,10 @@
     "livestock.fed": "livestock",
     "livestock.bred": "livestock",
     "livestock.slaughtered": "livestock",
-    "meat.eaten": "livestock"
+    "meat.eaten": "livestock",
+    "interact.hover": "interact",
+    "interact.performed": "interact",
+    "interact.refused": "interact"
   },
   "serviceOwners": {
     "fire": "fire",
@@ -313,7 +320,8 @@
     "story": "story",
     "population": "population",
     "ecology": "ecology",
-    "livestock": "livestock"
+    "livestock": "livestock",
+    "interact": "interact"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",

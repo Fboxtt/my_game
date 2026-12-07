@@ -149,6 +149,11 @@ const LIVESTOCK_BRED := "livestock.bred"
 const LIVESTOCK_SLAUGHTERED := "livestock.slaughtered"
 const MEAT_EATEN := "meat.eaten"
 
+## 互动（WP-15）：悬停 / 执行 / 反馈 / 拒绝
+const INTERACT_HOVER := "interact.hover"
+const INTERACT_PERFORMED := "interact.performed"
+const INTERACT_REFUSED := "interact.refused"
+
 ## 剧情（WP-08）：章节 / 对话 / 进度标记 / 成就
 const CHAPTER_STARTED := "chapter.started"
 const CHAPTER_COMPLETED := "chapter.completed"
@@ -214,6 +219,10 @@ const DEFS: Dictionary = {
 	LIVESTOCK_BRED: ["penId", "species", "count"],
 	LIVESTOCK_SLAUGHTERED: ["penId", "species", "kind", "sanCost"],
 	MEAT_EATEN: ["meatKind", "effect", "affinity"],
+
+	INTERACT_HOVER: ["targetId", "action", "available"],
+	INTERACT_PERFORMED: ["targetId", "action", "message"],
+	INTERACT_REFUSED: ["targetId", "action", "reason"],
 	RITUAL_SACRIFICED: ["kind", "reward", "amount"],
 	RITUAL_REPAIRED: ["fireId"],
 	QUEST_STARTED: ["questId"],

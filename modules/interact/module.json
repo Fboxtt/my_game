@@ -1,0 +1,12 @@
+{
+  "id": "interact",
+  "name": "互动系统",
+  "entry": "interact.gd",
+  "order": 102,
+  "contract": "1.18.0",
+  "provides": ["interact"],
+  "requires": ["mind"],
+  "emits": ["interact.hover", "interact.performed", "interact.refused", "resource.changed"],
+  "subscribes": [],
+  "data": ["data/config/interactions.json"]
+}

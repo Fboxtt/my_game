@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "actions": {
+    "pickup": {"name": "拾取", "detect": "screen", "sanity": 0, "feedback": "fly+sfx", "reward": {"item": 1}},
+    "chop_tree": {"name": "砍树", "detect": "grid", "sanity": 0, "feedback": "swing+sfx", "reward": {"wood": 2}},
+    "mine_vein": {"name": "挖矿", "detect": "grid", "sanity": 0, "feedback": "swing+sfx", "reward": {"guishi": 3}},
+    "gather": {"name": "采集", "detect": "screen", "sanity": 0, "feedback": "bend+fly", "reward": {"item": 1}},
+    "search_ruin": {"name": "搜废墟", "detect": "grid", "sanity": 0, "feedback": "progress", "reward": {"item": 1}},
+    "talk": {"name": "对话", "detect": "distance", "sanity": 10, "feedback": "dialog", "requires": "npc"},
+    "gift": {"name": "赠礼", "detect": "distance", "sanity": 5, "feedback": "fly", "requires": "item"},
+    "repair": {"name": "修理", "detect": "grid", "sanity": 0, "feedback": "swing+sfx", "requires": "damaged"},
+    "gate": {"name": "开关城门", "detect": "grid", "sanity": 0, "feedback": "gate+sfx"},
+    "sacrifice": {"name": "献祭", "detect": "grid", "sanity": -30, "feedback": "pulse+sfx", "requires": "corpse"},
+    "plant": {"name": "种植", "detect": "grid", "sanity": 0, "feedback": "bend"},
+    "harvest": {"name": "收获", "detect": "grid", "sanity": 0, "feedback": "fly+sfx", "reward": {"crop": 1}},
+    "finish": {"name": "补刀", "detect": "distance", "sanity": 0, "feedback": "attack+sfx", "reward": {"guishi": 1}, "requires": "trapped"},
+    "appraise": {"name": "鉴定伪人鬼", "detect": "distance", "sanity": 0, "feedback": "reveal", "requires": "suspicious"},
+    "command": {"name": "指令", "detect": "distance", "sanity": 0, "feedback": "marker", "requires": "companion"},
+    "heal": {"name": "治疗", "detect": "distance", "sanity": 5, "feedback": "heal+sfx", "requires": "medicine"},
+    "feed": {"name": "投喂", "detect": "distance", "sanity": 5, "feedback": "eat+sfx", "requires": "feed"},
+    "pet": {"name": "抚摸", "detect": "distance", "sanity": 5, "feedback": "heart+sfx"},
+    "drive": {"name": "驱赶", "detect": "distance", "sanity": 0, "feedback": "push+sfx"},
+    "slaughter": {"name": "屠宰", "detect": "distance", "sanity": -5, "feedback": "attack+sfx", "requires": "livestock"},
+    "name": {"name": "命名", "detect": "distance", "sanity": 5, "feedback": "dialog"},
+    "forbid": {"name": "不可用", "detect": "none", "sanity": 0, "feedback": "forbid+hint"}
+  },
+  "detection": {
+    "distanceRadius": 3.5,
+    "screenRadius": 24.0,
+    "gridMaxRange": 6.0
+  },
+  "psychology": {
+    "sacrificeHuman": -30,
+    "slaughterNormal": -3,
+    "slaughterMutant": -5,
+    "slaughterSpirit": -8,
+    "friendlyFire": -10,
+    "petAnimal": 5,
+    "talkHighAffinity": 10,
+    "expelRefugee": -8
+  }
+}

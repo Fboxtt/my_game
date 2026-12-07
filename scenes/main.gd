@@ -36,6 +36,10 @@ var audio_view: AudioView
 var quality_view: QualityView
 ## 建筑动画表现层：驱动弩机转向/炮管后坐/城门开合/叶片旋转/火苗跳动（WP-13）
 var building_anim: AnimView = AnimView.new()
+## 地上掉落物表现节点：drop id -> Node3D（WP-15 拾取）
+var _loot_markers: Dictionary = {}
+## 互动目标 id 前缀
+const INTERACT_LOOT_PREFIX := "loot_"
 ## 生态净化节流计时（WP-16）：每 0.5 秒按光圈净化一次侵染度
 var _purify_timer: float = 0.0
 var fire_nodes: Dictionary = {}  # 诡火 id -> { "light": OmniLight3D, "ring": MeshInstance3D }
@@ -362,7 +366,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var p: Vector3 = hit
 	if mb.button_index == MOUSE_BUTTON_LEFT:
-		_on_click_move(p)
+		# WP-15：左键优先拾取地上的掉落物，未命中才移动
+		if not _try_pickup_at(p):
+			_on_click_move(p)
 	elif mb.button_index == MOUSE_BUTTON_RIGHT:
 		_on_click_throw(p)
 
@@ -626,6 +632,16 @@ func _restart_game() -> void:
 
 func _clear_presentation() -> void:
 	building_anim.clear()
+	for id: String in _loot_markers.keys():
+		var lm: Variant = _loot_markers[id]
+		if lm != null and is_instance_valid(lm):
+			(lm as Node).queue_free()
+	_loot_markers.clear()
+	var interact_svc: Object = game.call("service", Services.INTERACT)
+	if interact_svc != null:
+		for id2: String in interact_svc.call("targets").keys():
+			if id2.begins_with(INTERACT_LOOT_PREFIX):
+				interact_svc.call("remove_target", id2)
 	for id: String in building_nodes.keys():
 		var node: Variant = building_nodes[id]
 		if node != null and is_instance_valid(node):
@@ -742,9 +758,49 @@ func _on_monster_removed(payload: Dictionary) -> void:
 
 
 func _on_loot_dropped(payload: Dictionary) -> void:
-	_set_hint("掉落 %s（%s 品级）" % [
-		str(payload.get("name", "异宝")), str(payload.get("grade", "")),
-	])
+	var name := str(payload.get("name", "异宝"))
+	var grade := str(payload.get("grade", ""))
+	_set_hint("掉落 %s（%s 品级）· 左键点击拾取" % [name, grade])
+	# WP-15/IA-04：在地上生成可见掉落物，并注册为可拾取目标
+	var drop_id := str(payload.get("id", ""))
+	if drop_id.is_empty():
+		return
+	var pos: Vector3 = payload.get("pos", Vector3.ZERO)
+	var grade_map: Dictionary = {"S": "item_strange_treasure", "A": "item_treasure_eye",
+		"B": "item_guishi", "C": "item_guishi"}
+	var grade_asset: String = str(grade_map.get(grade, "item_guishi"))
+	var marker := ProxyFactory.create(str(grade_asset))
+	marker.name = "Loot_" + drop_id
+	marker.position = pos + Vector3(0, 0.15, 0)
+	marker.scale = marker.scale * 0.6
+	add_child(marker)
+	_loot_markers[drop_id] = marker
+	var interact_svc: Object = game.call("service", Services.INTERACT)
+	if interact_svc != null:
+		interact_svc.call("register_target", INTERACT_LOOT_PREFIX + drop_id,
+			"pickup", pos, "distance", {"consume": true})
+
+
+## 拾取地上的掉落物（WP-15）。返回是否命中。
+func _try_pickup_at(p: Vector3) -> bool:
+	var interact_svc: Object = game.call("service", Services.INTERACT)
+	if interact_svc == null:
+		return false
+	var hit := str(interact_svc.call("hover_at", p, "distance"))
+	if not hit.begins_with(INTERACT_LOOT_PREFIX):
+		return false
+	var result: Dictionary = interact_svc.call("perform", hit)
+	if bool(result.get("ok", false)):
+		var drop_id := hit.substr(INTERACT_LOOT_PREFIX.length())
+		if _loot_markers.has(drop_id):
+			var marker: Node = _loot_markers[drop_id]
+			_loot_markers.erase(drop_id)
+			if is_instance_valid(marker):
+				marker.queue_free()
+		_set_hint("拾取成功")
+		if actors != null:
+			actors.play_player_action("pickup")
+	return true
 
 
 func _on_wave_started(payload: Dictionary) -> void:
