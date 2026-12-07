@@ -175,6 +175,16 @@ func add_bonus(stat: String, value: float) -> void:
 		_hp = mini(_hp + value, max_hp())
 
 
+## 直接设定某属性加成的绝对值（成长模块的派生层用）。
+## 与 add_bonus 不同，负数也允许——洗点/疯狂扣属性时要把旧加成撤掉。
+func set_bonus(stat: String, value: float) -> void:
+	if value == 0.0:
+		bonuses.erase(stat)
+	else:
+		bonuses[stat] = value
+	_hp = mini(_hp, max_hp())
+
+
 ## 某属性的累计修行加成。
 func bonus_of(stat: String) -> float:
 	return float(bonuses.get(stat, 0.0))

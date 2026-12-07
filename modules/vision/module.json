@@ -1,0 +1,12 @@
+{
+  "id": "vision",
+  "name": "迷雾与视野",
+  "entry": "vision.gd",
+  "order": 85,
+  "contract": "1.13",
+  "provides": ["vision"],
+  "requires": ["player", "growth"],
+  "emits": ["vision.maskAdded", "vision.maskRemoved"],
+  "subscribes": ["weather.changed", "sanity.threshold", "class.changed", "item.equipped", "item.unequipped"],
+  "data": ["data/config/vision.json"]
+}

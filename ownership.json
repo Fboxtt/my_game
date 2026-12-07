@@ -5,42 +5,174 @@
   "mainBranch": "main",
   "branchPrefix": "agent/",
   "owners": {
-    "integration": ["**"],
-    "stage2-3": ["**"],
-    "arch": ["docs/**", "ownership.json"],
-    "fire": ["modules/fire/**"],
-    "daynight": ["modules/daynight/**"],
-    "economy": ["modules/economy/**"],
-    "build": ["modules/build/**", "data/buildings/**", "data/config/build.json", "data/config/perks.json"],
-    "monsters": ["modules/monsters/**", "data/monsters/**", "data/config/combat.json"],
-    "waves": ["modules/waves/**", "data/config/waves.json"],
-    "player": ["modules/player/**", "data/config/player.json"],
-    "gameover": ["modules/gameover/**"],
-    "nav": ["modules/nav/**", "data/config/nav.json"],
-    "farm": ["modules/farm/**", "data/config/farm.json"],
-    "loot": ["modules/loot/**", "data/config/loot.json"],
-    "weather": ["modules/weather/**", "data/config/weather.json"],
-    "items": ["modules/items/**", "data/items/**"],
-    "boss": ["modules/boss/**"],
-    "market": ["modules/market/**", "data/config/market.json"],
-    "npc": ["modules/npc/**", "data/config/npc.json"],
-    "ritual": ["modules/ritual/**", "data/config/ritual.json"],
-    "quest": ["modules/quest/**", "data/config/quests.json"],
-    "defense": ["modules/defense/**", "data/config/defense.json"],
-    "sites": ["modules/sites/**", "data/config/sites.json"],
-    "progression": ["modules/progression/**", "data/config/progression.json"],
-    "faction": ["modules/faction/**", "data/config/faction.json"],
-    "render": ["render/**"],
-    "assets": ["assets/**"],
-    "data": ["data/**"]
+    "integration": [
+      "**"
+    ],
+    "stage2-3": [
+      "**"
+    ],
+    "growth-rewrite": [
+      "**"
+    ],
+    "arch": [
+      "docs/**",
+      "ownership.json"
+    ],
+    "fire": [
+      "modules/fire/**"
+    ],
+    "daynight": [
+      "modules/daynight/**"
+    ],
+    "economy": [
+      "modules/economy/**"
+    ],
+    "build": [
+      "modules/build/**",
+      "data/buildings/**",
+      "data/config/build.json",
+      "data/config/perks.json"
+    ],
+    "monsters": [
+      "modules/monsters/**",
+      "data/monsters/**",
+      "data/config/combat.json"
+    ],
+    "waves": [
+      "modules/waves/**",
+      "data/config/waves.json"
+    ],
+    "player": [
+      "modules/player/**",
+      "data/config/player.json"
+    ],
+    "gameover": [
+      "modules/gameover/**"
+    ],
+    "nav": [
+      "modules/nav/**",
+      "data/config/nav.json"
+    ],
+    "farm": [
+      "modules/farm/**",
+      "data/config/farm.json"
+    ],
+    "loot": [
+      "modules/loot/**",
+      "data/config/loot.json"
+    ],
+    "weather": [
+      "modules/weather/**",
+      "data/config/weather.json"
+    ],
+    "items": [
+      "modules/items/**",
+      "data/items/**"
+    ],
+    "boss": [
+      "modules/boss/**"
+    ],
+    "market": [
+      "modules/market/**",
+      "data/config/market.json"
+    ],
+    "npc": [
+      "modules/npc/**",
+      "data/config/npc.json"
+    ],
+    "ritual": [
+      "modules/ritual/**",
+      "data/config/ritual.json"
+    ],
+    "quest": [
+      "modules/quest/**",
+      "data/config/quests.json"
+    ],
+    "defense": [
+      "modules/defense/**",
+      "data/config/defense.json"
+    ],
+    "sites": [
+      "modules/sites/**",
+      "data/config/sites.json"
+    ],
+    "progression": [
+      "modules/progression/**",
+      "data/config/progression.json"
+    ],
+    "faction": [
+      "modules/faction/**",
+      "data/config/faction.json"
+    ],
+    "growth": [
+      "modules/growth/**",
+      "data/config/attrs.json",
+      "data/config/classes.json"
+    ],
+    "mind": [
+      "modules/mind/**",
+      "data/config/mind.json"
+    ],
+    "power": [
+      "modules/power/**",
+      "data/config/power.json"
+    ],
+    "render": [
+      "render/**"
+    ],
+    "assets": [
+      "assets/**"
+    ],
+    "audio": [
+      "modules/audio/**",
+      "data/config/audio.json",
+      "assets/audio/**",
+      "render/audio_view.gd"
+    ],
+    "savegame": [
+      "modules/savegame/**",
+      "data/config/savegame.json"
+    ],
+    "vision": [
+      "modules/vision/**",
+      "data/config/vision.json"
+    ],
+    "events": [
+      "modules/events/**",
+      "data/config/events.json"
+    ],
+    "data": [
+      "data/**"
+    ],
+    "quality": [
+      "modules/quality/**",
+      "data/config/quality.json"
+    ],
+    "story": [
+      "modules/story/**",
+      "data/config/story.json",
+      "data/config/dialogues.json"
+    ],
+    "population": [
+      "modules/population/**",
+      "data/config/population.json"
+    ]
   },
-  "anyone": ["proposals/**", "worldbook/**"],
-  "generated": [".godot/**", "*.import", "*.uid"],
+  "anyone": [
+    "proposals/**",
+    "worldbook/**"
+  ],
+  "generated": [
+    ".godot/**",
+    "*.import",
+    "*.uid"
+  ],
   "note": "generated 里的文件由 Godot 自动生成，不计入越界。",
   "eventOwners": {
     "building.placed": "build",
     "building.upgraded": "build",
     "building.removed": "build",
+    "building.damaged": "build",
     "tower.fired": "build",
     "perk.offered": "build",
     "perk.chosen": "build",
@@ -49,6 +181,11 @@
     "fire.fuelChanged": "fire",
     "fire.radiusChanged": "fire",
     "fire.extinguished": "fire",
+    "vision.maskAdded": "vision",
+    "vision.maskRemoved": "vision",
+    "mapEvent.warned": "events",
+    "mapEvent.started": "events",
+    "mapEvent.resolved": "events",
     "fire.damaged": "fire",
     "fire.repaired": "fire",
     "phase.changed": "daynight",
@@ -95,8 +232,33 @@
     "faction.reputationChanged": "faction",
     "faction.intelBought": "faction",
     "faction.bountyClaimed": "faction",
+    "attr.changed": "growth",
+    "level.up": "growth",
+    "exp.gained": "growth",
+    "sanity.changed": "mind",
+    "sanity.threshold": "mind",
+    "sanity.broken": "mind",
+    "class.changed": "growth",
+    "element.applied": "power",
+    "element.reacted": "power",
+    "law.unlocked": "power",
+    "reputation.changed": "power",
+    "reputation.tagged": "power",
+    "morale.changed": "mind",
     "game.started": "core",
-    "game.over": "core"
+    "game.over": "core",
+    "quality.changed": "quality",
+    "quality.autoDownshift": "quality",
+    "chapter.started": "story",
+    "chapter.completed": "story",
+    "dialog.started": "story",
+    "dialog.ended": "story",
+    "flag.changed": "story",
+    "achievement.unlocked": "story",
+    "npc.left": "population",
+    "satiety.low": "population",
+    "tag.added": "population",
+    "lord.levelChanged": "population"
   },
   "serviceOwners": {
     "fire": "fire",
@@ -120,7 +282,17 @@
     "defense": "defense",
     "sites": "sites",
     "progression": "progression",
-    "faction": "faction"
+    "faction": "faction",
+    "growth": "growth",
+    "mind": "mind",
+    "power": "power",
+    "audio": "audio",
+    "savegame": "savegame",
+    "vision": "vision",
+    "events": "events",
+    "quality": "quality",
+    "story": "story",
+    "population": "population"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",
@@ -153,7 +325,11 @@
       "global": {
         "meaning": "总体修改：契约、核心、工具、根配置、主场景、测试、文档等跨模块内容",
         "scopeMustBeOwner": false,
-        "onlyOwners": ["integration", "stage2-3"],
+        "onlyOwners": [
+          "integration",
+          "stage2-3",
+          "growth-rewrite"
+        ],
         "scopes": [
           "core",
           "tools",

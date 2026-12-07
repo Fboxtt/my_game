@@ -1,0 +1,92 @@
+{
+  "elements": ["fire", "water", "electric", "poison", "grass"],
+  "elementNames": {
+    "fire": "火",
+    "water": "水",
+    "electric": "雷",
+    "poison": "毒",
+    "grass": "草"
+  },
+  "resistCap": 0.9,
+  "lawSanityCost": 15.0,
+  "affinityForLaw": 100.0,
+  "reactions": {
+    "fire+grass": "燎原",
+    "fire+poison": "爆燃",
+    "fire+water": "蒸汽",
+    "water+electric": "感电",
+    "water+poison": "毒沼",
+    "electric+poison": "蚀骨",
+    "poison+grass": "毒藤",
+    "grass+water": "催生"
+  },
+  "laws": {
+    "burning": {
+      "name": "燃烧",
+      "element": "fire",
+      "effects": [
+        { "bonus": 0.1, "elementMul": 0.1 },
+        { "bonus": 0.5, "elementMul": 0.5 },
+        { "bonus": 0.8, "elementMul": 0.8 },
+        { "bonus": 1.0, "elementMul": 1.0 },
+        { "bonus": 1.2, "elementMul": 1.2 }
+      ]
+    },
+    "flow": {
+      "name": "流动",
+      "element": "water",
+      "effects": [
+        { "bonus": 0.1, "flowMul": 0.1 },
+        { "bonus": 0.5, "flowMul": 0.5 },
+        { "bonus": 0.8, "flowMul": 0.8 },
+        { "bonus": 1.0, "flowMul": 1.0 },
+        { "bonus": 1.2, "flowMul": 1.2 }
+      ]
+    },
+    "judgment": {
+      "name": "裁决",
+      "element": "electric",
+      "effects": [
+        { "bonus": 0.1, "accuracy": 0.1 },
+        { "bonus": 0.5, "accuracy": 0.5 },
+        { "bonus": 0.8, "accuracy": 0.8 },
+        { "bonus": 1.0, "accuracy": 1.0 },
+        { "bonus": 1.2, "accuracy": 1.2 }
+      ]
+    },
+    "corrosion": {
+      "name": "腐蚀",
+      "element": "poison",
+      "effects": [
+        { "bonus": 0.1, "corrosionMul": 0.1 },
+        { "bonus": 0.5, "corrosionMul": 0.5 },
+        { "bonus": 0.8, "corrosionMul": 0.8 },
+        { "bonus": 1.0, "corrosionMul": 1.0 },
+        { "bonus": 1.2, "corrosionMul": 1.2 }
+      ]
+    },
+    "growth": {
+      "name": "生长",
+      "element": "grass",
+      "effects": [
+        { "bonus": 0.1, "growthMul": 0.1 },
+        { "bonus": 0.5, "growthMul": 0.5 },
+        { "bonus": 0.8, "growthMul": 0.8 },
+        { "bonus": 1.0, "growthMul": 1.0 },
+        { "bonus": 1.2, "growthMul": 1.2 }
+      ]
+    }
+  },
+  "monsterElements": {
+    "monkey_ghost": null,
+    "flesh_worm": "electric",
+    "fake_person_ghost": "poison",
+    "ghost_king": "fire"
+  },
+  "monsterResist": {
+    "monkey_ghost": {},
+    "flesh_worm": { "electric": -0.5, "fire": 0.2 },
+    "fake_person_ghost": { "fire": -0.5, "poison": 0.6 },
+    "ghost_king": { "fire": 0.2, "electric": 0.5 }
+  }
+}

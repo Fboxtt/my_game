@@ -1,0 +1,12 @@
+{
+  "id": "quality",
+  "name": "画质档位与性能",
+  "entry": "quality.gd",
+  "order": 90,
+  "contract": "1.14",
+  "provides": ["quality"],
+  "requires": [],
+  "emits": ["quality.changed", "quality.autoDownshift"],
+  "subscribes": [],
+  "data": ["data/config/quality.json"]
+}

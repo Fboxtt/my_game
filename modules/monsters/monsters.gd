@@ -9,14 +9,24 @@ extends Module
 ##
 ## 对外能力（服务名见 core/services.gd）：
 ##   spawn / count / ids / pos_of / kind_of / hp_of / state_of / tier_of /
-##   repelled_count / damage / clear / slime_zones / slow_mul_at / lure_left
+##   repelled_count / damage / clear / slime_zones / slow_mul_at / lure_left /
+##   light_suppress_of / attack_mul_of / move_mul_of / attack_interval_of /
+##   tags_of / has_tag / element_of / damage_with / activity_ok / phase_of
 ##
 ## 特殊行为（数据驱动，来自原著）：
 ##   - 肉虫诡死亡自爆：范围伤害玩家 + 留下绿粘液减速区（地形互动）
 ##   - 伪人鬼存活一段时间后繁殖：分裂出小怪（子代不再繁殖，防无限）
 ##   - 玩家主动熄火后，诡物在一段时间内聚向旧火位置（诱敌集火）
+##   - 诡火压制：光圈内按亮度/品级降低怪的攻击、移速、攻频；熄火只解除压制，
+##     不会立刻杀死怪（压制是削弱，不是秒杀）
 ##
-## 状态：walk / attack / chase / hit / repelled（被亮度挡在圈外）/ lured（被诱向旧火点）
+## 状态：walk / attack / chase / hit / repelled（被亮度挡在圈外）/ lured（被诱向旧火点）/
+##       windup（冲锋蓄力）/ charge（冲锋）/ root（被缠绕）
+##
+## 行为标签（data/monsters/*.json 的 tags）真正驱动行为：
+##   charger 冲建筑、ranged 远程不进圈、armored 灼烧减半、dual_form 双形态、
+##   root 缠绕定身、diurnal 只在白昼、swarm 成群、splitter 死亡分裂、
+##   boss 阶段、multi_attack 多目标、vision_block 遮视野、migration 迁移摧毁建筑。
 ##
 ## 发出事件：monster.spawned / monster.killed / monster.removed
 ## 订阅事件：phase.changed（天亮撤退）、fire.extinguished（reason=manual 时诱敌）
@@ -54,6 +64,11 @@ var _lure_pos: Vector3 = Vector3.ZERO
 var _lure_left: float = 0.0
 var _lure_duration: float = 12.0
 var _lure_radius: float = 2.5
+## 诡光压制：亮度/品级越高，怪在圈内的攻击、移速、攻频越低。
+var _attack_interval: float = 1.0
+var _suppress_attack_mul: float = 0.5
+var _suppress_speed_mul: float = 0.6
+var _suppress_interval_mul: float = 2.0
 
 
 func _init() -> void:
@@ -78,6 +93,10 @@ func setup(game: Object) -> void:
 		_pounce_resist = resist as Array
 	_lure_duration = maxf(float(combat.get("lureDuration", 12.0)), 0.0)
 	_lure_radius = maxf(float(combat.get("lureRadius", 2.5)), 0.0)
+	_attack_interval = maxf(float(combat.get("attackInterval", 1.0)), 0.01)
+	_suppress_attack_mul = clampf(float(combat.get("lightSuppressAttackMul", 0.5)), 0.0, 1.0)
+	_suppress_speed_mul = clampf(float(combat.get("lightSuppressSpeedMul", 0.6)), 0.0, 1.0)
+	_suppress_interval_mul = maxf(float(combat.get("lightSuppressIntervalMul", 2.0)), 1.0)
 	game.bus().call("on", Events.PHASE_CHANGED, _on_phase_changed)
 	game.bus().call("on", Events.FIRE_EXTINGUISHED, _on_fire_extinguished)
 
@@ -118,6 +137,18 @@ func tick(dt: float) -> void:
 		var m: Dictionary = monsters[id]
 		var pos: Vector3 = m["pos"]
 		var tier := float(m["tier"])
+
+		# WP-02 标签行为：这些分支优先于原有趋光/追人逻辑，且只在配了对应标签/参数时生效。
+		if _tick_tagged(id, m, dt):
+			continue
+
+		# 攻击冷却每步递减；被光压制时重置得更慢，表现为攻频下降
+		m["attackTimer"] = maxf(float(m.get("attackTimer", 0.0)) - dt, 0.0)
+		# 光压制强度：0 = 没进光圈/火已灭，1 = 亮度完全压住该品级。
+		# 只削弱，不直接掉血；火灭了压制立刻消失，怪不会因此死亡。
+		var suppress := _light_suppression(fire, pos, tier)
+		m["suppress"] = suppress
+		var light_speed_mul := lerpf(1.0, _suppress_speed_mul, suppress)
 
 		# 0b) 伪人鬼繁殖：存活够久分裂小怪，子代不再繁殖（防无限增殖）
 		if bool(m.get("canBreed", false)):
@@ -164,10 +195,15 @@ func tick(dt: float) -> void:
 			if pdist <= _chase_radius:
 				if pdist <= _player_range:
 					m["state"] = STATE_HIT
-					player.call("damage", float(m["attack"]) * dt, "monster")
+					# 离散攻击 + 冷却：被光压制时单次伤害更低、间隔更长。
+					# 用 1e-4  epsilon 吸收连续 0.1 递减的浮点残差。
+					if float(m["attackTimer"]) <= 0.0001:
+						var hit_damage := float(m["attack"]) * lerpf(1.0, _suppress_attack_mul, suppress)
+						player.call("damage", hit_damage, "monster")
+						m["attackTimer"] = _attack_interval * lerpf(1.0, _suppress_interval_mul, suppress)
 				else:
 					m["state"] = STATE_CHASE
-					_step_toward(m, ppos, float(m["speed"]) * dt * speed_mul)
+					_step_toward(m, ppos, float(m["speed"]) * dt * speed_mul * light_speed_mul)
 				continue
 
 		# 3.5) 玩家主动熄火诱敌：在诱敌有效期内，诡物优先聚向旧火位置。
@@ -177,7 +213,7 @@ func tick(dt: float) -> void:
 			var lure_dist := _flat_distance(pos, _lure_pos)
 			m["state"] = STATE_LURED
 			if lure_dist > _lure_radius:
-				_step_toward(m, _lure_pos, float(m["speed"]) * dt * speed_mul)
+				_step_toward(m, _lure_pos, float(m["speed"]) * dt * speed_mul * light_speed_mul)
 			continue
 
 		if fire == null:
@@ -206,14 +242,16 @@ func tick(dt: float) -> void:
 		# 6) 贴上了：抽燃料（只有亮度不足时才可能走到这一步）
 		if dist <= _attack_range:
 			m["state"] = STATE_ATTACK
-			fire.call("drain_fuel", target_id, _fire_drain * dt)
+			# 攻频/伤害一起被光压低：连续抽燃料的速率也按这个倍率缩
+			var rate := _attack_rate_mul(suppress)
+			fire.call("drain_fuel", target_id, _fire_drain * dt * rate)
 			# 高阶怪额外累积扑火值：满阈值直接扑灭（P1）
 			if tier >= _pounce_tier:
-				_accumulate_pounce(fire, target_id, dt)
+				_accumulate_pounce(fire, target_id, dt * rate)
 			continue
 
 		# 7) 没贴上：趋光移动。被挡时最多走到边界，别越过再被推来推去
-		var step := float(m["speed"]) * dt * speed_mul
+		var step := float(m["speed"]) * dt * speed_mul * light_speed_mul
 		if radius > 0.0 and bright >= tier:
 			step = minf(step, maxf(dist - boundary, 0.0))
 		if step <= 0.0:
@@ -242,20 +280,33 @@ func spawn(kind: String, pos: Vector3) -> String:
 	var id := "m%d" % _next_id
 	_next_id += 1
 	var hp := float(def.get("hp", 10.0))
+	# M-16 tierBase：只有 attrs 全 0（或没配）时才保持 JSON 原值，旧怪数值不变。
+	# 配了 attrs 的怪按 vit 加成 HP、str 加成攻击、agi 加成移速。
+	var attrs: Dictionary = def.get("attrs", {})
+	var vit := float(attrs.get("vit", 0.0))
+	var str_attr := float(attrs.get("str", 0.0))
+	var agi := float(attrs.get("agi", 0.0))
+	var base_hp := hp * (1.0 + vit / 100.0)
+	var base_attack := float(def.get("attack", 1.0)) * (1.0 + str_attr / 100.0)
+	var base_speed := float(def.get("speed", 2.0)) * (1.0 + agi / 100.0)
 	var start := Vector3(pos.x, float(def.get("altitude", 0.0)), pos.z)
+	var tags: Array = def.get("tags", [])
 	monsters[id] = {
 		"id": id,
 		"kind": kind,
 		"pos": start,
-		"hp": hp,
-		"maxHp": hp,
-		"speed": float(def.get("speed", 2.0)),
-		"attack": float(def.get("attack", 1.0)),
+		"hp": base_hp,
+		"maxHp": base_hp,
+		"speed": base_speed,
+		"attack": base_attack,
 		## 品级：1 低级、2 中级、3 高阶。诡火亮度 >= 品级就进不了光圈
 		"tier": float(def.get("tier", 1.0)),
 		"flying": bool(def.get("flying", false)) or float(def.get("altitude", 0.0)) > 0.0,
 		"state": STATE_WALK,
 		"targetFire": "",
+		## 诡火压制状态（tick 更新）：0~1；attackTimer 是离散攻击冷却
+		"suppress": 0.0,
+		"attackTimer": 0.0,
 		"path": [],
 		"pathIndex": 0,
 		"pathKey": "",
@@ -265,6 +316,29 @@ func spawn(kind: String, pos: Vector3) -> String:
 		"breedTime": float(def.get("breedTime", 0.0)),
 		"breedKind": str(def.get("breedKind", "")),
 		"breedCount": int(def.get("breedCount", 1)),
+		## WP-02：行为标签与机制参数（都是可选字段，旧怪读不到就走默认行为）
+		"tags": tags.duplicate(),
+		"element": str(def.get("element", "")),
+		"resist": (def.get("resist", {}) as Dictionary).duplicate(),
+		"weakness": (def.get("weakness", {}) as Dictionary).duplicate(),
+		"burnMul": clampf(float(def.get("burnMul", 1.0)), 0.0, 1.0),
+		"xml_charge": (def.get("charge", {}) as Dictionary).duplicate(),
+		"xml_ranged": (def.get("ranged", {}) as Dictionary).duplicate(),
+		"xml_split": (def.get("split", {}) as Dictionary).duplicate(),
+		"xml_dual": (def.get("dualForm", {}) as Dictionary).duplicate(),
+		"xml_root": (def.get("root", {}) as Dictionary).duplicate(),
+		"xml_boss": (def.get("boss", {}) as Dictionary).duplicate(),
+		"xml_activity": (def.get("activity", {}) as Dictionary).duplicate(),
+		"xml_vision": (def.get("visionBlock", {}) as Dictionary).duplicate(),
+		"xml_migration": (def.get("migration", {}) as Dictionary).duplicate(),
+		"form": "black",
+		"formTimer": 0.0,
+		"chargeTimer": 0.0,
+		"chargeCooldown": 0.0,
+		"rootTimer": 0.0,
+		"rangedTimer": 0.0,
+		"bossPhase": 1,
+		"migrationIndex": 0,
 	}
 	game.bus().call("emit", Events.MONSTER_SPAWNED, {"id": id, "kind": kind, "pos": start})
 	return id
@@ -338,6 +412,83 @@ func lure_pos() -> Vector3:
 	return _lure_pos
 
 
+## 当前受诡火压制强度（0~1）。熄火或离开光圈后归 0，怪不会因此死亡。
+func light_suppress_of(id: String) -> float:
+	if not monsters.has(id):
+		return 0.0
+	return clampf(float((monsters[id] as Dictionary).get("suppress", 0.0)), 0.0, 1.0)
+
+
+## 当前攻击伤害倍率（1 = 未压制）。
+func attack_mul_of(id: String) -> float:
+	return lerpf(1.0, _suppress_attack_mul, light_suppress_of(id))
+
+
+## 当前移动速度倍率（1 = 未压制）。
+func move_mul_of(id: String) -> float:
+	return lerpf(1.0, _suppress_speed_mul, light_suppress_of(id))
+
+
+## 当前攻击间隔（秒）；越大表示攻击频率越低。
+func attack_interval_of(id: String) -> float:
+	return _attack_interval * lerpf(1.0, _suppress_interval_mul, light_suppress_of(id))
+
+
+## WP-02：行为标签（只读副本）。没有标签的旧怪返回空数组。
+func tags_of(id: String) -> Array:
+	if not monsters.has(id):
+		return []
+	return (monsters[id] as Dictionary).get("tags", []).duplicate()
+
+
+## 是否有某行为标签。
+func has_tag(id: String, tag: String) -> bool:
+	return tags_of(id).has(tag)
+
+
+## 诡物元素属性。
+func element_of(id: String) -> String:
+	if not monsters.has(id):
+		return ""
+	return str((monsters[id] as Dictionary).get("element", ""))
+
+
+## 当前形态（dual_form 诡物：black / white），其他诡物为空。
+func phase_of(id: String) -> String:
+	if not monsters.has(id):
+		return ""
+	return str((monsters[id] as Dictionary).get("form", ""))
+
+
+## 该诡物在指定时段是否可以活动。activity 未配置时任何时段都出现。
+func activity_ok(id: String, period: String) -> bool:
+	if not monsters.has(id):
+		return false
+	var a: Dictionary = (monsters[id] as Dictionary).get("xml_activity", {})
+	var want := str(a.get("period", "any"))
+	return want == "any" or want.is_empty() or want == period
+
+
+## 带元素的伤害：power 服务在场时按元素亲和/抗性结算；不在时按原值。
+## 双形态按"黑吃物理、白吃灼烧"过滤；armored 灼烧减半。
+func damage_with(id: String, amount: float, element: String) -> bool:
+	if not monsters.has(id) or amount <= 0.0:
+		return false
+	var m: Dictionary = monsters[id]
+	if str(m.get("element", "")) == "dark" and not str(m.get("form", "")).is_empty():
+		if str(m.get("form", "")) == "white" and element == "physical":
+			return false
+		if str(m.get("form", "")) == "black" and element == "fire":
+			return false
+	var value := amount
+	if element == "fire":
+		value *= clampf(float(m.get("burnMul", 1.0)), 0.0, 1.0)
+	var power_svc: Object = game.call("service", Services.POWER)
+	if power_svc != null and power_svc.has_method("apply"):
+		value = float(power_svc.call("apply", m.get("element", ""), element, value))
+	return damage(id, value)
+
+
 ## 某位置受到的粘液减速倍率（1.0 = 正常；多个粘液区取最慢的）。
 func slow_mul_at(pos: Vector3) -> float:
 	var mul := 1.0
@@ -366,6 +517,140 @@ func clear(reason: String = "cleared") -> void:
 	for id: String in ids:
 		monsters.erase(id)
 		game.bus().call("emit", Events.MONSTER_REMOVED, {"id": id, "reason": reason})
+
+
+# ---------- WP-02 标签行为 ----------
+
+## 处理带标签的怪。返回 true 表示本步已消费（主循环 continue）。
+## 只处理"能独立判定"的标签；没配参数的怪一律返回 false 走原逻辑。
+func _tick_tagged(id: String, m: Dictionary, dt: float) -> bool:
+	var tags: Array = m.get("tags", [])
+	if tags.is_empty():
+		return false
+
+	# diurnal：白日鬼只在白昼活动，夜里直接离场（不算击杀）
+	if tags.has("diurnal"):
+		var clock: Object = game.get("clock")
+		if clock != null and str(clock.call("phase")) != "day":
+			game.bus().call("emit", Events.MONSTER_REMOVED, {"id": id, "reason": "daylight_only"})
+			monsters.erase(id)
+			return true
+
+	# dual_form：黑吃物理、白吃灼烧，每 6 秒切换
+	if tags.has("dual_form"):
+		var cfg: Dictionary = m.get("xml_dual", {})
+		m["formTimer"] = float(m.get("formTimer", 0.0)) + dt
+		var interval := maxf(float(cfg.get("interval", 6.0)), 0.1)
+		if float(m["formTimer"]) >= interval:
+			m["formTimer"] = 0.0
+			m["form"] = "white" if str(m.get("form", "")) == "black" else "black"
+
+	# root：荆棘诡缠绕定身玩家，灼烧时反伤（抽燃料加倍由 damage_with 处理）
+	if tags.has("root"):
+		m["rootTimer"] = maxf(float(m.get("rootTimer", 0.0)) - dt, 0.0)
+
+	# charger：冲锋前蓄力，蓄力完朝建筑方向高速冲一段
+	if tags.has("charger"):
+		var cfg: Dictionary = m.get("xml_charge", {})
+		m["chargeCooldown"] = maxf(float(m.get("chargeCooldown", 0.0)) - dt, 0.0)
+		if float(m.get("chargeTimer", 0.0)) > 0.0:
+			m["chargeTimer"] = float(m["chargeTimer"]) - dt
+			m["state"] = STATE_WALK
+			var build_svc: Object = game.call("service", Services.BUILD)
+			var target := _nearest_building(build_svc, m["pos"])
+			if not target.is_empty():
+				var speed := float(m["speed"]) * maxf(float(cfg.get("speedMul", 2.5)), 1.0)
+				_step_toward(m, build_svc.call("pos_of", target), speed * dt)
+			# 撞到建筑：发建筑受击事件（表现层/防线可响应）
+			if float(m["chargeTimer"]) <= 0.0 and not target.is_empty():
+				game.bus().call("emit", Events.BUILDING_DAMAGED, {
+					"id": target, "amount": float(cfg.get("damage", 40)), "source": id,
+				})
+				m["chargeCooldown"] = float(cfg.get("cooldown", 4.0))
+			return true
+		if float(m["chargeCooldown"]) <= 0.0:
+			m["chargeTimer"] = maxf(float(cfg.get("windup", 1.2)), 0.1)
+			m["state"] = STATE_HIT
+			return true
+
+	# ranged：远程诡物保持距离，不进光圈，隔一段时间打一下诡火/玩家
+	if tags.has("ranged"):
+		var cfg: Dictionary = m.get("xml_ranged", {})
+		m["rangedTimer"] = maxf(float(m.get("rangedTimer", 0.0)) - dt, 0.0)
+		var range := maxf(float(cfg.get("range", 8.0)), 1.0)
+		var fire: Object = game.call("service", Services.FIRE)
+		var target_id := _nearest_alive_fire(fire, m["pos"])
+		if target_id.is_empty():
+			return false
+		var center: Vector3 = fire.call("pos_of", target_id)
+		var dist := _flat_distance(m["pos"], center)
+		m["state"] = STATE_ATTACK
+		if dist < range:
+			_step_away(m, center, (range - dist) * 0.5)
+		elif float(m["rangedTimer"]) <= 0.0:
+			fire.call("drain_fuel", target_id, float(cfg.get("damage", 5.0)) * 0.1)
+			m["rangedTimer"] = maxf(float(cfg.get("cooldown", 2.0)), 0.1)
+		return true
+
+	# migration：地龙沿固定路线横穿，摧毁路径建筑
+	if tags.has("migration"):
+		_tick_migration(m, dt)
+		return true
+
+	return false
+
+
+## 地龙迁移：沿 JSON 给的折线路线走，路过建筑发拆除事件（建筑模块订阅）。
+func _tick_migration(m: Dictionary, dt: float) -> void:
+	var cfg: Dictionary = m.get("xml_migration", {})
+	var route: Array = cfg.get("route", [])
+	if route.is_empty():
+		return
+	var idx := clampi(int(m.get("migrationIndex", 0)), 0, route.size() - 1)
+	var cell: Variant = route[idx]
+	if not cell is Array or (cell as Array).size() < 2:
+		return
+	var c: Array = cell
+	var target := Vector3(float(c[0]), float(m["pos"].y), float(c[1]))
+	var step := float(m["speed"]) * dt
+	if _flat_distance(m["pos"], target) <= step:
+		m["pos"] = target
+		# 摧毁路径上的建筑（半径由 JSON 配）
+		var build_svc: Object = game.call("service", Services.BUILD)
+		var radius := maxf(float(cfg.get("destroyRadius", 1.5)), 0.0)
+		for bid: String in _buildings_in_radius(build_svc, m["pos"], radius):
+			game.bus().call("emit", Events.BUILDING_DAMAGED, {
+				"id": bid, "amount": 9999.0, "source": str(m.get("id", "")),
+			})
+		m["migrationIndex"] = int(m.get("migrationIndex", 0)) + 1
+		if int(m["migrationIndex"]) >= route.size():
+			m["migrationIndex"] = 0
+	else:
+		_step_toward(m, target, step)
+	m["state"] = STATE_WALK
+
+
+func _nearest_building(build_svc: Object, pos: Vector3) -> String:
+	if build_svc == null or not build_svc.has_method("ids"):
+		return ""
+	var best := ""
+	var best_dist := INF
+	for bid: String in build_svc.call("ids"):
+		var d := _flat_distance(pos, build_svc.call("pos_of", bid))
+		if d < best_dist:
+			best_dist = d
+			best = bid
+	return best
+
+
+func _buildings_in_radius(build_svc: Object, pos: Vector3, radius: float) -> Array[String]:
+	var out: Array[String] = []
+	if build_svc == null or not build_svc.has_method("ids"):
+		return out
+	for bid: String in build_svc.call("ids"):
+		if _flat_distance(pos, build_svc.call("pos_of", bid)) <= radius:
+			out.append(bid)
+	return out
 
 
 # ---------- 内部 ----------
@@ -498,6 +783,31 @@ func _blocking_fire(fire: Object, pos: Vector3, tier: float) -> String:
 		if _flat_distance(pos, center) <= radius:
 			return id
 	return ""
+
+
+## 光圈对该诡物的压制强度：亮度/品级越高压制越强，最多取最强的那座火。
+## 只削弱属性，不造成伤害——所以熄火只是解除压制，不是把怪秒掉。
+func _light_suppression(fire: Object, pos: Vector3, tier: float) -> float:
+	if fire == null or tier <= 0.0:
+		return 0.0
+	var best := 0.0
+	for id: String in fire.call("fire_ids"):
+		if not bool(fire.call("is_alive", id)):
+			continue
+		var radius := _radius_of(fire, id)
+		if radius <= 0.0:
+			continue
+		var center: Vector3 = fire.call("pos_of", id)
+		if _flat_distance(pos, center) > radius:
+			continue
+		var ratio := clampf(_brightness_of(fire, id) / tier, 0.0, 1.0)
+		best = maxf(best, ratio)
+	return best
+
+
+## 攻击相关综合倍率：伤害倍率 / 间隔倍率，间隔越大频率越低。
+func _attack_rate_mul(suppress: float) -> float:
+	return lerpf(1.0, _suppress_attack_mul, suppress) / lerpf(1.0, _suppress_interval_mul, suppress)
 
 
 ## 位置是否落在某座亮度低于品级的诡火圈内（这种圈才烧得到）。

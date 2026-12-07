@@ -12,6 +12,8 @@ class_name Events
 const BUILDING_PLACED := "building.placed"
 const BUILDING_UPGRADED := "building.upgraded"
 const BUILDING_REMOVED := "building.removed"
+## 建筑受击（WP-02 冲墙诡 / 地龙）：载荷 id / amount / source
+const BUILDING_DAMAGED := "building.damaged"
 
 ## 诡火
 const FIRE_FUEL_CHANGED := "fire.fuelChanged"
@@ -71,6 +73,21 @@ const FACTION_REPUTATION := "faction.reputationChanged"
 const FACTION_INTEL := "faction.intelBought"
 const FACTION_BOUNTY := "faction.bountyClaimed"
 
+## 成长 / 心智 / 力量（契约 1.12，见 docs/CHARACTER_STATS.md）
+const ATTR_CHANGED := "attr.changed"
+const LEVEL_UP := "level.up"
+const EXP_GAINED := "exp.gained"
+const SANITY_CHANGED := "sanity.changed"
+const SANITY_THRESHOLD := "sanity.threshold"
+const SANITY_BROKEN := "sanity.broken"
+const CLASS_CHANGED := "class.changed"
+const ELEMENT_APPLIED := "element.applied"
+const ELEMENT_REACTED := "element.reacted"
+const LAW_UNLOCKED := "law.unlocked"
+const REPUTATION_CHANGED := "reputation.changed"
+const REPUTATION_TAGGED := "reputation.tagged"
+const MORALE_CHANGED := "morale.changed"
+
 ## 捕兽夹
 const TRAP_THROWN := "trap.thrown"
 const TRAP_SPRUNG := "trap.sprung"
@@ -103,12 +120,40 @@ const WAVE_ENDED := "wave.ended"
 const GAME_STARTED := "game.started"
 const GAME_OVER := "game.over"
 
+## 视野遮罩（WP-05）：血雾/诡眼等局部遮蔽的出现与消失
+const VISION_MASK_ADDED := "vision.maskAdded"
+const VISION_MASK_REMOVED := "vision.maskRemoved"
+
+## 地图事件（WP-09）：预警 / 开始 / 选择结算
+const MAP_EVENT_WARNED := "mapEvent.warned"
+const MAP_EVENT_STARTED := "mapEvent.started"
+const MAP_EVENT_RESOLVED := "mapEvent.resolved"
+
+## 画质（WP-06）：档位切换 / 自动降档
+const QUALITY_CHANGED := "quality.changed"
+const QUALITY_AUTO_DOWNSHIFT := "quality.autoDownshift"
+
+## 人口社交（WP-10）：叛离 / 饱食度告警 / 印象标签 / 领主等级
+const NPC_LEFT := "npc.left"
+const SATIETY_LOW := "satiety.low"
+const TAG_ADDED := "tag.added"
+const LORD_LEVEL_CHANGED := "lord.levelChanged"
+
+## 剧情（WP-08）：章节 / 对话 / 进度标记 / 成就
+const CHAPTER_STARTED := "chapter.started"
+const CHAPTER_COMPLETED := "chapter.completed"
+const DIALOG_STARTED := "dialog.started"
+const DIALOG_ENDED := "dialog.ended"
+const FLAG_CHANGED := "flag.changed"
+const ACHIEVEMENT_UNLOCKED := "achievement.unlocked"
+
 
 ## 事件名 -> 载荷字段名数组。校验器据此检查。
 const DEFS: Dictionary = {
 	BUILDING_PLACED: ["id", "defId", "pos", "level"],
 	BUILDING_UPGRADED: ["id", "defId", "level"],
 	BUILDING_REMOVED: ["id"],
+	BUILDING_DAMAGED: ["id", "amount", "source"],
 	TOWER_FIRED: ["id", "defId", "pos", "targetId"],
 	PERK_OFFERED: ["buildingId", "options"],
 	PERK_CHOSEN: ["buildingId", "perkId", "effects"],
@@ -146,6 +191,10 @@ const DEFS: Dictionary = {
 	ITEM_APPRAISED: ["itemId", "grade"],
 	NPC_AFFINITY: ["npcId", "affinity"],
 	NPC_RECRUITED: ["npcId"],
+	NPC_LEFT: ["npcId", "reason"],
+	SATIETY_LOW: ["npcId", "satiety"],
+	TAG_ADDED: ["tag", "scope"],
+	LORD_LEVEL_CHANGED: ["level"],
 	RITUAL_SACRIFICED: ["kind", "reward", "amount"],
 	RITUAL_REPAIRED: ["fireId"],
 	QUEST_STARTED: ["questId"],
@@ -160,6 +209,20 @@ const DEFS: Dictionary = {
 	FACTION_REPUTATION: ["value", "delta"],
 	FACTION_INTEL: ["kind", "cost"],
 	FACTION_BOUNTY: ["monsterKind", "reward"],
+
+	ATTR_CHANGED: ["who", "attr", "old", "new"],
+	LEVEL_UP: ["who", "level", "points"],
+	EXP_GAINED: ["who", "amount", "source"],
+	SANITY_CHANGED: ["who", "delta", "san", "reason"],
+	SANITY_THRESHOLD: ["who", "band", "prev"],
+	SANITY_BROKEN: ["who"],
+	CLASS_CHANGED: ["who", "class", "slot"],
+	ELEMENT_APPLIED: ["target", "element", "stacks"],
+	ELEMENT_REACTED: ["target", "a", "b", "reaction"],
+	LAW_UNLOCKED: ["who", "law", "sequence"],
+	REPUTATION_CHANGED: ["scope", "faction", "delta", "witnessed"],
+	REPUTATION_TAGGED: ["scope", "faction", "tag"],
+	MORALE_CHANGED: ["group", "delta", "morale"],
 
 	TRAP_THROWN: ["id", "from", "to"],
 	TRAP_SPRUNG: ["id", "monsterKind"],
@@ -176,6 +239,23 @@ const DEFS: Dictionary = {
 
 	GAME_STARTED: [],
 	GAME_OVER: ["reason"],
+
+	VISION_MASK_ADDED: ["id", "center", "radius", "duration"],
+	VISION_MASK_REMOVED: ["id"],
+
+	MAP_EVENT_WARNED: ["id", "text", "seconds"],
+	MAP_EVENT_STARTED: ["id", "name"],
+	MAP_EVENT_RESOLVED: ["id", "choice", "name"],
+
+	QUALITY_CHANGED: ["level", "reason"],
+	QUALITY_AUTO_DOWNSHIFT: ["from", "to"],
+
+	CHAPTER_STARTED: ["chapter", "title"],
+	CHAPTER_COMPLETED: ["chapter", "stats"],
+	DIALOG_STARTED: ["id", "speaker"],
+	DIALOG_ENDED: ["id", "choice"],
+	FLAG_CHANGED: ["flag", "value"],
+	ACHIEVEMENT_UNLOCKED: ["id", "title"],
 }
 
 

@@ -1,0 +1,12 @@
+{
+  "id": "story",
+  "name": "剧情与任务内容",
+  "entry": "story.gd",
+  "order": 95,
+  "contract": "1.15",
+  "provides": ["story"],
+  "requires": ["economy", "mind", "faction"],
+  "emits": ["chapter.started", "chapter.completed", "dialog.started", "dialog.ended", "flag.changed", "achievement.unlocked"],
+  "subscribes": ["monster.killed", "trap.cleared", "building.placed", "wave.ended", "day.started", "quest.completed", "fire.repaired", "ritual.sacrificed", "market.purchased", "law.unlocked", "item.appraised", "npc.recruited", "loot.dropped", "building.upgraded", "resource.changed"],
+  "data": ["data/config/story.json", "data/config/dialogues.json"]
+}

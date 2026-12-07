@@ -1,0 +1,23 @@
+{
+  "id": "altar_tower",
+  "name": "祭塔",
+  "assetId": "building_altar_tower",
+  "footprint": {
+    "w": 2,
+    "d": 2
+  },
+  "height": 5,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 25,
+      "stats": {
+        "sacrificeReward": 3,
+        "corpseCapacity": 10
+      }
+    }
+  ],
+  "tags": [
+    "ritual"
+  ]
+}

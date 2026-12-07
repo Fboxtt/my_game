@@ -1,0 +1,25 @@
+{
+  "id": "meat_farm",
+  "name": "肉田",
+  "assetId": "building_farm",
+  "footprint": {
+    "w": 2,
+    "d": 2
+  },
+  "height": 1,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 15,
+      "stats": {
+        "crop": "meat",
+        "growTime": 40,
+        "heal": 8
+      }
+    }
+  ],
+  "tags": [
+    "farm",
+    "food"
+  ]
+}

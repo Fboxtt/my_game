@@ -1,0 +1,12 @@
+{
+  "id": "mind",
+  "name": "心智与士气",
+  "entry": "mind.gd",
+  "order": 68,
+  "contract": "1.12",
+  "provides": ["mind"],
+  "requires": ["player", "growth"],
+  "emits": ["sanity.changed", "sanity.threshold", "sanity.broken", "morale.changed"],
+  "subscribes": ["player.charmed", "monster.killed", "player.hurt"],
+  "data": ["data/config/mind.json"]
+}

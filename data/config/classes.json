@@ -1,0 +1,65 @@
+{
+  "main": "architect",
+  "subUnlockLevel": 5,
+  "subReplaceLevel": 15,
+  "subReplaceCost": 10.0,
+  "subExpMul": 1.5,
+  "classes": {
+    "architect": {
+      "name": "建筑师",
+      "growth": { "vit": 0.6, "str": 0.5, "agi": 0.7, "per": 1.3, "spi": 1.2, "cha": 1.0, "lea": 1.4 },
+      "elementAffinity": { "fire": 10, "earth": 20 },
+      "skills": ["blueprint_sight", "energy_efficiency", "triple_choice"],
+      "passives": { "buildCostMul": 0.9, "appraiseBonus": 1 }
+    },
+    "cultivator": {
+      "name": "修行者",
+      "growth": { "vit": 1.2, "str": 1.4, "agi": 1.1, "per": 0.6, "spi": 0.7, "cha": 0.6, "lea": 0.5 },
+      "elementAffinity": { "fire": 20, "electric": 10 },
+      "skills": ["martial_art", "flurry"],
+      "passives": { "attackDamageMul": 1.1 }
+    },
+    "nightwalker": {
+      "name": "夜行者",
+      "growth": { "vit": 0.7, "str": 0.8, "agi": 1.6, "per": 1.4, "spi": 0.8, "cha": 0.7, "lea": 0.6 },
+      "elementAffinity": { "water": 15, "poison": 10 },
+      "skills": ["dark_vision"],
+      "passives": { "visionBonus": 10.0, "visibilityMul": 0.3 }
+    },
+    "alchemist": {
+      "name": "炼丹师",
+      "growth": { "vit": 0.7, "str": 0.4, "agi": 0.6, "per": 1.3, "spi": 1.5, "cha": 0.9, "lea": 0.7 },
+      "elementAffinity": { "grass": 25, "water": 10 },
+      "skills": ["potion_brew"],
+      "passives": { "cropMul": 1.2, "sanityRestore": 5.0 }
+    },
+    "smith": {
+      "name": "炼器师",
+      "growth": { "vit": 0.9, "str": 1.3, "agi": 0.6, "per": 1.2, "spi": 0.8, "cha": 0.5, "lea": 0.5 },
+      "elementAffinity": { "fire": 20, "earth": 15 },
+      "skills": ["forge"],
+      "passives": { "buildCostMul": 0.85 }
+    },
+    "vigil": {
+      "name": "守夜人",
+      "growth": { "vit": 0.6, "str": 0.5, "agi": 0.7, "per": 1.2, "spi": 1.7, "cha": 0.8, "lea": 1.0 },
+      "elementAffinity": { "fire": 15, "water": 15 },
+      "skills": ["look_back"],
+      "passives": { "lawCapacityBonus": 1 }
+    },
+    "dawnbringer": {
+      "name": "启夜人",
+      "growth": { "vit": 1.0, "str": 0.7, "agi": 0.6, "per": 1.0, "spi": 1.5, "cha": 1.1, "lea": 1.2 },
+      "elementAffinity": { "fire": 30 },
+      "skills": ["fire_brightness"],
+      "passives": { "brightnessBonus": 0.5 }
+    },
+    "undead": {
+      "name": "活死人",
+      "growth": { "vit": 1.5, "str": 1.4, "agi": 0.9, "per": 0.6, "spi": 0.5, "cha": 0.2, "lea": 0.3 },
+      "elementAffinity": { "poison": 25, "electric": 10 },
+      "skills": ["hide_heaven"],
+      "passives": { "hpRegen": 1.0 }
+    }
+  }
+}

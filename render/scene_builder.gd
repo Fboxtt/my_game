@@ -30,11 +30,21 @@ static func build_terrain(map_def: Dictionary) -> Node3D:
 				continue
 			var entry: Dictionary = legend[ch]
 			var asset_id := str(entry.get("assetId", "tile_wasteland"))
-			var height := float(entry.get("height", 0.0))
 			var node := ProxyFactory.create(asset_id)
-			node.position = Vector3(origin_x + c * cell, height, origin_z + r * cell)
+			var base_y := _tile_base_y(entry, asset_id)
+			node.position = Vector3(origin_x + c * cell, base_y, origin_z + r * cell)
 			root.add_child(node)
 	return root
+
+
+## 模型都以脚底为原点，地图里的 height 只是"想要的地表高度"。
+## 直接拿它当底面 Y 会让岩石整块抬到空中、裂缝沉到地面下一米变成空洞。
+## 这里把底面夹在 [-模型厚度, 0]：岩石贴地，裂缝只浅浅凹下去，视觉上连续。
+static func _tile_base_y(entry: Dictionary, asset_id: String) -> float:
+	var spec := ProxyFactory.spec_of(asset_id)
+	var size_arr: Array = spec.get("size", [1.0, 1.0, 1.0])
+	var model_h := maxf(float(size_arr[1]) if size_arr.size() > 1 else 1.0, 0.01)
+	return clampf(float(entry.get("height", 0.0)), -model_h, 0.0)
 
 
 ## 地图中心点（世界坐标）。
@@ -63,11 +73,11 @@ static func find_cell(map_def: Dictionary, ch: String) -> Variant:
 		var row := str(rows[r])
 		for c: int in row.length():
 			if row[c] == ch:
-				var height := 0.0
+				var base_y := 0.0
 				if legend.has(ch):
 					var entry: Dictionary = legend[ch]
-					height = float(entry.get("height", 0.0))
-				return Vector3(origin_x + c * cell, height, origin_z + r * cell)
+					base_y = _tile_base_y(entry, str(entry.get("assetId", "tile_wasteland")))
+				return Vector3(origin_x + c * cell, base_y, origin_z + r * cell)
 	return null
 
 

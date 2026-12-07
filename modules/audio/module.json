@@ -1,0 +1,20 @@
+{
+  "id": "audio",
+  "name": "音频",
+  "entry": "audio.gd",
+  "order": 90,
+  "contract": "1.13",
+  "provides": ["audio"],
+  "requires": ["fire"],
+  "emits": [],
+  "subscribes": [
+    "building.placed", "building.upgraded", "building.removed", "tower.fired",
+    "monster.killed", "monster.spawned", "player.hurt",
+    "fire.extinguished", "fire.damaged", "fire.repaired",
+    "trap.thrown", "trap.sprung", "trap.reeled",
+    "boss.spawned", "boss.bolt", "wave.started",
+    "day.started", "night.started", "phase.changed", "weather.changed",
+    "sanity.threshold", "level.up", "law.unlocked", "game.over"
+  ],
+  "data": ["data/config/audio.json"]
+}

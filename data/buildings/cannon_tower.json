@@ -1,0 +1,29 @@
+{
+  "id": "cannon_tower",
+  "name": "炮塔",
+  "assetId": "building_cannon_tower",
+  "footprint": {
+    "w": 2,
+    "d": 2
+  },
+  "height": 4,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 120,
+      "stats": {
+        "damage": 80,
+        "range": 32,
+        "cooldown": 2.0,
+        "splash": 3.0,
+        "noCorpse": true,
+        "energyPerSec": 0.2
+      }
+    }
+  ],
+  "tags": [
+    "defense",
+    "ranged",
+    "blast"
+  ]
+}

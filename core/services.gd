@@ -72,9 +72,39 @@ const PROGRESSION := "progression"
 ## 势力：家族上缴、声望目击、商会情报与悬赏
 const FACTION := "faction"
 
+## 成长：五属性叠加层、经验等级、境界与主副职业（契约 1.12）
+const GROWTH := "growth"
+
+## 心智：理智状态、阈值效果与群体士气
+const MIND := "mind"
+
+## 力量：五元素亲和/抗性、元素反应与法则序列
+const POWER := "power"
+
+## 音频：总线、事件音效映射、3D 定位与 BGM 切换（契约 1.13）
+const AUDIO := "audio"
+
+## 存档：多槽位、自动存档、版本迁移与损坏检测（契约 1.13）
+const SAVEGAME := "savegame"
+
+## 视野：双燃料照明、遮罩、浓雾与理智缩视野（契约 1.13）
+const VISION := "vision"
+
+## 地图事件：随机事件调度、预警与后果链（契约 1.13）
+const EVENTS := "events"
+
+## 画质：四档档位、运行时渲染参数、自动降档（契约 1.14）
+const QUALITY := "quality"
+
+## 剧情：章节、进度标记、对话、成就（契约 1.15）
+const STORY := "story"
+
+## 人口：分组、饱食度、领主等级、评价标签、士气、叛离（契约 1.16）
+const POPULATION := "population"
+
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS, MARKET, NPC, RITUAL, QUEST, DEFENSE, SITES, PROGRESSION, FACTION]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS, MARKET, NPC, RITUAL, QUEST, DEFENSE, SITES, PROGRESSION, FACTION, GROWTH, MIND, POWER, AUDIO, SAVEGAME, VISION, EVENTS, QUALITY, STORY, POPULATION]
 
 
 ## 服务名是否已登记。

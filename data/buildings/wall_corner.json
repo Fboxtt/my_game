@@ -1,0 +1,25 @@
+{
+  "id": "wall_corner",
+  "name": "城墙转角",
+  "assetId": "building_wall_corner",
+  "footprint": {
+    "w": 1,
+    "d": 1
+  },
+  "height": 2,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 3,
+      "stats": {
+        "block": true,
+        "height": 2
+      }
+    }
+  ],
+  "tags": [
+    "defense",
+    "wall",
+    "corner"
+  ]
+}

@@ -76,6 +76,17 @@ func _test_data() -> void:
 	var pos: Variant = SceneBuilder.find_cell(map_def, "F")
 	check(pos != null, "能定位到 F 的世界坐标")
 
+	print("=== 地形贴合 ===")
+	var terrain := SceneBuilder.build_terrain(map_def)
+	var highest := -INF
+	var lowest := INF
+	for child: Node in terrain.get_children():
+		highest = maxf(highest, (child as Node3D).position.y)
+		lowest = minf(lowest, (child as Node3D).position.y)
+	check(highest <= 0.001, "地形块不悬空（最高 baseY=%.2f）" % highest)
+	check(lowest >= -0.3, "裂缝只是浅凹陷，不是空洞（最低 baseY=%.2f）" % lowest)
+	terrain.free()
+
 	print("=== 捕兽夹配置 ===")
 	var eco: Dictionary = data().call("cfg", "economy")
 	var trappable: Array = eco.get("trappable", [])

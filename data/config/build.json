@@ -4,5 +4,6 @@
   "maxBuildings": 64,
   "freeFirstFire": true,
   "towerAmmo": 24,
-  "towerRefuelCost": 5.0
+  "towerRefuelCost": 5.0,
+  "defaultDurability": 100.0
 }

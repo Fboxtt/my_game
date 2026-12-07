@@ -1,0 +1,60 @@
+{
+  "darkDrainPerSec": 1.5,
+  "fireRestorePerSec": 2.0,
+  "satietyRestorePerSec": 0.5,
+  "charmDrain": 5.0,
+  "sacrificeDrain": 30.0,
+  "madnessSpiritLoss": 5.0,
+  "sanityMaxDefault": 100,
+  "resetAfterBreak": 20.0,
+  "moraleDefault": 50,
+  "moraleOnKill": 1,
+  "moraleOnHurt": -2,
+  "moraleHigh": 80,
+  "moraleLow": 40,
+  "moraleMulHigh": 1.1,
+  "moraleMulLow": 0.8,
+  "bands": [
+    { "min": 0.7, "name": "清醒" },
+    { "min": 0.4, "name": "动摇" },
+    { "min": 0.2, "name": "幻觉" },
+    { "min": 0.0, "name": "恐慌" }
+  ],
+  "thresholdEffects": {
+    "清醒": {
+      "visionMul": 1.0,
+      "perceptionMul": 1.0,
+      "chaos": false,
+      "buildFailChance": 0.0,
+      "phantom": false
+    },
+    "动摇": {
+      "visionMul": 0.8,
+      "perceptionMul": 0.7,
+      "chaos": false,
+      "buildFailChance": 0.0,
+      "phantom": false
+    },
+    "幻觉": {
+      "visionMul": 0.8,
+      "perceptionMul": 0.7,
+      "chaos": false,
+      "buildFailChance": 0.0,
+      "phantom": true
+    },
+    "恐慌": {
+      "visionMul": 0.8,
+      "perceptionMul": 0.7,
+      "chaos": true,
+      "buildFailChance": 0.3,
+      "phantom": true
+    },
+    "疯狂": {
+      "visionMul": 0.6,
+      "perceptionMul": 0.5,
+      "chaos": true,
+      "buildFailChance": 0.5,
+      "phantom": true
+    }
+  }
+}

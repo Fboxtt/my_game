@@ -6,7 +6,7 @@ extends Module
 ##   place / place_with_id / can_place / upgrade / upgrade_cost / remove
 ##   ids / def_of / pos_of / level_of
 ##   roll_perks / pending_perks / choose_perk / active_perks / stat_modifiers
-##   ammo_of / refuel
+##   ammo_of / refuel / durability_of / damage_building
 ##
 ## 规则：
 ##   - 放置要校验地图边界、格子可通行、不与已有建筑重叠；失败不扣钱不发事件。
@@ -36,6 +36,7 @@ func _init() -> void:
 func setup(game: Object) -> void:
 	super.setup(game)
 	game.register_service(Services.BUILD, self)
+	game.bus().call("on", Events.BUILDING_DAMAGED, _on_building_damaged)
 	_cfg = game.data().call("cfg", "build")
 	_perk_cfg = game.data().call("cfg", "perks")
 	var map_id := str(_cfg.get("mapId", ""))
@@ -56,7 +57,10 @@ func tick(dt: float) -> void:
 	for id: String in buildings.keys():
 		var b: Dictionary = buildings[id]
 		var def_id := str(b["defId"])
-		if def_id == "arrow_tower":
+		var def: Dictionary = game.data().call("building", def_id)
+		var tags: Array = def.get("tags", [])
+		# B-01~B-05/B-15：带 defense+ranged 的新建筑复用箭塔开火逻辑
+		if def_id == "arrow_tower" or (tags.has("defense") and tags.has("ranged")):
 			_tick_tower(id, b, dt, monsters_obj)
 		elif def_id == "spike":
 			_tick_spike(id, b, dt, monsters_obj)
@@ -259,6 +263,34 @@ func roll_perks(def_id: String, count: int) -> Array[Dictionary]:
 
 
 ## 拆除建筑。不退款；fire 模块订阅 building.removed 后清掉对应诡火。
+## 建筑当前耐久（不存在返回 0）。
+func durability_of(building_id: String) -> float:
+	if not buildings.has(building_id):
+		return 0.0
+	return float((buildings[building_id] as Dictionary).get("durability", 0.0))
+
+
+## 建筑受击：扣耐久，归零则拆除。返回是否真的扣到血。
+func damage_building(building_id: String, amount: float, _source: String = "") -> bool:
+	if not buildings.has(building_id) or amount <= 0.0:
+		return false
+	var b: Dictionary = buildings[building_id]
+	var left := float(b.get("durability", 0.0)) - amount
+	if left <= 0.0:
+		remove(building_id)
+	else:
+		b["durability"] = left
+	return true
+
+
+func _on_building_damaged(payload: Dictionary) -> void:
+	damage_building(
+		str(payload.get("id", "")),
+		float(payload.get("amount", 0.0)),
+		str(payload.get("source", ""))
+	)
+
+
 func remove(building_id: String) -> bool:
 	if not buildings.has(building_id):
 		return false
@@ -296,6 +328,12 @@ func _full_ammo() -> float:
 
 # ---------- 内部 ----------
 
+func tags_of_def(def_id: String) -> Array:
+	var def: Dictionary = game.data().call("building", def_id)
+	var tags: Variant = def.get("tags", [])
+	return tags if tags is Array else []
+
+
 func _place_as(id: String, def_id: String, pos: Vector3, level: int, charge: bool) -> bool:
 	if id.is_empty() or buildings.has(id):
 		return false
@@ -308,7 +346,12 @@ func _place_as(id: String, def_id: String, pos: Vector3, level: int, charge: boo
 		if eco == null or not bool(eco.call("spend", cost)):
 			return false
 	buildings[id] = {"defId": def_id, "pos": pos, "level": level}
-	if def_id == "arrow_tower":
+	# B-17 建筑耐久：从建筑定义读 durability，缺省按配置默认。旧建筑定义不变也能跑。
+	var def: Dictionary = game.data().call("building", def_id)
+	var durability := float(def.get("durability", _cfg.get("defaultDurability", 100.0)))
+	buildings[id]["durability"] = durability
+	buildings[id]["maxDurability"] = durability
+	if def_id == "arrow_tower" or (tags_of_def(def_id).has("defense") and tags_of_def(def_id).has("ranged")):
 		buildings[id]["ammo"] = _full_ammo()
 	game.bus().call("emit", Events.BUILDING_PLACED, {
 		"id": id, "defId": def_id, "pos": pos, "level": level,
@@ -444,7 +487,19 @@ func _tick_tower(id: String, b: Dictionary, dt: float, monsters_obj: Object) -> 
 	var defense: Object = game.call("service", Services.DEFENSE)
 	if defense != null:
 		damage *= maxf(float(defense.call("tower_bonus_at", b["pos"])), 0.1)
-	monsters_obj.call("damage", target, damage)
+	# B-04 炮塔：溅射 + 元素伤害；noCorpse 时走不留尸体的击杀路径
+	var splash := float(stats.get("splash", 0.0))
+	if splash > 0.0:
+		for mid: String in monsters_obj.call("ids"):
+			if mid == target:
+				continue
+			var mp: Vector3 = monsters_obj.call("pos_of", mid)
+			if Vector2(mp.x - b["pos"].x, mp.z - b["pos"].z).length() <= splash:
+				monsters_obj.call("damage", mid, damage * 0.5)
+	if bool(stats.get("noCorpse", false)):
+		monsters_obj.call("damage_with", target, damage, "blast")
+	else:
+		monsters_obj.call("damage", target, damage)
 	game.bus().call("emit", Events.TOWER_FIRED, {
 		"id": id, "defId": str(b["defId"]), "pos": b["pos"], "targetId": target,
 	})

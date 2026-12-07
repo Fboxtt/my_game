@@ -1,0 +1,22 @@
+{
+  "id": "warehouse",
+  "name": "仓库",
+  "assetId": "building_warehouse",
+  "footprint": {
+    "w": 2,
+    "d": 2
+  },
+  "height": 3,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 20,
+      "stats": {
+        "storageCap": 100
+      }
+    }
+  ],
+  "tags": [
+    "economy"
+  ]
+}

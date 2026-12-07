@@ -30,6 +30,10 @@ var world_env: WorldEnvironment
 var _fog_base: float = 0.01
 var cam: Camera3D
 var actors: ActorView
+## 音频表现层：把 audio 模块的调用记录转成实际播放器
+var audio_view: AudioView
+## 画质表现层：把 quality 档位参数应用到 Viewport / 阴影 / 光源
+var quality_view: QualityView
 var fire_nodes: Dictionary = {}  # 诡火 id -> { "light": OmniLight3D, "ring": MeshInstance3D }
 var building_nodes: Dictionary = {}  # 建筑 id -> Node3D
 var fire_id: String = "fire_main"
@@ -50,6 +54,9 @@ var _hud_scroll: ScrollContainer
 var _resolution_option: OptionButton
 var _resolution_index: int = 3
 var _display_cfg: Dictionary = {}
+## 画质档位下拉
+var _quality_option: OptionButton
+var _quality_levels: Array[String] = []
 ## 重启二次确认：首次点击进入确认态， deadline 为到期毫秒时间戳（0 表示未确认）
 var _restart_confirm_deadline: int = 0
 const RESTART_CONFIRM_MS: int = 5000
@@ -107,6 +114,20 @@ func _ready() -> void:
 	# 4. 构建场景（地形、光照、相机、角色与诡物）
 	_build_scene()
 
+	# 4b. 音频表现层：必须在模块装好之后建，才能取到 audio 服务
+	audio_view = AudioView.new()
+	audio_view.name = "AudioView"
+	add_child(audio_view)
+	audio_view.setup(game)
+	_load_saved_volumes()
+
+	# 4c. 画质表现层：应用画质档位到渲染管线，并采样性能
+	quality_view = QualityView.new()
+	quality_view.name = "QualityView"
+	add_child(quality_view)
+	quality_view.setup(game)
+	quality_view.bind_lights(sun, _collect_fire_lights())
+
 	# 5. HUD 与结算界面
 	_build_hud()
 	_build_settlement()
@@ -138,6 +159,8 @@ func _bind_events() -> void:
 	bus.call("on", Events.PERK_OFFERED, _on_perk_offered)
 	bus.call("on", Events.PERK_CHOSEN, _on_perk_chosen)
 	bus.call("on", Events.GAME_OVER, _on_game_over)
+	bus.call("on", Events.QUALITY_CHANGED, _on_quality_changed)
+	bus.call("on", Events.CHAPTER_COMPLETED, _on_chapter_completed)
 	# 契约 1.11：防线 / 站点 / 成长 / 势力的表现反馈
 	bus.call("on", Events.DEFENSE_GRINDER, func(p: Dictionary) -> void:
 		var count := int(p.get("count", 0))
@@ -185,6 +208,28 @@ func _bind_events() -> void:
 			str(p.get("monsterKind", "")), float(p.get("reward", 0.0)),
 		])
 	)
+	# 契约 1.12：成长 / 理智 / 元素的表现反馈
+	bus.call("on", Events.LEVEL_UP, func(p: Dictionary) -> void:
+		if str(p.get("who", "")) == "player":
+			_set_hint("升到 %d 级！获得 %d 点属性点" % [
+				int(p.get("level", 1)), int(p.get("points", 0)),
+			])
+	)
+	bus.call("on", Events.SANITY_THRESHOLD, func(p: Dictionary) -> void:
+		if str(p.get("who", "")) == "player":
+			_set_hint("理智状态：%s" % str(p.get("band", "")))
+	)
+	bus.call("on", Events.SANITY_BROKEN, func(_p: Dictionary) -> void:
+		_set_hint("理智崩溃！精神永久 -5")
+	)
+	bus.call("on", Events.LAW_UNLOCKED, func(p: Dictionary) -> void:
+		_set_hint("领悟法则 %s 第 %d 序列" % [
+			str(p.get("law", "")), int(p.get("sequence", 1)),
+		])
+	)
+	bus.call("on", Events.ELEMENT_REACTED, func(p: Dictionary) -> void:
+		_set_hint("元素反应：%s" % str(p.get("reaction", "")))
+	)
 
 
 ## 初始诡火走统一的 build 服务；失败时退回直接发事件，保证场景仍能起来。
@@ -219,6 +264,13 @@ func _process(delta: float) -> void:
 		if btn != null:
 			btn.text = "重启游戏"
 	_update_lighting()
+	if audio_view != null:
+		audio_view.flush()
+	if quality_view != null:
+		quality_view.sample(delta)
+		var prompt := quality_view.pop_prompt()
+		if not prompt.is_empty():
+			_set_hint(prompt)
 	_refresh_hud()
 	_update_place_preview()
 	actors.sync(
@@ -421,6 +473,19 @@ func _on_building_placed(payload: Dictionary) -> void:
 			"light": light, "ring": ring, "pos": pos,
 			"radius": 0.0, "fade": 1.0, "fadeTarget": 1.0,
 		}
+		# 新诡火的点光源阴影要按当前画质档位设置
+		if quality_view != null:
+			quality_view.bind_lights(sun, _collect_fire_lights())
+
+
+func _collect_fire_lights() -> Array:
+	var lights: Array = []
+	for entry: Variant in fire_nodes.values():
+		if entry is Dictionary:
+			var l: Variant = (entry as Dictionary).get("light", null)
+			if l != null:
+				lights.append(l)
+	return lights
 
 
 func _on_building_removed(payload: Dictionary) -> void:
@@ -752,6 +817,7 @@ func _build_hud() -> void:
 	scroll.add_child(vbox)
 
 	hud["day"] = _add_row(vbox, "天数")
+	hud["chapter"] = _add_row(vbox, "章节目标")
 	hud["phase"] = _add_row(vbox, "时段")
 	hud["fuel"] = _add_row(vbox, "燃料")
 	hud["radius"] = _add_row(vbox, "安全半径")
@@ -776,6 +842,9 @@ func _build_hud() -> void:
 	hud["site"] = _add_row(vbox, "站点")
 	hud["defense"] = _add_row(vbox, "防线")
 	hud["growth"] = _add_row(vbox, "修行")
+	hud["attrs"] = _add_row(vbox, "属性/境界")
+	hud["sanity"] = _add_row(vbox, "理智")
+	hud["power"] = _add_row(vbox, "元素/法则")
 	hud["faction"] = _add_row(vbox, "家族/商会")
 
 	var sep := HSeparator.new()
@@ -822,6 +891,15 @@ func _build_hud() -> void:
 	hud["btn_sacrifice"] = _add_button(vbox, "献祭尸体", _on_sacrifice)
 	hud["btn_claim_quest"] = _add_button(vbox, "领取任务奖励", _on_claim_quest)
 
+	# 存档：存 / 读 / 删（槽位 1）
+	hud["wood_light"] = _add_row(vbox, "木材照明")
+	hud["btn_add_wood"] = _add_button(vbox, "加木材 +10", _on_add_wood)
+
+	hud["save_info"] = _add_row(vbox, "存档")
+	hud["btn_save"] = _add_button(vbox, "存档（槽位 1）", _on_save_game)
+	hud["btn_load"] = _add_button(vbox, "读档（槽位 1）", _on_load_game)
+	hud["btn_delete_save"] = _add_button(vbox, "删除存档", _on_delete_save)
+
 	# 阶段二/三：立体防线 / 多站点 / 修行 / 家族商会
 	hud["btn_build_wall"] = _add_button(
 		vbox, "建造城墙（%d）" % int(_def_cost("wall")),
@@ -835,6 +913,9 @@ func _build_hud() -> void:
 	hud["btn_cultivate"] = _add_button(vbox, "修行攻击（6 起）", _on_cultivate)
 	hud["btn_look_back"] = _add_button(vbox, "向后看（扣 20 生命上限）", _on_look_back)
 	hud["btn_learn_role"] = _add_button(vbox, "学职能：夜行者", _on_learn_role)
+	hud["btn_allocate"] = _add_button(vbox, "属性点：投体质", _on_allocate_attr)
+	hud["btn_meditate"] = _add_button(vbox, "冥想（+15 理智）", _on_meditate)
+	hud["btn_unlock_law"] = _add_button(vbox, "解锁燃烧法则", _on_unlock_law)
 	hud["btn_pay_tribute"] = _add_button(vbox, "向陈家上缴", _on_pay_tribute)
 	hud["btn_buy_intel"] = _add_button(vbox, "买诡潮情报（5）", _on_buy_intel)
 	hud["btn_claim_bounty"] = _add_button(vbox, "领取悬赏", _on_claim_bounty)
@@ -846,6 +927,13 @@ func _build_hud() -> void:
 	var perk_box: VBoxContainer = hud["perk_box"]
 	perk_box.visible = false
 	vbox.add_child(perk_box)
+
+	# 剧情对话：触发按钮 + 对话面板（逐句推进 + 选项）
+	hud["btn_dialog"] = _add_button(vbox, "剧情对话（瘸猴）", _on_open_dialog)
+	hud["dialog_box"] = VBoxContainer.new()
+	var dialog_box: VBoxContainer = hud["dialog_box"]
+	dialog_box.visible = false
+	vbox.add_child(dialog_box)
 
 	_hint = Label.new()
 	_hint.text = "亮度够高诡物进不了光圈；方向键/WASD 移动，右键抛夹"
@@ -885,6 +973,53 @@ func _build_hud() -> void:
 	hud["resolution"] = _resolution_option
 	hud["btn_zoom_in"] = zoom_in
 	hud["btn_zoom_out"] = zoom_out
+
+	# 音量滑条：四条总线可调，设置持久化到 user://audio.cfg
+	var audio: Object = game.call("service", Services.AUDIO)
+	if audio != null:
+		var vol_row := HBoxContainer.new()
+		vbox.add_child(vol_row)
+		for bus_name: String in audio.call("buses"):
+			if bus_name == "Master":
+				continue
+			var label := Label.new()
+			label.text = bus_name
+			label.custom_minimum_size = Vector2(42, 0)
+			vol_row.add_child(label)
+			var slider := HSlider.new()
+			slider.min_value = 0.0
+			slider.max_value = 1.0
+			slider.step = 0.05
+			slider.value = float(audio.call("volume_of", bus_name))
+			slider.custom_minimum_size = Vector2(70, 0)
+			slider.value_changed.connect(_on_volume_changed.bind(bus_name))
+			vol_row.add_child(slider)
+			hud["vol_" + bus_name] = slider
+
+	# 画质档位：四选一，切换立即生效；自动降档只降不升
+	var q: Object = game.call("service", Services.QUALITY)
+	if q != null:
+		var q_row := HBoxContainer.new()
+		vbox.add_child(q_row)
+		var q_label := Label.new()
+		q_label.text = "画质"
+		q_label.custom_minimum_size = Vector2(30, 0)
+		q_row.add_child(q_label)
+		_quality_option = OptionButton.new()
+		_quality_levels = q.call("order")
+		var q_levels: Dictionary = q.call("levels")
+		for lv: String in _quality_levels:
+			var lv_name: String = str((q_levels.get(lv, {}) as Dictionary).get("label", lv))
+			_quality_option.add_item(lv_name)
+		var cur_idx: int = _quality_levels.find(str(q.call("level")))
+		_quality_option.selected = maxi(cur_idx, 0)
+		_quality_option.item_selected.connect(_on_quality_selected)
+		_quality_option.custom_minimum_size = Vector2(120, 0)
+		q_row.add_child(_quality_option)
+		hud["quality"] = _quality_option
+		var auto_btn := _add_button(q_row, "自动降档:" + ("开" if bool(q.call("is_auto")) else "关"), _on_toggle_auto_quality)
+		auto_btn.custom_minimum_size = Vector2(96, 0)
+		hud["btn_auto_quality"] = auto_btn
 
 	get_viewport().size_changed.connect(_layout_hud)
 	_layout_hud()
@@ -979,6 +1114,145 @@ func _on_resolution_selected(index: int) -> void:
 	apply_resolution(index)
 
 
+## 启动时读回上次保存的音量；没有存档时沿用 audio.json 默认。
+func _load_saved_volumes() -> void:
+	var audio: Object = game.call("service", Services.AUDIO)
+	if audio == null:
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load("user://audio.cfg") != OK:
+		return
+	for bus_name: String in audio.call("buses"):
+		if cfg.has_section_key("volume", bus_name):
+			audio.call("set_volume", bus_name, float(cfg.get_value("volume", bus_name, 1.0)))
+
+
+## 音量滑条：把值写回 audio 服务并持久化。
+func _on_volume_changed(value: float, bus_name: String) -> void:
+	var audio: Object = game.call("service", Services.AUDIO)
+	if audio == null:
+		return
+	audio.call("set_volume", bus_name, value)
+	var cfg := ConfigFile.new()
+	for name: String in audio.call("buses"):
+		cfg.set_value("volume", name, float(audio.call("volume_of", name)))
+	cfg.save("user://audio.cfg")
+	_set_hint("%s 音量 %d%%" % [bus_name, int(round(value * 100.0))])
+
+
+func _on_quality_selected(index: int) -> void:
+	var q: Object = game.call("service", Services.QUALITY)
+	if q == null or index < 0 or index >= _quality_levels.size():
+		return
+	var lv := str(_quality_levels[index])
+	if bool(q.call("set_level", lv, "manual")):
+		_set_hint("画质切换到 %s（立即生效）" % str(q.call("label")))
+		_refresh_quality_button()
+
+
+func _on_toggle_auto_quality() -> void:
+	var q: Object = game.call("service", Services.QUALITY)
+	if q == null:
+		return
+	q.call("set_auto", not bool(q.call("is_auto")))
+	_set_hint("自动降档已" + ("开启" if bool(q.call("is_auto")) else "关闭"))
+	_refresh_quality_button()
+
+
+func _refresh_quality_button() -> void:
+	var q: Object = game.call("service", Services.QUALITY)
+	if q == null or not hud.has("btn_auto_quality"):
+		return
+	var btn := hud["btn_auto_quality"] as Button
+	if btn != null:
+		btn.text = "自动降档:" + ("开" if bool(q.call("is_auto")) else "关")
+
+
+func _on_quality_changed(_payload: Dictionary) -> void:
+	# 自动降档后同步下拉显示；手动切换时值已一致，这里幂等
+	var q: Object = game.call("service", Services.QUALITY)
+	if q == null or _quality_option == null:
+		return
+	var idx: int = _quality_levels.find(str(q.call("level")))
+	if idx >= 0 and _quality_option.selected != idx:
+		_quality_option.selected = idx
+	_refresh_quality_button()
+
+
+func _on_chapter_completed(payload: Dictionary) -> void:
+	var story: Object = game.call("service", Services.STORY)
+	if story == null:
+		return
+	var ch := int(payload.get("chapter", 0))
+	var teaser := str(story.call("next_teaser"))
+	_set_hint("第 %d 章完成！%s" % [ch, teaser])
+
+
+# ---------- 剧情对话面板 ----------
+
+func _on_open_dialog() -> void:
+	var story: Object = game.call("service", Services.STORY)
+	if story == null:
+		return
+	if bool(story.call("start_dialog", "hou_intro")):
+		_render_dialog()
+
+
+func _render_dialog() -> void:
+	var story: Object = game.call("service", Services.STORY)
+	if story == null or not hud.has("dialog_box"):
+		return
+	var box: VBoxContainer = hud["dialog_box"]
+	for child: Node in box.get_children():
+		child.queue_free()
+	if str(story.call("active_dialog")).is_empty():
+		box.visible = false
+		return
+	var line: Dictionary = story.call("current_line")
+	if line.is_empty():
+		box.visible = false
+		return
+	var who := str(line.get("who", ""))
+	var text := str(line.get("text", ""))
+	var speaker := Label.new()
+	speaker.text = who
+	speaker.add_theme_font_size_override("font_size", 13)
+	box.add_child(speaker)
+	var body := Label.new()
+	body.text = "「%s」" % text
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(240, 0)
+	box.add_child(body)
+	if bool(story.call("dialog_finished")):
+		var choices: Array = story.call("dialog_choices")
+		for i: int in choices.size():
+			var c: Dictionary = choices[i]
+			var pick := Callable(self, "_choose_dialog_line").bind(i)
+			box.add_child(_add_button(box, str(c.get("text", "…")), pick))
+	else:
+		box.add_child(_add_button(box, "继续 ▸", _advance_dialog_ui))
+	box.visible = true
+
+
+func _advance_dialog_ui() -> void:
+	var story: Object = game.call("service", Services.STORY)
+	if story == null:
+		return
+	story.call("advance_dialog")
+	_render_dialog()
+
+
+func _choose_dialog_line(idx: int) -> void:
+	var story: Object = game.call("service", Services.STORY)
+	if story == null:
+		return
+	story.call("choose_dialog", idx)
+	if str(story.call("active_dialog")).is_empty():
+		hud["dialog_box"].visible = false
+	else:
+		_render_dialog()
+
+
 ## 运行时切换分辨率；全屏预设的 width/height 为 0。
 ## headless 下不碰真实窗口，只更新状态，方便自动化断言。
 func apply_resolution(index: int) -> void:
@@ -1021,6 +1295,12 @@ func _refresh_hud() -> void:
 		return
 
 	(hud["day"] as Label).text = str(clock.day)
+	# 章节目标（story 模块）：显示当前章标题与完成进度
+	var story: Object = game.call("service", Services.STORY)
+	if story != null and hud.has("chapter"):
+		var ch_title := str(story.call("chapter_title"))
+		var ch_prog := float(story.call("chapter_progress"))
+		(hud["chapter"] as Label).text = "%s %d%%" % [ch_title, int(round(ch_prog * 100.0))]
 	(hud["phase"] as Label).text = _phase_label(clock.phase())
 
 	var fire: Object = game.call("service", Services.FIRE)
@@ -1155,7 +1435,14 @@ func _refresh_hud() -> void:
 	if npc_svc != null:
 		var comps: Array = npc_svc.call("companions")
 		var aff := int(npc_svc.call("affinity_of", "hou"))
-		(hud["npc"] as Label).text = "同伴 %d（瘸猴好感 %d）" % [comps.size(), aff]
+		var npc_text := "同伴 %d（瘸猴好感 %d）" % [comps.size(), aff]
+		var pop_svc: Object = game.call("service", Services.POPULATION)
+		if pop_svc != null:
+			npc_text += "｜人口 %d/%d 领主%d 士气%d" % [
+				int(pop_svc.call("population")), int(pop_svc.call("capacity")),
+				int(pop_svc.call("lord_level")), int(pop_svc.call("morale")),
+			]
+		(hud["npc"] as Label).text = npc_text
 		(hud["btn_gift"] as Button).disabled = items == null \
 			or int(items.call("count_of", "mushroom_seed")) <= 0
 		(hud["btn_recruit"] as Button).disabled = bool(npc_svc.call("recruited", "hou")) \
@@ -1231,6 +1518,38 @@ func _refresh_hud() -> void:
 		(hud["btn_learn_role"] as Button).disabled = bool(prog_svc.call("has_role", "nightwalker")) \
 			or eco == null or float(eco.call("get_guishi")) < 10.0
 
+	var growth_svc: Object = game.call("service", Services.GROWTH)
+	if growth_svc != null:
+		var a: Dictionary = growth_svc.call("attrs_of", "player")
+		(hud["attrs"] as Label).text = "Lv%d %s · 体%d 力%d 敏%d 感%d 精%d · 点%d" % [
+			int(growth_svc.call("level_of", "player")),
+			str(growth_svc.call("realm_of", "player")),
+			int(float(a.get("vit", 0.0))), int(float(a.get("str", 0.0))),
+			int(float(a.get("agi", 0.0))), int(float(a.get("per", 0.0))),
+			int(float(a.get("spi", 0.0))), int(growth_svc.call("points_left", "player")),
+		]
+		(hud["btn_allocate"] as Button).disabled = int(growth_svc.call("points_left", "player")) <= 0
+
+	var mind_svc: Object = game.call("service", Services.MIND)
+	if mind_svc != null:
+		var san := float(mind_svc.call("san", "player"))
+		var san_max := float(mind_svc.call("san_max", "player"))
+		(hud["sanity"] as Label).text = "%.0f / %.0f %s · 士气 %.0f" % [
+			san, san_max, str(mind_svc.call("band_of", "player")),
+			float(mind_svc.call("morale", "site")),
+		]
+		(hud["btn_meditate"] as Button).disabled = san >= san_max - 0.01
+
+	var power_svc: Object = game.call("service", Services.POWER)
+	if power_svc != null:
+		var fire_aff := float(power_svc.call("affinity", "player", "fire"))
+		var seq := int(power_svc.call("law_sequence", "player", "burning"))
+		(hud["power"] as Label).text = "火亲和 %.0f · 燃烧法则 %d 序列 · 容量 %d" % [
+			fire_aff, seq, int(power_svc.call("law_capacity", "player")),
+		]
+		(hud["btn_unlock_law"] as Button).disabled = seq >= 1 \
+			or fire_aff < 100.0 or int(power_svc.call("law_capacity", "player")) < 1
+
 	var faction_svc: Object = game.call("service", Services.FACTION)
 	if faction_svc != null:
 		(hud["faction"] as Label).text = "声望 %d · 上缴 %d 天 · 漏 %d" % [
@@ -1243,6 +1562,22 @@ func _refresh_hud() -> void:
 		(hud["btn_buy_intel"] as Button).disabled = eco == null \
 			or float(eco.call("get_guishi")) < 5.0
 		(hud["btn_claim_bounty"] as Button).disabled = _claimable_bounty(faction_svc).is_empty()
+
+	var vision: Object = game.call("service", Services.VISION)
+	if vision != null and hud.has("wood_light"):
+		(hud["wood_light"] as Label).text = "照明 %.1f 米（木材 %.0f）" % [
+			float(vision.call("light_radius")), float(vision.call("wood_fuel")),
+		]
+
+	var save_svc := _save_service()
+	if save_svc != null and hud.has("save_info"):
+		var meta: Dictionary = save_svc.call("meta_of", "slot1")
+		if meta.is_empty():
+			(hud["save_info"] as Label).text = "无存档"
+		else:
+			(hud["save_info"] as Label).text = "第 %d 天 · %d 诡石 · %d 杀" % [
+				int(meta.get("day", 1)), int(meta.get("guishi", 0)), int(meta.get("kills", 0)),
+			]
 
 	# 建造按钮：放置模式中锁住，游戏结束后也不能再建
 	var can_build := bool(game.get("running")) and _place_def.is_empty()
@@ -1625,6 +1960,52 @@ func _on_click_throw(p: Vector3) -> void:
 	_throw_trap(from, _clamp_to_map(p))
 
 
+func _on_add_wood() -> void:
+	var vis: Object = game.call("service", Services.VISION)
+	if vis == null:
+		_set_hint("视野模块未装")
+		return
+	var added := float(vis.call("add_wood", 10.0))
+	_set_hint("加木材 +%.0f，照明半径 %.1f 米" % [added, float(vis.call("light_radius"))])
+
+
+func _save_service() -> Object:
+	return game.call("service", Services.SAVEGAME)
+
+
+func _on_save_game() -> void:
+	var sg := _save_service()
+	if sg == null:
+		_set_hint("存档模块未装")
+		return
+	if bool(sg.call("save", "slot1")):
+		_set_hint("已存档到槽位 1")
+	else:
+		_set_hint("存档失败")
+
+
+func _on_load_game() -> void:
+	var sg := _save_service()
+	if sg == null:
+		_set_hint("存档模块未装")
+		return
+	if bool(sg.call("load", "slot1")):
+		_set_hint("读档成功，状态已恢复")
+	else:
+		_set_hint("没有存档或存档损坏")
+
+
+func _on_delete_save() -> void:
+	var sg := _save_service()
+	if sg == null:
+		_set_hint("存档模块未装")
+		return
+	if bool(sg.call("delete", "slot1")):
+		_set_hint("存档已删除")
+	else:
+		_set_hint("没有可删除的存档")
+
+
 func _on_add_fuel() -> void:
 	var eco: Object = game.call("service", Services.ECONOMY)
 	var fire: Object = game.call("service", Services.FIRE)
@@ -1835,6 +2216,35 @@ func _on_learn_role() -> void:
 		return
 	if not bool(prog.call("learn_role", "nightwalker")):
 		_set_hint("诡石不够，学不了夜行者")
+
+
+## 契约 1.12：花自由属性点投体质（HP 上限 +2/点，职业成长倍率另算）。
+func _on_allocate_attr() -> void:
+	var growth: Object = game.call("service", Services.GROWTH)
+	if growth == null:
+		return
+	if not bool(growth.call("allocate", "player", "vit")):
+		_set_hint("没有可用属性点：先升级")
+		return
+	_set_hint("体质 +%d，生命上限提高" % int(growth.call("attr_of", "player", "vit")))
+
+
+## 冥想：花体力换理智（当前饱食/体力系统尚未接入，直接用新心智服务恢复）。
+func _on_meditate() -> void:
+	var mind: Object = game.call("service", Services.MIND)
+	if mind == null:
+		return
+	if not bool(mind.call("restore_san", "player", 15.0, "meditate")):
+		_set_hint("理智已满，无需冥想")
+
+
+## 法则：火亲和满 100 且境界有容量时，扣 15 理智领悟燃烧第一序列。
+func _on_unlock_law() -> void:
+	var power: Object = game.call("service", Services.POWER)
+	if power == null:
+		return
+	if not bool(power.call("unlock_law", "player", "burning")):
+		_set_hint("法则条件不足：需要火亲和 100、法则容量与 15 理智")
 
 
 ## 家族上缴：到期那天才能缴，漏缴会掉声望。

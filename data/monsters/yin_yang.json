@@ -1,0 +1,31 @@
+{
+  "id": "yin_yang",
+  "name": "阴阳诡",
+  "assetId": "monster_yin_yang",
+  "hp": 120,
+  "speed": 2.4,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 12,
+  "attack": 7,
+  "tier": 3,
+  "minDay": 14,
+  "tags": [
+    "dual_form"
+  ],
+  "size": [
+    1.6,
+    2.6,
+    1.6
+  ],
+  "dualForm": {
+    "interval": 6.0,
+    "forms": [
+      "black",
+      "white"
+    ]
+  },
+  "element": "dark",
+  "resist": {},
+  "weakness": {}
+}

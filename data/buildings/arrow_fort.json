@@ -1,0 +1,27 @@
+{
+  "id": "arrow_fort",
+  "name": "箭堡",
+  "assetId": "building_arrow_fort",
+  "footprint": {
+    "w": 2,
+    "d": 2
+  },
+  "height": 5,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 80,
+      "stats": {
+        "damage": 40,
+        "range": 28,
+        "cooldown": 0.7,
+        "sight": 30,
+        "energyPerSec": 0.12
+      }
+    }
+  ],
+  "tags": [
+    "defense",
+    "ranged"
+  ]
+}

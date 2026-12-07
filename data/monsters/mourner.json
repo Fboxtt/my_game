@@ -1,0 +1,32 @@
+{
+  "id": "mourner",
+  "name": "吊丧诡",
+  "assetId": "monster_mourner",
+  "hp": 70,
+  "speed": 1.8,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 8,
+  "attack": 4,
+  "tier": 3,
+  "minDay": 8,
+  "tags": [
+    "splitter",
+    "low"
+  ],
+  "size": [
+    1.6,
+    2.4,
+    1.6
+  ],
+  "split": {
+    "kind": "lantern_wisp",
+    "count": 2,
+    "onDeath": true
+  },
+  "element": "dark",
+  "resist": {},
+  "weakness": {
+    "fire": 0.25
+  }
+}

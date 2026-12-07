@@ -1,0 +1,38 @@
+{
+  "id": "back_ghost",
+  "name": "背人鬼",
+  "assetId": "monster_back_ghost",
+  "hp": 35,
+  "speed": 2.0,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 3,
+  "attack": 3,
+  "tier": 2,
+  "minDay": 4,
+  "tags": [
+    "low",
+    "trappable",
+    "beast"
+  ],
+  "size": [
+    1.4,
+    2.2,
+    1.4
+  ],
+  "drops": [
+    {
+      "item": "item_blueprint",
+      "chance": 0.15
+    }
+  ],
+  "element": "water",
+  "resist": {},
+  "weakness": {
+    "fire": 0.2
+  },
+  "activity": {
+    "period": "night",
+    "frequency": 1
+  }
+}

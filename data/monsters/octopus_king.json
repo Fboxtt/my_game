@@ -1,0 +1,32 @@
+{
+  "id": "octopus_king",
+  "name": "章鱼诡王",
+  "assetId": "monster_octopus_king",
+  "hp": 350,
+  "speed": 1.8,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 35,
+  "attack": 10,
+  "tier": 4,
+  "minDay": 12,
+  "tags": [
+    "sea",
+    "boss",
+    "multi_attack"
+  ],
+  "size": [
+    3.2,
+    3.0,
+    3.2
+  ],
+  "multiAttack": {
+    "targets": 4,
+    "damageMul": 0.6
+  },
+  "element": "water",
+  "resist": {},
+  "weakness": {
+    "wood": 0.25
+  }
+}

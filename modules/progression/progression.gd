@@ -1,21 +1,32 @@
 class_name ProgressionModule
 extends Module
-## 修行 / 守夜人向后看 / 职能学习。
+## 旧「修行 / 守夜 / 职能」服务的兼容层（契约 1.12）。
 ##
-## 按 docs/WORLD_AND_ROADMAP.md 2.1，不做人类等级系统：成长只有永久属性与职能。
-## 按 2.2，守夜人的"向后看"以永久 HP 上限换未来两波诡潮情报：
-## 每次扣 lookBackHpCost 点上限，每局最多 lookBackUses 次。
+## 新实现以 docs/CHARACTER_STATS.md 为准：真正的成长在 growth / mind / power。
+## 这里保留旧服务名与旧 API，让已有 HUD、存档、事件提示继续工作；
+## 内部把操作翻译成新体系的属性点、副职业与理智代价。
+##
+## 旧 stat → 新属性：attackDamage→str，moveSpeed→agi，maxHp→vit。
+## 旧 role  → 新职业：nightwalker / alchemist / artificer→smith。
 ##
 ## 对外服务：Services.PROGRESSION
-## 取用服务：economy（spend）、player（add_bonus / drain_max_hp）、waves（preview_next）
+## 取用服务：economy、player、waves、growth、mind
 ## 发出事件：progression.cultivated / progression.lookedBack / progression.roleLearned
 
 var _cfg: Dictionary = {}
-## stat -> 已修行的等级（从 0 开始）。
 var _levels: Dictionary = {}
-## role -> true，本局已学会的职能。
-var _roles: Dictionary = {}
-var _uses_left: int = 0
+var _uses_left: int = 3
+
+const STAT_TO_ATTR := {
+	"attackDamage": "str",
+	"moveSpeed": "agi",
+	"maxHp": "vit",
+}
+const ROLE_TO_CLASS := {
+	"nightwalker": "nightwalker",
+	"alchemist": "alchemist",
+	"artificer": "smith",
+}
 
 
 func _init() -> void:
@@ -27,13 +38,11 @@ func setup(game: Object) -> void:
 	game.register_service(Services.PROGRESSION, self)
 	_cfg = game.data().call("cfg", "progression")
 	_levels.clear()
-	_roles.clear()
 	_uses_left = int(_cfg.get("lookBackUses", 3))
 
 
-# ---------- 修行 ----------
+# ---------- 旧修行 API → 新属性 ----------
 
-## 当前可修行的属性列表。每项含 stat / gain / level / cost / maxLevel。
 func cultivation() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for stat: Variant in _cultivation_defs().keys():
@@ -48,12 +57,11 @@ func cultivation() -> Array[Dictionary]:
 	return out
 
 
-## 某属性已修行的等级；未知属性返回 0。
+## 兼容层里的"等级"是旧购买次数；真正的属性强度在新成长体系里。
 func level_of(stat: String) -> int:
 	return int(_levels.get(stat, 0))
 
 
-## 升下一级的价格；未知属性返回 0。
 func cost_of(stat: String) -> float:
 	var def := _cultivation_def(stat)
 	if def.is_empty():
@@ -63,7 +71,6 @@ func cost_of(stat: String) -> float:
 	return base + step * float(level_of(stat))
 
 
-## 某属性的等级上限；未知属性返回 0。
 func max_level_of(stat: String) -> int:
 	var def := _cultivation_def(stat)
 	if def.is_empty():
@@ -71,23 +78,26 @@ func max_level_of(stat: String) -> int:
 	return int(def.get("maxLevel", 0))
 
 
-## 花诡石把一个永久属性加 gain。失败不扣钱、不加点、不发事件。
+## 花诡石向新成长体系注入属性。玩家侧加成由 growth 的派生公式同步。
 func cultivate(stat: String) -> bool:
 	var def := _cultivation_def(stat)
-	if def.is_empty():
+	var attr := str(STAT_TO_ATTR.get(stat, ""))
+	if def.is_empty() or attr.is_empty():
 		return false
-	var max_level := int(def.get("maxLevel", 0))
-	if level_of(stat) >= max_level:
-		return false
+	var growth: Object = game.call("service", Services.GROWTH)
 	var eco: Object = game.call("service", Services.ECONOMY)
 	var player: Object = game.call("service", Services.PLAYER)
-	if eco == null or player == null:
+	if growth == null or eco == null or player == null:
+		return false
+	if level_of(stat) >= max_level_of(stat):
 		return false
 	var cost := cost_of(stat)
 	if not bool(eco.call("spend", cost)):
 		return false
 	var gain := float(def.get("gain", 0.0))
-	player.call("add_bonus", stat, gain)
+	if not bool(growth.call("add_attr", "player", attr, gain, "legacy_cultivate")):
+		eco.call("add", cost)
+		return false
 	_levels[stat] = level_of(stat) + 1
 	game.bus().call("emit", Events.PROGRESSION_CULTIVATED, {
 		"stat": stat, "value": gain, "cost": cost,
@@ -95,22 +105,19 @@ func cultivate(stat: String) -> bool:
 	return true
 
 
-# ---------- 守夜人：向后看 ----------
+# ---------- 守夜人向后看：保留寿命代价，补上理智代价 ----------
 
-## 每次向后扣的永久 HP 上限。
 func hp_cost() -> float:
 	return float(_cfg.get("lookBackHpCost", 20.0))
 
 
-## 本局剩余次数。
 func uses_left() -> int:
 	return _uses_left
 
 
-## 揭示接下来 lookBackWaves 波诡潮。没有次数 / 拿不到服务 / 扣血失败都不消耗次数。
 func look_back() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if _uses_left <= 0:
+	if uses_left() <= 0:
 		return out
 	var player: Object = game.call("service", Services.PLAYER)
 	var waves: Object = game.call("service", Services.WAVES)
@@ -119,67 +126,69 @@ func look_back() -> Array[Dictionary]:
 	var cost := hp_cost()
 	if not bool(player.call("drain_max_hp", cost)):
 		return out
+	var mind: Object = game.call("service", Services.MIND)
+	if mind != null:
+		mind.call("drain", "player", 20.0, "look_back")
 	_uses_left -= 1
 	var raw: Variant = waves.call("preview_next", int(_cfg.get("lookBackWaves", 2)))
 	if raw is Array:
 		for entry: Variant in (raw as Array):
 			if typeof(entry) == TYPE_DICTIONARY:
 				out.append(entry)
+	var left := _uses_left
 	game.bus().call("emit", Events.PROGRESSION_LOOKED_BACK, {
-		"usesLeft": _uses_left, "hpCost": cost,
+		"usesLeft": left, "hpCost": cost,
 	})
 	return out
 
 
-# ---------- 职能 ----------
+# ---------- 旧职能 → 新副职业 ----------
 
-## 本局已学会的职能（按配置顺序）。
 func roles() -> Array[String]:
 	var out: Array[String] = []
-	for role: Variant in _role_defs().keys():
-		var name := str(role)
-		if has_role(name):
-			out.append(name)
+	var growth: Object = game.call("service", Services.GROWTH)
+	if growth == null:
+		return out
+	var current := str(growth.call("sub_class", "player"))
+	for role: Variant in ROLE_TO_CLASS.keys():
+		if str(ROLE_TO_CLASS[role]) == current:
+			out.append(str(role))
 	return out
 
 
 func has_role(role: String) -> bool:
-	return _roles.has(role)
+	return roles().has(role)
 
 
-## 花诡石学会一个职能。重复学习 / 未知职能 / 钱不够都不扣钱、不发事件。
 func learn_role(role: String) -> bool:
-	var defs := _role_defs()
-	if role.is_empty() or not defs.has(role) or has_role(role):
+	var class_id := str(ROLE_TO_CLASS.get(role, ""))
+	if class_id.is_empty() or has_role(role):
 		return false
 	var eco: Object = game.call("service", Services.ECONOMY)
-	if eco == null:
+	var growth: Object = game.call("service", Services.GROWTH)
+	if eco == null or growth == null:
 		return false
-	var cost := float((defs[role] as Dictionary).get("cost", 0.0))
+	var cost := float(_cfg.get("roles", {}).get(role, {}).get("cost", 10.0))
 	if not bool(eco.call("spend", cost)):
 		return false
-	_roles[role] = true
+	if not bool(growth.call("set_sub_class", "player", class_id)):
+		eco.call("add", cost)
+		return false
 	game.bus().call("emit", Events.PROGRESSION_ROLE_LEARNED, {"role": role})
 	return true
 
 
-## 已学职能在 bonusKey 上的加成之和。
-## 没人提供该键时：乘性键 buildCostMul 默认 1.0，其余默认 0.0。
+## 旧 bonusKey 映射到新职业被动。
 func role_bonus(key: String) -> float:
-	var total := 0.0
-	var found := false
-	for role: Variant in _role_defs().keys():
-		var name := str(role)
-		if not has_role(name):
-			continue
-		var def: Dictionary = _role_defs()[name]
-		if str(def.get("bonusKey", "")) != key:
-			continue
-		found = true
-		total += float(def.get("bonus", 0.0))
-	if not found:
-		return 1.0 if key == "buildCostMul" else 0.0
-	return total
+	var growth: Object = game.call("service", Services.GROWTH)
+	if growth == null:
+		return 1.0 if key.ends_with("Mul") else 0.0
+	var old_to_new := {
+		"visibilityMul": "visibilityMul",
+		"cropMul": "cropMul",
+		"buildCostMul": "buildCostMul",
+	}
+	return float(growth.call("class_bonus_of", "player", str(old_to_new.get(key, key))))
 
 
 # ---------- 内部 ----------
@@ -193,7 +202,3 @@ func _cultivation_def(stat: String) -> Dictionary:
 	if not defs.has(stat):
 		return {}
 	return defs[stat]
-
-
-func _role_defs() -> Dictionary:
-	return _cfg.get("roles", {})
