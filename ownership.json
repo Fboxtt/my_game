@@ -36,6 +36,7 @@
     "power": ["modules/power/**", "data/config/power.json"],
     "render": ["render/**"],
     "assets": ["assets/**"],
+    "audio": ["modules/audio/**", "data/config/audio.json", "assets/audio/**", "render/audio_view.gd"],
     "data": ["data/**"]
   },
   "anyone": ["proposals/**", "worldbook/**"],
@@ -140,7 +141,8 @@
     "faction": "faction",
     "growth": "growth",
     "mind": "mind",
-    "power": "power"
+    "power": "power",
+    "audio": "audio"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",

@@ -81,9 +81,12 @@ const MIND := "mind"
 ## 力量：五元素亲和/抗性、元素反应与法则序列
 const POWER := "power"
 
+## 音频：总线、事件音效映射、3D 定位与 BGM 切换（契约 1.13）
+const AUDIO := "audio"
+
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS, MARKET, NPC, RITUAL, QUEST, DEFENSE, SITES, PROGRESSION, FACTION, GROWTH, MIND, POWER]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS, MARKET, NPC, RITUAL, QUEST, DEFENSE, SITES, PROGRESSION, FACTION, GROWTH, MIND, POWER, AUDIO]
 
 
 ## 服务名是否已登记。

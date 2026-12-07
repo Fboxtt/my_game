@@ -1,6 +1,8 @@
 # Godot 缓存与导入产物（每台机器不同，不入库）
 .godot/
 *.translation
+# Godot 给脚本生成的 uid 文件（本机生成，不入库）
+*.uid
 
 # tools/node.sh 检出的节点工作区（临时，不入库）
 .nodes/
