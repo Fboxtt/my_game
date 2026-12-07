@@ -12,9 +12,9 @@ extends RefCounted
 ## 不兼容的模块会立刻被指出来，而不是等到运行时才崩。
 
 const MAJOR := 1
-const MINOR := 10
+const MINOR := 11
 const PATCH := 0
-const VERSION := "1.10.0"
+const VERSION := "1.11.0"
 
 
 ## required 形如 "1.2" / "1.2.0" / "^1.2"。

@@ -247,11 +247,17 @@ func _check_commits(own: Dictionary) -> void:
 			bad += 1
 			continue
 
-		# 只有总控能用 global
-		var only_owner := str(rule.get("onlyOwner", "")) if rule.get("onlyOwner", null) != null else ""
-		if not only_owner.is_empty() and agent != only_owner:
+		# 只有总控身份能用 global；onlyOwners 允许登记多个总控分支别名。
+		var only_owners: Array = []
+		var declared: Variant = rule.get("onlyOwners", rule.get("onlyOwner", null))
+		if declared is String:
+			only_owners.append(str(declared))
+		elif declared is Array:
+			for value: Variant in declared:
+				only_owners.append(str(value))
+		if not only_owners.is_empty() and not only_owners.has(agent):
 			problems.append("提交 \"%s\"：类型 %s 只有 %s 能用（当前身份 %s）" % [
-				subject, type_name, only_owner, agent if not agent.is_empty() else "未知",
+				subject, type_name, str(only_owners), agent if not agent.is_empty() else "未知",
 			])
 			bad += 1
 

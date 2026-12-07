@@ -1,0 +1,29 @@
+{
+  "id": "wall",
+  "name": "城墙",
+  "assetId": "building_wall",
+  "footprint": { "w": 1, "d": 1 },
+  "height": 2,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 2,
+      "stats": { "block": true, "height": 2 }
+    },
+    {
+      "level": 2,
+      "cost": 6,
+      "stats": { "block": true, "height": 3 }
+    }
+  ],
+  "upgradeOptions": [
+    {
+      "id": "wall_reinforced",
+      "name": "加固",
+      "description": "城墙更高，贴墙箭塔伤害加成提升",
+      "quality": "normal",
+      "effects": { "heightBonus": 0.15 }
+    }
+  ],
+  "tags": ["defense", "wall"]
+}

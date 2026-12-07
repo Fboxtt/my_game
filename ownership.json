@@ -6,6 +6,7 @@
   "branchPrefix": "agent/",
   "owners": {
     "integration": ["**"],
+    "stage2-3": ["**"],
     "arch": ["docs/**", "ownership.json"],
     "fire": ["modules/fire/**"],
     "daynight": ["modules/daynight/**"],
@@ -25,6 +26,10 @@
     "npc": ["modules/npc/**", "data/config/npc.json"],
     "ritual": ["modules/ritual/**", "data/config/ritual.json"],
     "quest": ["modules/quest/**", "data/config/quests.json"],
+    "defense": ["modules/defense/**", "data/config/defense.json"],
+    "sites": ["modules/sites/**", "data/config/sites.json"],
+    "progression": ["modules/progression/**", "data/config/progression.json"],
+    "faction": ["modules/faction/**", "data/config/faction.json"],
     "render": ["render/**"],
     "assets": ["assets/**"],
     "data": ["data/**"]
@@ -81,6 +86,15 @@
     "ritual.repaired": "ritual",
     "quest.started": "quest",
     "quest.completed": "quest",
+    "defense.grinder": "defense",
+    "site.arrived": "sites",
+    "progression.cultivated": "progression",
+    "progression.lookedBack": "progression",
+    "progression.roleLearned": "progression",
+    "faction.tributePaid": "faction",
+    "faction.reputationChanged": "faction",
+    "faction.intelBought": "faction",
+    "faction.bountyClaimed": "faction",
     "game.started": "core",
     "game.over": "core"
   },
@@ -102,7 +116,11 @@
     "market": "market",
     "npc": "npc",
     "ritual": "ritual",
-    "quest": "quest"
+    "quest": "quest",
+    "defense": "defense",
+    "sites": "sites",
+    "progression": "progression",
+    "faction": "faction"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",
@@ -135,7 +153,7 @@
       "global": {
         "meaning": "总体修改：契约、核心、工具、根配置、主场景、测试、文档等跨模块内容",
         "scopeMustBeOwner": false,
-        "onlyOwner": "integration",
+        "onlyOwners": ["integration", "stage2-3"],
         "scopes": [
           "core",
           "tools",

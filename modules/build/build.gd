@@ -439,7 +439,12 @@ func _tick_tower(id: String, b: Dictionary, dt: float, monsters_obj: Object) -> 
 		return
 	# 每发消耗 1 点内置供能；打空就停火，与钱包余额无关。
 	b["ammo"] = ammo - 1.0
-	monsters_obj.call("damage", target, float(stats.get("damage", 0.0)))
+	var damage := float(stats.get("damage", 0.0))
+	# 立体防线：贴着城墙的箭塔拿到高度加成
+	var defense: Object = game.call("service", Services.DEFENSE)
+	if defense != null:
+		damage *= maxf(float(defense.call("tower_bonus_at", b["pos"])), 0.1)
+	monsters_obj.call("damage", target, damage)
 	game.bus().call("emit", Events.TOWER_FIRED, {
 		"id": id, "defId": str(b["defId"]), "pos": b["pos"], "targetId": target,
 	})

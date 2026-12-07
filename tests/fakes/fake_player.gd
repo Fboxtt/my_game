@@ -10,6 +10,8 @@ var _max_hp_val: float = 20.0
 var damage_calls: int = 0
 var charm_left: float = 0.0
 var charm_sources: Array = []
+## 修行永久加成（stat -> 累加值）
+var bonuses: Dictionary = {}
 
 
 func position() -> Vector3:
@@ -43,7 +45,25 @@ func hp() -> float:
 
 
 func max_hp() -> float:
-	return _max_hp_val
+	return _max_hp_val + float(bonuses.get("maxHp", 0.0))
+
+
+func add_bonus(stat: String, value: float) -> void:
+	bonuses[stat] = float(bonuses.get(stat, 0.0)) + value
+	if stat == "maxHp":
+		set_hp(mini(_hp_val + value, max_hp()))
+
+
+func bonus_of(stat: String) -> float:
+	return float(bonuses.get(stat, 0.0))
+
+
+func drain_max_hp(amount: float) -> bool:
+	if dead or amount <= 0.0:
+		return false
+	_max_hp_val = maxf(1.0, _max_hp_val - amount)
+	_hp_val = mini(_hp_val, max_hp())
+	return true
 
 
 func damage(amount: float, _source: String = "fake") -> bool:

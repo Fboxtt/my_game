@@ -1,0 +1,13 @@
+{
+  "tributeEveryDays": 3,
+  "tributeAmount": 12,
+  "tributeRepGain": 2,
+  "missedRepLoss": 5,
+  "intelCost": 5,
+  "intelWaves": 2,
+  "inspectorName": "陈家监军",
+  "bounties": [
+    { "monsterKind": "monkey_ghost", "required": 3, "reward": 6 },
+    { "monsterKind": "flesh_worm", "required": 2, "reward": 5 }
+  ]
+}

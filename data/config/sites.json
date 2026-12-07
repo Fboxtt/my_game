@@ -1,0 +1,45 @@
+{
+  "travelCooldownDays": 1,
+  "sites": [
+    {
+      "id": "site37",
+      "name": "37号站点",
+      "travelCost": 0,
+      "guishiMul": 1.0,
+      "monsterMul": 1.0,
+      "fuelBurnMul": 1.0,
+      "desc": "荒原求生起点",
+      "danger": 1
+    },
+    {
+      "id": "site12",
+      "name": "天坑峡谷",
+      "travelCost": 6,
+      "guishiMul": 1.3,
+      "monsterMul": 1.4,
+      "fuelBurnMul": 1.2,
+      "desc": "绞肉机防线的试炼场",
+      "danger": 2
+    },
+    {
+      "id": "site58",
+      "name": "枯骨遗址",
+      "travelCost": 12,
+      "guishiMul": 1.6,
+      "monsterMul": 1.7,
+      "fuelBurnMul": 1.4,
+      "desc": "高阶诡物盘踞，诡石丰厚",
+      "danger": 3
+    },
+    {
+      "id": "site76",
+      "name": "陈家坊市",
+      "travelCost": 4,
+      "guishiMul": 0.8,
+      "monsterMul": 0.7,
+      "fuelBurnMul": 0.9,
+      "desc": "上缴家族换取安稳",
+      "danger": 1
+    }
+  ]
+}

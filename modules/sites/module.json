@@ -1,0 +1,12 @@
+{
+  "id": "sites",
+  "name": "多站点",
+  "entry": "sites.gd",
+  "order": 64,
+  "contract": "1.11",
+  "provides": ["sites"],
+  "requires": ["economy"],
+  "emits": ["site.arrived"],
+  "subscribes": ["day.started"],
+  "data": ["data/config/sites.json"]
+}

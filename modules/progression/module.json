@@ -1,0 +1,12 @@
+{
+  "id": "progression",
+  "name": "修行与守夜",
+  "entry": "progression.gd",
+  "order": 66,
+  "contract": "1.11",
+  "provides": ["progression"],
+  "requires": ["economy", "player", "waves"],
+  "emits": ["progression.cultivated", "progression.lookedBack", "progression.roleLearned"],
+  "subscribes": [],
+  "data": ["data/config/progression.json"]
+}

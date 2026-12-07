@@ -10,6 +10,7 @@ extends Module
 ##   position / move_to / stop / is_moving / target_pos / is_safe / place
 ##   hp / max_hp / damage / is_dead / move_speed / get_asset_id / attack
 ##   charm / is_charmed / charm_left（诡王魅惑：移动方向反转）
+##   add_bonus / bonus_of / drain_max_hp（修行与守夜人的寿命代价）
 ##
 ## 人物互动：建筑师肉体孱弱但能近战自卫——attack() 打贴身最近的诡物，
 ## 有冷却，伤害/范围/冷却都来自 data/config/player.json。
@@ -37,6 +38,9 @@ var _attack_cd: float = 0.0
 
 ## 诡王魅惑：持续时间内朝目标的反方向走（完整版 Boss 技能）
 var _charm_left: float = 0.0
+
+## 修行永久加成：stat -> 累加值（moveSpeed / attackDamage / maxHp）
+var bonuses: Dictionary = {}
 
 
 func _init() -> void:
@@ -157,7 +161,32 @@ func is_safe() -> bool:
 
 
 func move_speed() -> float:
-	return speed
+	return speed + bonus_of("moveSpeed")
+
+
+## 修行吸收：给某项属性加永久值。stat 用稳定字符串，重复修行累加。
+func add_bonus(stat: String, value: float) -> void:
+	if value <= 0.0:
+		return
+	var before := float(bonuses.get(stat, 0.0))
+	bonuses[stat] = before + value
+	# 加 HP 上限时同步补血，否则新上限没有实际意义
+	if stat == "maxHp":
+		_hp = mini(_hp + value, max_hp())
+
+
+## 某属性的累计修行加成。
+func bonus_of(stat: String) -> float:
+	return float(bonuses.get(stat, 0.0))
+
+
+## 守夜人"向后看"的寿命代价：永久扣 HP 上限，当前 HP 同步夹住。
+func drain_max_hp(amount: float) -> bool:
+	if dead or amount <= 0.0:
+		return false
+	_max_hp = maxf(1.0, _max_hp - amount)
+	_hp = mini(_hp, max_hp())
+	return true
 
 
 ## 诡王魅惑：让角色在 duration 秒内反向移动。重复施加取较长时间。
@@ -187,7 +216,7 @@ func hp() -> float:
 
 
 func max_hp() -> float:
-	return _max_hp
+	return _max_hp + bonus_of("maxHp")
 
 
 func is_dead() -> bool:
@@ -200,7 +229,7 @@ func damage(amount: float, source: String = "unknown") -> bool:
 		return false
 	_hp = maxf(_hp - amount, 0.0)
 	game.bus().call("emit", Events.PLAYER_HURT, {
-		"hp": _hp, "maxHp": _max_hp, "amount": amount, "source": source,
+		"hp": _hp, "maxHp": max_hp(), "amount": amount, "source": source,
 	})
 	if _hp <= 0.0:
 		dead = true
@@ -210,7 +239,8 @@ func damage(amount: float, source: String = "unknown") -> bool:
 
 ## 近战攻击：打范围内最近的诡物。返回是否命中（冷却中/无目标返回 false）。
 func attack() -> bool:
-	if dead or _attack_cd > 0.0 or _attack_damage <= 0.0:
+	var damage := _attack_damage + bonus_of("attackDamage")
+	if dead or _attack_cd > 0.0 or damage <= 0.0:
 		return false
 	var monsters: Object = game.call("service", Services.MONSTERS)
 	if monsters == null:
@@ -226,7 +256,7 @@ func attack() -> bool:
 	if best.is_empty():
 		return false
 	_attack_cd = _attack_cooldown
-	monsters.call("damage", best, _attack_damage)
+	monsters.call("damage", best, damage)
 	return true
 
 

@@ -5,7 +5,7 @@
   "order": 30,
   "contract": "1.2",
   "provides": ["economy", "trap"],
-  "requires": ["fire"],
+  "requires": ["fire", "sites"],
   "emits": [
     "resource.changed",
     "trap.thrown",

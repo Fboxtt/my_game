@@ -10,7 +10,8 @@
   "requires": [
     "build",
     "weather",
-    "economy"
+    "economy",
+    "sites"
   ],
   "emits": [
     "fire.fuelChanged",
