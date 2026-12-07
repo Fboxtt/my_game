@@ -1,0 +1,63 @@
+{
+  "attrs": ["vit", "str", "agi", "per", "spi"],
+  "names": {
+    "vit": "体质",
+    "str": "力量",
+    "agi": "敏捷",
+    "per": "感知",
+    "spi": "精神"
+  },
+  "base": {
+    "maxSanity": 100,
+    "crit": 0.05,
+    "vision": 10.0,
+    "maxStamina": 100
+  },
+  "derive": {
+    "maxHp": { "base": "maxHp", "add": { "vit": 2.0 } },
+    "attackDamage": { "base": "attackDamage", "mul": { "str": 0.03 } },
+    "moveSpeed": { "base": "speed", "mul": { "agi": 0.015 } },
+    "attackCooldown": { "base": "attackCooldown", "div": { "agi": 0.02 } },
+    "crit": { "base": "crit", "add": { "per": 0.004 } },
+    "vision": { "base": "vision", "mul": { "per": 0.02 } },
+    "maxSanity": { "base": "maxSanity", "add": { "spi": 2.0 } },
+    "sanityResist": { "base": 0.0, "add": { "spi": 0.01 } },
+    "ailmentResist": { "base": 0.0, "add": { "vit": 0.01 } }
+  },
+  "gradeExp": {
+    "white": 1, "green": 2, "blue": 3, "yellow": 4,
+    "purple": 5, "red": 6, "rainbow": 7
+  },
+  "pointsPerLevel": 3,
+  "skillPointsPerLevel": 1,
+  "expBase": 40.0,
+  "expPower": 1.5,
+  "levelCap": 20,
+  "realms": [
+    { "min": 1, "name": "凡躯", "attrCap": 10, "lawCapacity": 0 },
+    { "min": 5, "name": "武徒", "attrCap": 20, "lawCapacity": 0 },
+    { "min": 10, "name": "武王", "attrCap": 30, "lawCapacity": 1 },
+    { "min": 15, "name": "武皇", "attrCap": 40, "lawCapacity": 2 },
+    { "min": 20, "name": "武尊", "attrCap": 50, "lawCapacity": 3 },
+    { "min": 25, "name": "武圣", "attrCap": 60, "lawCapacity": 4 },
+    { "min": 30, "name": "武帝", "attrCap": 70, "lawCapacity": 5 }
+  ],
+  "tierBase": {
+    "0": { "vit": 0, "str": 0, "agi": 0, "per": 0, "spi": 0 },
+    "1": { "vit": 0, "str": 0, "agi": 0, "per": 0, "spi": 0 },
+    "2": { "vit": 2, "str": 2, "agi": 2, "per": 2, "spi": 0 },
+    "3": { "vit": 6, "str": 6, "agi": 4, "per": 4, "spi": 2 },
+    "4": { "vit": 14, "str": 14, "agi": 6, "per": 8, "spi": 6 },
+    "5": { "vit": 30, "str": 30, "agi": 10, "per": 12, "spi": 14 }
+  },
+  "expSources": {
+    "killPerTier": 5.0,
+    "buildPerCost": 0.5,
+    "harvest": 3.0,
+    "dayBase": 20.0,
+    "dayPerDay": 5.0,
+    "appraisePerGrade": 4.0,
+    "research": 15.0,
+    "questDefault": 5.0
+  }
+}

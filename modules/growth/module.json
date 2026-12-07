@@ -1,0 +1,20 @@
+{
+  "id": "growth",
+  "name": "属性与成长",
+  "entry": "growth.gd",
+  "order": 65,
+  "contract": "1.12",
+  "provides": ["growth"],
+  "requires": ["economy", "player"],
+  "emits": ["attr.changed", "level.up", "exp.gained", "class.changed"],
+  "subscribes": [
+    "monster.killed",
+    "building.placed",
+    "building.upgraded",
+    "crop.harvested",
+    "day.started",
+    "item.appraised",
+    "quest.completed"
+  ],
+  "data": ["data/config/attrs.json", "data/config/classes.json"]
+}

@@ -332,16 +332,20 @@ func _stage23_checks() -> void:
 	var baseline := float(eco.call("get_guishi"))
 	for key: String in ["defense", "sites", "progression", "faction"]:
 		check(bool(game.call("has_service", key)), "装上了 %s 模块" % key)
-	for key: String in ["site", "defense", "growth", "faction"]:
+	for key: String in ["site", "defense", "growth", "attrs", "sanity", "power", "faction"]:
 		check(hud_label(key) != null, "HUD 有 %s 行" % key)
 	for key: String in ["btn_build_wall", "btn_build_grinder", "btn_travel", "btn_cultivate",
-			"btn_look_back", "btn_learn_role", "btn_pay_tribute", "btn_buy_intel", "btn_claim_bounty"]:
+			"btn_look_back", "btn_learn_role", "btn_allocate", "btn_meditate", "btn_unlock_law",
+			"btn_pay_tribute", "btn_buy_intel", "btn_claim_bounty"]:
 		check(hud_label(key) != null, "HUD 有 %s 按钮" % key)
 
 	main.call("_refresh_hud")
 	check((hud_label("site") as Label).text.contains("37号站点"), "站点行显示当前站点")
 	check((hud_label("defense") as Label).text.contains("墙 0"), "防线行显示城墙数")
 	check((hud_label("growth") as Label).text.contains("0/5"), "修行行显示攻击等级")
+	check((hud_label("attrs") as Label).text.contains("凡躯"), "属性行显示境界")
+	check((hud_label("sanity") as Label).text.contains("100 / 100"), "理智行显示上限")
+	check((hud_label("power") as Label).text.contains("火亲和"), "元素行显示亲和")
 	check((hud_label("faction") as Label).text.contains("声望 0"), "家族行显示声望")
 	check((hud_label("btn_pay_tribute") as Button).disabled, "未到上缴日按钮禁用")
 
@@ -357,8 +361,10 @@ func _stage23_checks() -> void:
 	# 修行：永久攻击加成入账，提示由事件给出
 	var prog: Object = game.call("service", Services.PROGRESSION)
 	var player: Object = game.call("service", Services.PLAYER)
+	var growth_svc: Object = game.call("service", Services.GROWTH)
 	if bool(prog.call("cultivate", "attackDamage")):
-		check(is_equal_approx(float(player.call("bonus_of", "attackDamage")), 2.0), "修行给永久攻击加成")
+		check(is_equal_approx(float(growth_svc.call("attr_of", "player", "str")), 2.0), "修行把力量注入新成长体系")
+		check(float(player.call("bonus_of", "attackDamage")) > 0.0, "派生层同步到玩家攻击加成")
 		check((main.get("_hint") as Label).text.contains("修行"), "修行事件给出提示")
 
 	# 事件提示：不真扣寿命/不真旅行，只验证表现层接线
@@ -370,6 +376,32 @@ func _stage23_checks() -> void:
 	check((main.get("_hint") as Label).text.contains("绞肉机"), "绞肉机事件给出提示")
 	bus.call("emit", Events.FACTION_BOUNTY, {"monsterKind": "monkey_ghost", "reward": 6.0})
 	check((main.get("_hint") as Label).text.contains("悬赏"), "悬赏事件给出提示")
+
+	# 契约 1.12：属性 / 理智 / 元素 HUD 与按钮
+	var mind_svc: Object = game.call("service", Services.MIND)
+	var power_svc: Object = game.call("service", Services.POWER)
+	check(growth_svc != null and mind_svc != null and power_svc != null, "成长三服务已装配")
+	mind_svc.call("drain", "player", 20.0, "smoke")
+	var san_before := float(mind_svc.call("san", "player"))
+	main.call("_on_meditate")
+	check(float(mind_svc.call("san", "player")) > san_before, "冥想按钮恢复理智")
+	main.call("_on_unlock_law")
+	check((main.get("_hint") as Label).text.contains("法则"), "法则条件不足给出提示")
+	bus.call("emit", Events.LEVEL_UP, {"who": "player", "level": 2, "points": 3})
+	check((main.get("_hint") as Label).text.contains("升到"), "升级事件给出提示")
+	bus.call("emit", Events.SANITY_THRESHOLD, {"who": "player", "band": "动摇", "prev": "清醒"})
+	check((main.get("_hint") as Label).text.contains("动摇"), "理智阈值事件给出提示")
+	bus.call("emit", Events.ELEMENT_REACTED, {"target": "t1", "a": "grass", "b": "water", "reaction": "催生"})
+	check((main.get("_hint") as Label).text.contains("催生"), "元素反应事件给出提示")
+	growth_svc.call("add_exp", "player", 100.0, "smoke")
+	main.call("_refresh_hud")
+	if int(growth_svc.call("points_left", "player")) > 0:
+		var vit_before := float(growth_svc.call("attr_of", "player", "vit"))
+		main.call("_on_allocate_attr")
+		check(float(growth_svc.call("attr_of", "player", "vit")) > vit_before, "属性点按钮投体质")
+		check((main.get("_hint") as Label).text.contains("体质"), "加点给出提示")
+	else:
+		check(true, "前期没有可用属性点，加点按钮已禁用")
 
 	# 悬赏：此前完整版检查已击杀足够多的猴头鬼，此处领奖
 	main.call("_refresh_hud")

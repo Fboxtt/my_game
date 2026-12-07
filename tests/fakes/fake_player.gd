@@ -54,6 +54,14 @@ func add_bonus(stat: String, value: float) -> void:
 		set_hp(mini(_hp_val + value, max_hp()))
 
 
+func set_bonus(stat: String, value: float) -> void:
+	if value == 0.0:
+		bonuses.erase(stat)
+	else:
+		bonuses[stat] = value
+	_hp_val = mini(_hp_val, max_hp())
+
+
 func bonus_of(stat: String) -> float:
 	return float(bonuses.get(stat, 0.0))
 

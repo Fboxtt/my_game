@@ -1,0 +1,12 @@
+{
+  "id": "power",
+  "name": "元素与法则",
+  "entry": "power.gd",
+  "order": 69,
+  "contract": "1.12",
+  "provides": ["power"],
+  "requires": ["growth", "mind"],
+  "emits": ["element.applied", "element.reacted", "law.unlocked"],
+  "subscribes": [],
+  "data": ["data/config/power.json"]
+}

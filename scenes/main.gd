@@ -185,6 +185,28 @@ func _bind_events() -> void:
 			str(p.get("monsterKind", "")), float(p.get("reward", 0.0)),
 		])
 	)
+	# 契约 1.12：成长 / 理智 / 元素的表现反馈
+	bus.call("on", Events.LEVEL_UP, func(p: Dictionary) -> void:
+		if str(p.get("who", "")) == "player":
+			_set_hint("升到 %d 级！获得 %d 点属性点" % [
+				int(p.get("level", 1)), int(p.get("points", 0)),
+			])
+	)
+	bus.call("on", Events.SANITY_THRESHOLD, func(p: Dictionary) -> void:
+		if str(p.get("who", "")) == "player":
+			_set_hint("理智状态：%s" % str(p.get("band", "")))
+	)
+	bus.call("on", Events.SANITY_BROKEN, func(_p: Dictionary) -> void:
+		_set_hint("理智崩溃！精神永久 -5")
+	)
+	bus.call("on", Events.LAW_UNLOCKED, func(p: Dictionary) -> void:
+		_set_hint("领悟法则 %s 第 %d 序列" % [
+			str(p.get("law", "")), int(p.get("sequence", 1)),
+		])
+	)
+	bus.call("on", Events.ELEMENT_REACTED, func(p: Dictionary) -> void:
+		_set_hint("元素反应：%s" % str(p.get("reaction", "")))
+	)
 
 
 ## 初始诡火走统一的 build 服务；失败时退回直接发事件，保证场景仍能起来。
@@ -776,6 +798,9 @@ func _build_hud() -> void:
 	hud["site"] = _add_row(vbox, "站点")
 	hud["defense"] = _add_row(vbox, "防线")
 	hud["growth"] = _add_row(vbox, "修行")
+	hud["attrs"] = _add_row(vbox, "属性/境界")
+	hud["sanity"] = _add_row(vbox, "理智")
+	hud["power"] = _add_row(vbox, "元素/法则")
 	hud["faction"] = _add_row(vbox, "家族/商会")
 
 	var sep := HSeparator.new()
@@ -835,6 +860,9 @@ func _build_hud() -> void:
 	hud["btn_cultivate"] = _add_button(vbox, "修行攻击（6 起）", _on_cultivate)
 	hud["btn_look_back"] = _add_button(vbox, "向后看（扣 20 生命上限）", _on_look_back)
 	hud["btn_learn_role"] = _add_button(vbox, "学职能：夜行者", _on_learn_role)
+	hud["btn_allocate"] = _add_button(vbox, "属性点：投体质", _on_allocate_attr)
+	hud["btn_meditate"] = _add_button(vbox, "冥想（+15 理智）", _on_meditate)
+	hud["btn_unlock_law"] = _add_button(vbox, "解锁燃烧法则", _on_unlock_law)
 	hud["btn_pay_tribute"] = _add_button(vbox, "向陈家上缴", _on_pay_tribute)
 	hud["btn_buy_intel"] = _add_button(vbox, "买诡潮情报（5）", _on_buy_intel)
 	hud["btn_claim_bounty"] = _add_button(vbox, "领取悬赏", _on_claim_bounty)
@@ -1230,6 +1258,38 @@ func _refresh_hud() -> void:
 		(hud["btn_look_back"] as Button).disabled = int(prog_svc.call("uses_left")) <= 0
 		(hud["btn_learn_role"] as Button).disabled = bool(prog_svc.call("has_role", "nightwalker")) \
 			or eco == null or float(eco.call("get_guishi")) < 10.0
+
+	var growth_svc: Object = game.call("service", Services.GROWTH)
+	if growth_svc != null:
+		var a: Dictionary = growth_svc.call("attrs_of", "player")
+		(hud["attrs"] as Label).text = "Lv%d %s · 体%d 力%d 敏%d 感%d 精%d · 点%d" % [
+			int(growth_svc.call("level_of", "player")),
+			str(growth_svc.call("realm_of", "player")),
+			int(float(a.get("vit", 0.0))), int(float(a.get("str", 0.0))),
+			int(float(a.get("agi", 0.0))), int(float(a.get("per", 0.0))),
+			int(float(a.get("spi", 0.0))), int(growth_svc.call("points_left", "player")),
+		]
+		(hud["btn_allocate"] as Button).disabled = int(growth_svc.call("points_left", "player")) <= 0
+
+	var mind_svc: Object = game.call("service", Services.MIND)
+	if mind_svc != null:
+		var san := float(mind_svc.call("san", "player"))
+		var san_max := float(mind_svc.call("san_max", "player"))
+		(hud["sanity"] as Label).text = "%.0f / %.0f %s · 士气 %.0f" % [
+			san, san_max, str(mind_svc.call("band_of", "player")),
+			float(mind_svc.call("morale", "site")),
+		]
+		(hud["btn_meditate"] as Button).disabled = san >= san_max - 0.01
+
+	var power_svc: Object = game.call("service", Services.POWER)
+	if power_svc != null:
+		var fire_aff := float(power_svc.call("affinity", "player", "fire"))
+		var seq := int(power_svc.call("law_sequence", "player", "burning"))
+		(hud["power"] as Label).text = "火亲和 %.0f · 燃烧法则 %d 序列 · 容量 %d" % [
+			fire_aff, seq, int(power_svc.call("law_capacity", "player")),
+		]
+		(hud["btn_unlock_law"] as Button).disabled = seq >= 1 \
+			or fire_aff < 100.0 or int(power_svc.call("law_capacity", "player")) < 1
 
 	var faction_svc: Object = game.call("service", Services.FACTION)
 	if faction_svc != null:
@@ -1835,6 +1895,35 @@ func _on_learn_role() -> void:
 		return
 	if not bool(prog.call("learn_role", "nightwalker")):
 		_set_hint("诡石不够，学不了夜行者")
+
+
+## 契约 1.12：花自由属性点投体质（HP 上限 +2/点，职业成长倍率另算）。
+func _on_allocate_attr() -> void:
+	var growth: Object = game.call("service", Services.GROWTH)
+	if growth == null:
+		return
+	if not bool(growth.call("allocate", "player", "vit")):
+		_set_hint("没有可用属性点：先升级")
+		return
+	_set_hint("体质 +%d，生命上限提高" % int(growth.call("attr_of", "player", "vit")))
+
+
+## 冥想：花体力换理智（当前饱食/体力系统尚未接入，直接用新心智服务恢复）。
+func _on_meditate() -> void:
+	var mind: Object = game.call("service", Services.MIND)
+	if mind == null:
+		return
+	if not bool(mind.call("restore_san", "player", 15.0, "meditate")):
+		_set_hint("理智已满，无需冥想")
+
+
+## 法则：火亲和满 100 且境界有容量时，扣 15 理智领悟燃烧第一序列。
+func _on_unlock_law() -> void:
+	var power: Object = game.call("service", Services.POWER)
+	if power == null:
+		return
+	if not bool(power.call("unlock_law", "player", "burning")):
+		_set_hint("法则条件不足：需要火亲和 100、法则容量与 15 理智")
 
 
 ## 家族上缴：到期那天才能缴，漏缴会掉声望。
