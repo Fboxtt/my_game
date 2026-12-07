@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>永夜资源台</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{
+  --bg:#0f0e0c; --panel:#17140f; --panel2:#1f1b14; --line:#2e2820;
+  --text:#e8e2d4; --dim:#9c9384; --faint:#6b6456;
+  --gold:#e0b354; --red:#d9534f; --green:#5cb85c; --blue:#5b9bd5; --purple:#9b7fd4;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:14px/1.5 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+
+/* 顶栏 */
+#top{display:flex;align-items:center;gap:16px;padding:10px 16px;
+  background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+#top h1{margin:0;font-size:16px;font-weight:600;color:var(--gold)}
+#top .meta{color:var(--dim);font-size:12px}
+#tabs{display:flex;gap:4px;margin-left:auto}
+#tabs button{background:transparent;border:1px solid transparent;border-radius:6px;
+  padding:6px 14px;color:var(--dim)}
+#tabs button:hover{color:var(--text);background:var(--panel2)}
+#tabs button.on{color:var(--gold);border-color:var(--line);background:var(--panel2)}
+
+/* 统计条 */
+#stats{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-width:96px}
+.stat b{display:block;font-size:18px;color:var(--gold);font-weight:600}
+.stat span{font-size:11px;color:var(--dim)}
+.stat.warn b{color:var(--red)}
+
+main{padding:16px}
+.view{display:none}
+.view.on{display:block}
+
+/* 工具条 */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar input,.bar select{background:var(--panel);border:1px solid var(--line);border-radius:6px;
+  padding:6px 10px;color:var(--text);font:inherit}
+.bar input{min-width:220px}
+.bar .sp{flex:1}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;
+  background:var(--panel);color:var(--dim);font-size:12px}
+.chip.on{color:var(--gold);border-color:var(--gold)}
+.chip .n{color:var(--faint);margin-left:4px}
+
+/* 网格 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;
+  cursor:pointer;transition:border-color .12s,transform .12s}
+.card:hover{border-color:var(--gold);transform:translateY(-1px)}
+.card .thumb{height:104px;background:var(--panel2);display:flex;align-items:center;
+  justify-content:center;position:relative}
+.card .thumb img{max-width:100%;max-height:100%;object-fit:contain}
+.card .thumb .ph{color:var(--faint);font-size:11px}
+.card .body{padding:8px 10px}
+.card .id{font-size:12px;color:var(--text);word-break:break-all;line-height:1.35}
+.card .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tag{font-size:10px;padding:1px 6px;border-radius:4px;background:var(--panel2);color:var(--dim);
+  border:1px solid var(--line)}
+.tag.bone{color:var(--purple);border-color:#4a3d66}
+.tag.anim{color:var(--blue);border-color:#2f4a66}
+.tag.warn{color:var(--red);border-color:#6b2f2f}
+.tag.ok{color:var(--green);border-color:#2f5b2f}
+
+/* 表格 */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:500;font-size:12px;position:sticky;top:49px;background:var(--bg);z-index:5}
+tr:hover td{background:var(--panel)}
+td.id{white-space:nowrap;color:var(--gold);font-family:ui-monospace,Consolas,monospace}
+td.st{white-space:nowrap}
+select.st{background:var(--panel);border:1px solid var(--line);border-radius:5px;
+  padding:3px 6px;color:var(--text);font-size:12px}
+.s-done{color:var(--green)} .s-wip{color:var(--blue)}
+.s-todo{color:var(--dim)} .s-planned{color:var(--purple)} .s-blocked{color:var(--red)}
+.link{color:var(--gold);cursor:pointer;text-decoration:underline dotted}
+.dim{color:var(--dim)} .faint{color:var(--faint)}
+
+/* 弹窗 */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;z-index:50;
+  align-items:center;justify-content:center;padding:24px}
+#modal.on{display:flex}
+#mbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  width:min(1180px,100%);height:min(820px,100%);display:flex;flex-direction:column;overflow:hidden}
+#mhead{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+#mhead b{color:var(--gold)}
+#mhead .sp{flex:1}
+#mhead button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 12px}
+#mhead button.on{border-color:var(--gold);color:var(--gold)}
+#mbody{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;background:#0b0a08}
+#stage canvas{display:block;width:100%;height:100%}
+#side{width:290px;border-left:1px solid var(--line);overflow:auto;padding:12px 14px;font-size:12px}
+#side h4{margin:14px 0 6px;font-size:12px;color:var(--dim);font-weight:500}
+#side h4:first-child{margin-top:0}
+#side .kv{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+#side .kv span:first-child{color:var(--dim)}
+#side .chips{display:flex;flex-wrap:wrap;gap:4px}
+#side .chip{font-size:11px;padding:2px 8px}
+#hint{position:absolute;left:12px;bottom:10px;color:var(--faint);font-size:11px;pointer-events:none}
+#err{position:absolute;left:12px;top:10px;color:var(--red);font-size:12px}
+
+/* 评价台 */
+#eval textarea{width:100%;height:300px;background:var(--panel);border:1px solid var(--line);
+  border-radius:8px;color:var(--text);padding:12px;font:12px/1.6 ui-monospace,Consolas,monospace;
+  resize:vertical}
+#eval .row{display:flex;gap:8px;margin:10px 0}
+#eval button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 16px}
+#eval button.primary{background:#3a2f14;border-color:var(--gold);color:var(--gold)}
+#eval .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-top:12px}
+#eval .score{font-size:34px;color:var(--gold);font-weight:600}
+#eval .gap{border-left:3px solid var(--red);padding:6px 10px;margin:6px 0;background:var(--panel2)}
+#eval .gap.medium{border-color:var(--gold)} .eval .gap.low{border-color:var(--dim)}
+#eval .sug{border-left:3px solid var(--green);padding:6px 10px;margin:6px 0;background:var(--panel2)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2a2418;
+  border:1px solid var(--gold);color:var(--gold);padding:8px 18px;border-radius:8px;
+  opacity:0;transition:opacity .2s;z-index:99;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+
+<div id="top">
+  <h1>永夜资源台</h1>
+  <span class="meta" id="meta">加载中…</span>
+  <div id="tabs">
+    <button data-v="assets" class="on">资产库</button>
+    <button data-v="tasks">任务看板</button>
+    <button data-v="eval">AI 评价</button>
+  </div>
+</div>
+
+<div id="stats"></div>
+
+<main>
+  <!-- 资产库 -->
+  <section class="view on" id="v-assets">
+    <div class="bar">
+      <input id="aq" placeholder="搜资产 id…">
+      <select id="akind">
+        <option value="">全部类型</option>
+        <option value="model">模型</option>
+        <option value="icon">图标</option>
+        <option value="cursor">光标</option>
+        <option value="portrait">立绘</option>
+      </select>
+      <button class="chip" data-f="bone">有骨骼</button>
+      <button class="chip" data-f="anim">有动画</button>
+      <button class="chip" data-f="nparts">无运动部件</button>
+      <button class="chip" data-f="missing">文件缺失</button>
+      <span class="sp"></span>
+      <span class="faint" id="acount"></span>
+    </div>
+    <div class="grid" id="agrid"></div>
+  </section>
+
+  <!-- 任务看板 -->
+  <section class="view" id="v-tasks">
+    <div class="bar">
+      <input id="tq" placeholder="搜任务编号或标题…">
+      <select id="tpack">
+        <option value="">全部工作包</option>
+      </select>
+      <select id="tst">
+        <option value="">全部状态</option>
+        <option value="todo">待办</option>
+        <option value="wip">进行中</option>
+        <option value="done">已完成</option>
+        <option value="planned">已规划</option>
+        <option value="blocked">阻塞</option>
+      </select>
+      <button class="chip" data-tf="linked">已关联资产</button>
+      <span class="sp"></span>
+      <span class="faint" id="tcount"></span>
+    </div>
+    <table>
+      <thead><tr>
+        <th style="width:74px">编号</th><th>任务</th>
+        <th style="width:120px">归属</th><th style="width:96px">依赖</th>
+        <th style="width:108px">状态</th><th style="width:150px">关联资产</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </section>
+
+  <!-- AI 评价 -->
+  <section class="view" id="v-eval">
+    <div id="eval">
+      <p class="dim">把「你的要求 + 子 AI 完成情况」拼成提示词，交给主 AI 评价。
+        云服务未激活时手动复制粘贴；激活后一键完成。</p>
+      <div class="row">
+        <button class="primary" id="btnPrompt">生成提示词</button>
+        <button id="btnCopy">复制</button>
+        <button id="btnEval">一键评价</button>
+        <span class="sp"></span>
+        <span class="faint" id="evalHint"></span>
+      </div>
+      <textarea id="prompt" placeholder="点「生成提示词」…"></textarea>
+      <div class="row">
+        <button id="btnApply">把 AI 返回的 JSON 贴到这里后点此渲染</button>
+      </div>
+      <textarea id="result" placeholder='粘贴 AI 返回的 JSON，例如 {"score":72,"summary":"…"}'></textarea>
+      <div id="evalOut"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 3D 查看器 -->
+<div id="modal">
+  <div id="mbox">
+    <div id="mhead">
+      <b id="mTitle"></b>
+      <span class="dim" id="mSub"></span>
+      <span class="sp"></span>
+      <button id="mBones">骨骼</button>
+      <button id="mWire">线框</button>
+      <button id="mPlay">播放</button>
+      <button id="mReset">复位视角</button>
+      <button id="mClose">关闭 (Esc)</button>
+    </div>
+    <div id="mbody">
+      <div id="stage">
+        <canvas id="cv"></canvas>
+        <div id="hint">左键拖动旋转 · 滚轮缩放 · 右键平移</div>
+        <div id="err"></div>
+      </div>
+      <div id="side"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="/ui/vendor/three.min.js"></script>
+<script src="/ui/vendor/GLTFLoader.js"></script>
+<script src="/ui/vendor/OrbitControls.js"></script>
+<script src="/ui/app.js"></script>
+</body>
+</html>

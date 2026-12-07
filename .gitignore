@@ -26,3 +26,8 @@ workspace.json
 .idea/
 .DS_Store
 Thumbs.db
+
+# 资源台生成数据（可重建，不入库）
+tools/hub/data.json
+tools/hub/state.json
+tools/hub/cloud.json
