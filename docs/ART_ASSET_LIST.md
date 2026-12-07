@@ -9,6 +9,7 @@
 > **建筑升级树、词条、形态变化**见 [`docs/BUILDING_UPGRADE.md`](BUILDING_UPGRADE.md)。
 > **来自「三千庇护」设定档的扩展机制**见 [`docs/EXTENDED_MECHANICS.md`](EXTENDED_MECHANICS.md)。
 > **迷雾、遮罩、照明范围的技术实现**见 [`docs/FOG_AND_VISION.md`](FOG_AND_VISION.md)。
+> **世界观设定如何落到玩法、哪些不做、架构留口**见 [`docs/WORLD_AND_ROADMAP.md`](WORLD_AND_ROADMAP.md)。
 > **玩家成长、NPC 人口、剧情任务、系统基础**见
 > [`docs/PLAYER_AND_NPC.md`](PLAYER_AND_NPC.md)、[`docs/STORY_AND_QUESTS.md`](STORY_AND_QUESTS.md)、
 > [`docs/SYSTEM_BASICS.md`](SYSTEM_BASICS.md)。
@@ -235,6 +236,7 @@ assets/cursors/<资产ID>.png               鼠标光标（2D，尺寸按实际�
 | `tile_guishi_vein` | 诡石矿脉 | 随机事件"诡石矿脉"的可见矿点；**要自发光**（黑暗里能看见） | 随机出现在可通行荒原格，持续 2~3 天 | B | 待做 |
 | `tile_corpse_pile` | 诡物尸堆 | 随机事件"尸体堆积"；不处理会多吸引诡物 | 同位置累计死亡 ≥5 只诡物时出现 | B | 待做 |
 | `tile_tree` | 树 | **木材来源**（砍伐得 `item_wood`）；可通行但会挡视野 | 地图上散布几棵；被砍后消失 | B | 待做 |
+| `tile_natural_fire` | 天然诡火 | **长明小火**（不耗燃料、不会熄灭）；半径 3 米，主火灭后的最后避难所 | 地图上固定 1~2 处；见 `WORLD_AND_ROADMAP.md` 2.3 | A | 待做 |
 | `tile_blood_pool` | 血浆污染地面 | **炮击粉碎诡物后的残留**；农田减产、建筑腐蚀 | 炮塔 / 爆炸击杀位置，持续 2 天 | C | 待做 |
 
 ---

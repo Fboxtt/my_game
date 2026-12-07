@@ -347,6 +347,7 @@ data/config/events.json   事件表（触发条件、概率、持续、效果）
 | `docs/EXTENDED_MECHANICS.md` | **扩展机制**：血雾血浆（击杀后果）、双燃料 |
 | `docs/FOG_AND_VISION.md` | **迷雾与视野**：雾、遮罩、照明范围的统一技术方案 |
 | `docs/STORY_AND_QUESTS.md` | **剧情与任务**：章节划分、剧情节点分支、引导 |
+| `docs/WORLD_AND_ROADMAP.md` | **世界观**：天然诡火区、多站点扩展、势力层级 |
 | `docs/PLAYER_AND_NPC.md` | **玩家成长与 NPC**：落难者收留、人口、声望 |
 | `docs/UI_STANDARDS.md` | 事件提示面板、对话面板、天气图标 |
 | `docs/ART_ASSET_LIST.md` | 事件用到的资产（矿脉、尸堆、落难者） |

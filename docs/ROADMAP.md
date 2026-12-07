@@ -135,6 +135,7 @@
 | `docs/PLAYER_AND_NPC.md` | **玩家成长与 NPC 人口**：职业、面板分化、属性、招募、分组、声望、战备空投 |
 | `docs/STORY_AND_QUESTS.md` | **剧情与任务**：章节结构、任务数据、对话系统、新手引导 |
 | `docs/SYSTEM_BASICS.md` | **系统基础**：音频、存档、镜头、失败结算、设置面板 |
+| `docs/WORLD_AND_ROADMAP.md` | **世界观与阶段路线**：设定→玩法映射、哪些不做、架构留口 |
 | `docs/PERF_BUDGET.md` | 面数预算、红线、骨骼 LOD、弹道合批 |
 | `docs/QUALITY_SETTINGS.md` | 画质档位、LOD、导出预设 |
 | `docs/UI_STANDARDS.md` | 面板、主题、光标、输入 |
