@@ -4170,6 +4170,696 @@
         "proxy": "quad",
         "color": "#be82ff"
       }
+    },
+    "fx_blood_mist": {
+      "file": "res://assets/models/p3_fx_blood_mist.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#5a1414",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          1.6,
+          1.0,
+          1.6
+        ]
+      },
+      "tris": 280
+    },
+    "fx_dark_mask": {
+      "file": "res://assets/models/p3_fx_dark_mask.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#05060a",
+        "facing": "+x",
+        "proxy": "quad",
+        "scale": 1,
+        "size": [
+          3.0,
+          0.04,
+          3.0
+        ]
+      },
+      "tris": 2
+    },
+    "fx_elem_electric": {
+      "file": "res://assets/models/p3_fx_elem_electric.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#bfe9ff",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.9,
+          1.1,
+          0.9
+        ]
+      },
+      "tris": 36
+    },
+    "fx_elem_fire": {
+      "file": "res://assets/models/p3_fx_elem_fire.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#ff7a1a",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.7,
+          1.0,
+          0.7
+        ]
+      },
+      "tris": 32
+    },
+    "fx_elem_grass": {
+      "file": "res://assets/models/p3_fx_elem_grass.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#4a8a3a",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.8,
+          0.9,
+          0.8
+        ]
+      },
+      "tris": 36
+    },
+    "fx_elem_poison": {
+      "file": "res://assets/models/p3_fx_elem_poison.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#7ac03a",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.8,
+          0.9,
+          0.8
+        ]
+      },
+      "tris": 200
+    },
+    "fx_elem_water": {
+      "file": "res://assets/models/p3_fx_elem_water.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#3aa0d8",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.8,
+          0.9,
+          0.8
+        ]
+      },
+      "tris": 200
+    },
+    "fx_pickup_text": {
+      "file": "res://assets/models/p3_fx_pickup_text.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#e8e2d4",
+        "facing": "+x",
+        "proxy": "quad",
+        "scale": 1,
+        "size": [
+          0.6,
+          0.6,
+          0.02
+        ]
+      },
+      "tris": 2
+    },
+    "fx_sanity_phantom": {
+      "file": "res://assets/models/p3_fx_sanity_phantom.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#6a4a8a",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.9,
+          1.4,
+          0.9
+        ]
+      },
+      "tris": 136
+    },
+    "fx_sanity_vignette": {
+      "file": "res://assets/models/p3_fx_sanity_vignette.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#12060f",
+        "facing": "+x",
+        "proxy": "quad",
+        "scale": 1,
+        "size": [
+          2.0,
+          0.05,
+          2.0
+        ]
+      },
+      "tris": 2
+    },
+    "fx_wood_fire": {
+      "file": "res://assets/models/p3_fx_wood_fire.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#ff9a3c",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.7,
+          1.0,
+          0.7
+        ]
+      },
+      "tris": 48
+    },
+    "item_dry_food": {
+      "file": "res://assets/models/p3_item_dry_food.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#a8895a",
+        "facing": "+x",
+        "proxy": "box",
+        "scale": 1,
+        "size": [
+          0.4,
+          0.22,
+          0.3
+        ]
+      },
+      "tris": 24
+    },
+    "item_guipi": {
+      "file": "res://assets/models/p3_item_guipi.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#5a3a2a",
+        "facing": "+x",
+        "proxy": "quad",
+        "scale": 1,
+        "size": [
+          0.5,
+          0.1,
+          0.4
+        ]
+      },
+      "tris": 4
+    },
+    "item_meat": {
+      "file": "res://assets/models/p3_item_meat.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#7a2a2a",
+        "facing": "+x",
+        "proxy": "box",
+        "scale": 1,
+        "size": [
+          0.4,
+          0.3,
+          0.32
+        ]
+      },
+      "tris": 160
+    },
+    "item_pill_heal": {
+      "file": "res://assets/models/p3_item_pill_heal.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#3aaa5a",
+        "facing": "+x",
+        "proxy": "cylinder",
+        "scale": 1,
+        "size": [
+          0.22,
+          0.4,
+          0.22
+        ]
+      },
+      "tris": 112
+    },
+    "item_pill_might": {
+      "file": "res://assets/models/p3_item_pill_might.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#c0392b",
+        "facing": "+x",
+        "proxy": "cylinder",
+        "scale": 1,
+        "size": [
+          0.22,
+          0.4,
+          0.22
+        ]
+      },
+      "tris": 112
+    },
+    "item_pill_swift": {
+      "file": "res://assets/models/p3_item_pill_swift.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#3a86bd",
+        "facing": "+x",
+        "proxy": "cylinder",
+        "scale": 1,
+        "size": [
+          0.22,
+          0.4,
+          0.22
+        ]
+      },
+      "tris": 112
+    },
+    "item_seed_wheat": {
+      "file": "res://assets/models/p3_item_seed_wheat.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#c8a84a",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.3,
+          0.2,
+          0.3
+        ]
+      },
+      "tris": 240
+    },
+    "item_treasure_bitian_organ": {
+      "file": "res://assets/models/p3_item_treasure_bitian_organ.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#6a1a2a",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.35,
+          0.4,
+          0.3
+        ]
+      },
+      "tris": 152
+    },
+    "item_treasure_fantian_seal": {
+      "file": "res://assets/models/p3_item_treasure_fantian_seal.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#c8a040",
+        "facing": "+x",
+        "proxy": "box",
+        "scale": 1,
+        "size": [
+          0.36,
+          0.5,
+          0.36
+        ]
+      },
+      "tris": 44
+    },
+    "item_treasure_glass_doll": {
+      "file": "res://assets/models/p3_item_treasure_glass_doll.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#8ad0d8",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.3,
+          0.55,
+          0.3
+        ]
+      },
+      "tris": 136
+    },
+    "item_treasure_skin": {
+      "file": "res://assets/models/p3_item_treasure_skin.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#7a5a38",
+        "facing": "+x",
+        "proxy": "quad",
+        "scale": 1,
+        "size": [
+          0.5,
+          0.1,
+          0.42
+        ]
+      },
+      "tris": 82
+    },
+    "item_treasure_snow_lotus": {
+      "file": "res://assets/models/p3_item_treasure_snow_lotus.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#d8e8f0",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.42,
+          0.4,
+          0.42
+        ]
+      },
+      "tris": 36
+    },
+    "item_treasure_tiandao_stone": {
+      "file": "res://assets/models/p3_item_treasure_tiandao_stone.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#8a6ad0",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.38,
+          0.45,
+          0.36
+        ]
+      },
+      "tris": 108
+    },
+    "item_treasure_tianyun": {
+      "file": "res://assets/models/p3_item_treasure_tianyun.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#c8d8e8",
+        "facing": "+x",
+        "proxy": "sphere",
+        "scale": 1,
+        "size": [
+          0.5,
+          0.4,
+          0.45
+        ]
+      },
+      "tris": 200
+    },
+    "item_treasure_wen_tian_xiang": {
+      "file": "res://assets/models/p3_item_treasure_wen_tian_xiang.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#a87a3a",
+        "facing": "+x",
+        "proxy": "cylinder",
+        "scale": 1,
+        "size": [
+          0.2,
+          0.5,
+          0.2
+        ]
+      },
+      "tris": 112
+    },
+    "item_water": {
+      "file": "res://assets/models/p3_item_water.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#3a86bd",
+        "facing": "+x",
+        "proxy": "cylinder",
+        "scale": 1,
+        "size": [
+          0.28,
+          0.45,
+          0.28
+        ]
+      },
+      "tris": 72
+    },
+    "tile_blood_pool": {
+      "file": "res://assets/models/p3_tile_blood_pool.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#3a0d0d",
+        "facing": "+x",
+        "proxy": "quad",
+        "scale": 1,
+        "size": [
+          1.9,
+          0.06,
+          1.9
+        ]
+      },
+      "tris": 82
+    },
+    "tile_natural_fire": {
+      "file": "res://assets/models/p3_tile_natural_fire.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#5a5040",
+        "facing": "+x",
+        "proxy": "box",
+        "scale": 1,
+        "size": [
+          1.2,
+          0.9,
+          1.2
+        ]
+      },
+      "tris": 56
+    },
+    "tile_tree": {
+      "file": "res://assets/models/p3_tile_tree.glb",
+      "kind": "model",
+      "source": "wp04-proc",
+      "spec": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "anims": [],
+        "color": "#2f2b27",
+        "facing": "+x",
+        "proxy": "box",
+        "scale": 1,
+        "size": [
+          1.2,
+          2.6,
+          1.2
+        ]
+      },
+      "tris": 272
     }
   }
 }

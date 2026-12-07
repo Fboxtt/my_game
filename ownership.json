@@ -39,7 +39,7 @@
     "audio": ["modules/audio/**", "data/config/audio.json", "assets/audio/**", "render/audio_view.gd"],
     "savegame": ["modules/savegame/**", "data/config/savegame.json"],
     "vision": ["modules/vision/**", "data/config/vision.json"],
-    "events": ["modules/events_map/**", "data/config/events.json"],
+    "events": ["modules/events/**", "data/config/events.json"],
     "data": ["data/**"]
   },
   "anyone": ["proposals/**", "worldbook/**"],
