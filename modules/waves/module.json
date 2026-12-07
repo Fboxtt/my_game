@@ -5,7 +5,7 @@
   "order": 60,
   "contract": "1.2",
   "provides": ["waves"],
-  "requires": ["fire", "monsters"],
+  "requires": ["fire", "monsters", "sites"],
   "emits": [
     "wave.started",
     "wave.ended",

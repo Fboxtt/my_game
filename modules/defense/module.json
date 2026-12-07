@@ -1,0 +1,12 @@
+{
+  "id": "defense",
+  "name": "立体防线",
+  "entry": "defense.gd",
+  "order": 28,
+  "contract": "1.11",
+  "provides": ["defense"],
+  "requires": ["nav", "build", "monsters"],
+  "emits": ["defense.grinder"],
+  "subscribes": ["building.placed", "building.removed"],
+  "data": ["data/config/defense.json"]
+}

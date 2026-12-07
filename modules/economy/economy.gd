@@ -263,5 +263,8 @@ func _on_monster_killed(payload: Dictionary) -> void:
 	if str(payload.get("id", "")) == "trap_prey":
 		return
 	var reward := float(payload.get("guishi", 0.0))
+	var sites: Object = game.call("service", Services.SITES)
+	if sites != null:
+		reward *= maxf(float(sites.call("modifier", "guishiMul")), 0.1)
 	if reward > 0.0:
 		add(reward)

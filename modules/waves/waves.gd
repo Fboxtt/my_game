@@ -18,6 +18,7 @@ extends Module
 ##   - total_count() -> int    今晚计划总数
 ##   - pending_count() -> int  还没放出来的数量
 ##   - spawned_count() -> int  已经放出来的数量
+##   - preview_next(n) -> Array[Dictionary]  未来 n 夜的诡潮预告（守夜人/商会）
 ##
 ## 发出事件：wave.started（每小波一次） / wave.ended（每晚一次）
 ## 订阅事件：night.started / phase.changed
@@ -142,6 +143,22 @@ func spawned_count() -> int:
 	return spawned
 
 
+## 未来 n 夜的诡潮预告：波次号、数量与诡物种类。不依赖是否已入夜。
+func preview_next(n: int = 1) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var day := 1
+	if game != null and game.clock != null:
+		day = int(game.clock.day)
+	for i: int in range(maxi(n, 0)):
+		var number := maxi(wave, 0) + i + 1
+		out.append({
+			"wave": number,
+			"count": _count_for(number),
+			"kinds": _kinds_for_day(maxi(day, 1) + i),
+		})
+	return out
+
+
 # ---------- 内部 ----------
 
 func _on_night_started(payload: Dictionary) -> void:
@@ -211,7 +228,11 @@ func _count_for(n: int) -> int:
 	var per := float(_cfg.get("countPerWave", 2.0))
 	var cap := float(_cfg.get("maxCount", 20.0))
 	var count := first + per * float(maxi(n - 1, 0))
-	return int(minf(count, cap))
+	# 站点倍率：凶地来怪更多，安稳站点更少
+	var sites: Object = game.call("service", Services.SITES)
+	if sites != null:
+		count *= maxf(float(sites.call("modifier", "monsterMul")), 0.1)
+	return int(clampf(roundf(count), 1.0, cap))
 
 
 ## 第 n 小波结束时累计应该放出多少只，均摊余数给前面的小波。

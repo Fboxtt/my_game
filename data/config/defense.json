@@ -1,0 +1,10 @@
+{
+  "wallDefId": "wall",
+  "grinderDefId": "grinder",
+  "wallAdjacentRadius": 3.0,
+  "towerBonusPerWall": 0.15,
+  "towerBonusCap": 1.6,
+  "grinderCooldownByLevel": [0.8, 0.6],
+  "grinderTriggerRadius": 2.0,
+  "grinderDamage": 10.0
+}

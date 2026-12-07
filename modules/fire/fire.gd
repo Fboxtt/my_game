@@ -506,10 +506,15 @@ func _refresh_brightness(f: Dictionary) -> void:
 
 ## 雨天烧得更快；没有天气模块时按 1 倍处理。
 func _weather_burn_mul() -> float:
+	var mul := 1.0
 	var weather: Object = game.call("service", Services.WEATHER)
-	if weather == null:
-		return 1.0
-	return maxf(float(weather.call("burn_mul")), 0.01)
+	if weather != null:
+		mul = maxf(float(weather.call("burn_mul")), 0.01)
+	# 站点倍率：凶地诡火消耗更快
+	var sites: Object = game.call("service", Services.SITES)
+	if sites != null:
+		mul *= maxf(float(sites.call("modifier", "fuelBurnMul")), 0.1)
+	return mul
 
 
 func _stats_for(level: int) -> Dictionary:

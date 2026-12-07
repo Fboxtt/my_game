@@ -138,6 +138,53 @@ func _bind_events() -> void:
 	bus.call("on", Events.PERK_OFFERED, _on_perk_offered)
 	bus.call("on", Events.PERK_CHOSEN, _on_perk_chosen)
 	bus.call("on", Events.GAME_OVER, _on_game_over)
+	# 契约 1.11：防线 / 站点 / 成长 / 势力的表现反馈
+	bus.call("on", Events.DEFENSE_GRINDER, func(p: Dictionary) -> void:
+		var count := int(p.get("count", 0))
+		if count > 0:
+			_set_hint("绞肉机绞碎 %d 只诡物" % count)
+	)
+	bus.call("on", Events.SITE_ARRIVED, func(p: Dictionary) -> void:
+		var sites_obj: Object = game.call("service", Services.SITES)
+		var reward_mul := float(sites_obj.call("modifier", "guishiMul")) if sites_obj != null else 1.0
+		var danger_mul := float(sites_obj.call("modifier", "monsterMul")) if sites_obj != null else 1.0
+		_set_hint("抵达 %s：诡石 ×%.1f，来怪 ×%.1f" % [
+			str(p.get("name", "")), reward_mul, danger_mul,
+		])
+	)
+	bus.call("on", Events.PROGRESSION_CULTIVATED, func(p: Dictionary) -> void:
+		var prog: Object = game.call("service", Services.PROGRESSION)
+		var lv := int(prog.call("level_of", str(p.get("stat", "")))) if prog != null else 0
+		_set_hint("修行 %s 提升到 %d 级（+%s）" % [
+			str(p.get("stat", "")), lv, str(p.get("value", 0)),
+		])
+	)
+	bus.call("on", Events.PROGRESSION_LOOKED_BACK, func(p: Dictionary) -> void:
+		_set_hint("向后看：未来两夜诡潮已揭示，寿命 -%.0f（剩余 %d 次）" % [
+			float(p.get("hpCost", 0.0)), int(p.get("usesLeft", 0)),
+		])
+	)
+	bus.call("on", Events.PROGRESSION_ROLE_LEARNED, func(p: Dictionary) -> void:
+		_set_hint("学会职能：%s" % str(p.get("role", "")))
+	)
+	bus.call("on", Events.FACTION_TRIBUTE_PAID, func(p: Dictionary) -> void:
+		_set_hint("向陈家上缴 %.0f 诡石（第 %d 天）" % [
+			float(p.get("amount", 0.0)), int(p.get("day", 0)),
+		])
+	)
+	bus.call("on", Events.FACTION_REPUTATION, func(p: Dictionary) -> void:
+		var delta := int(p.get("delta", 0))
+		if delta != 0:
+			_set_hint("家族声望 %+d（当前 %d）" % [delta, int(p.get("value", 0))])
+	)
+	bus.call("on", Events.FACTION_INTEL, func(p: Dictionary) -> void:
+		_set_hint("花 %.0f 诡石买了两份诡潮情报" % float(p.get("cost", 0.0)))
+	)
+	bus.call("on", Events.FACTION_BOUNTY, func(p: Dictionary) -> void:
+		_set_hint("领取悬赏 %s：+%.0f 诡石" % [
+			str(p.get("monsterKind", "")), float(p.get("reward", 0.0)),
+		])
+	)
 
 
 ## 初始诡火走统一的 build 服务；失败时退回直接发事件，保证场景仍能起来。
@@ -726,6 +773,10 @@ func _build_hud() -> void:
 	hud["ritual"] = _add_row(vbox, "祭塔")
 	hud["quest"] = _add_row(vbox, "任务")
 	hud["charm"] = _add_row(vbox, "魅惑")
+	hud["site"] = _add_row(vbox, "站点")
+	hud["defense"] = _add_row(vbox, "防线")
+	hud["growth"] = _add_row(vbox, "修行")
+	hud["faction"] = _add_row(vbox, "家族/商会")
 
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
@@ -770,6 +821,23 @@ func _build_hud() -> void:
 	hud["btn_recruit"] = _add_button(vbox, "招募瘸猴", _on_recruit_npc)
 	hud["btn_sacrifice"] = _add_button(vbox, "献祭尸体", _on_sacrifice)
 	hud["btn_claim_quest"] = _add_button(vbox, "领取任务奖励", _on_claim_quest)
+
+	# 阶段二/三：立体防线 / 多站点 / 修行 / 家族商会
+	hud["btn_build_wall"] = _add_button(
+		vbox, "建造城墙（%d）" % int(_def_cost("wall")),
+		func() -> void: _start_place("wall")
+	)
+	hud["btn_build_grinder"] = _add_button(
+		vbox, "建造绞肉机（%d）" % int(_def_cost("grinder")),
+		func() -> void: _start_place("grinder")
+	)
+	hud["btn_travel"] = _add_button(vbox, "前往下一站点", _on_travel_next)
+	hud["btn_cultivate"] = _add_button(vbox, "修行攻击（6 起）", _on_cultivate)
+	hud["btn_look_back"] = _add_button(vbox, "向后看（扣 20 生命上限）", _on_look_back)
+	hud["btn_learn_role"] = _add_button(vbox, "学职能：夜行者", _on_learn_role)
+	hud["btn_pay_tribute"] = _add_button(vbox, "向陈家上缴", _on_pay_tribute)
+	hud["btn_buy_intel"] = _add_button(vbox, "买诡潮情报（5）", _on_buy_intel)
+	hud["btn_claim_bounty"] = _add_button(vbox, "领取悬赏", _on_claim_bounty)
 
 	var sep3 := HSeparator.new()
 	vbox.add_child(sep3)
@@ -1131,13 +1199,75 @@ func _refresh_hud() -> void:
 			farms_ready, int(farm.call("corpse_count")),
 		]
 
+	# 阶段二/三状态：站点 / 防线 / 修行 / 家族
+	var sites_svc: Object = game.call("service", Services.SITES)
+	if sites_svc != null:
+		var info: Dictionary = sites_svc.call("current_info")
+		(hud["site"] as Label).text = "%s（诡石×%.1f 怪量×%.1f）冷却 %d 天" % [
+			str(info.get("name", "")),
+			float(sites_svc.call("modifier", "guishiMul")),
+			float(sites_svc.call("modifier", "monsterMul")),
+			int(sites_svc.call("cooldown_left")),
+		]
+
+	var defense_svc: Object = game.call("service", Services.DEFENSE)
+	if defense_svc != null:
+		(hud["defense"] as Label).text = "墙 %d · 绞肉机 %d" % [
+			int(defense_svc.call("wall_count")), int(defense_svc.call("grinder_count")),
+		]
+
+	var prog_svc: Object = game.call("service", Services.PROGRESSION)
+	if prog_svc != null:
+		var atk_lv := int(prog_svc.call("level_of", "attackDamage"))
+		var atk_max := int(prog_svc.call("max_level_of", "attackDamage"))
+		(hud["growth"] as Label).text = "攻击 %d/%d · 向后看 %d 次 · 职能 %d" % [
+			atk_lv, atk_max,
+			int(prog_svc.call("uses_left")),
+			(prog_svc.call("roles") as Array).size(),
+		]
+		(hud["btn_cultivate"] as Button).disabled = atk_lv >= atk_max \
+			or eco == null or float(eco.call("get_guishi")) < float(prog_svc.call("cost_of", "attackDamage"))
+		(hud["btn_look_back"] as Button).disabled = int(prog_svc.call("uses_left")) <= 0
+		(hud["btn_learn_role"] as Button).disabled = bool(prog_svc.call("has_role", "nightwalker")) \
+			or eco == null or float(eco.call("get_guishi")) < 10.0
+
+	var faction_svc: Object = game.call("service", Services.FACTION)
+	if faction_svc != null:
+		(hud["faction"] as Label).text = "声望 %d · 上缴 %d 天 · 漏 %d" % [
+			int(faction_svc.call("reputation")),
+			int(faction_svc.call("days_to_tribute")),
+			int(faction_svc.call("tribute_missed")),
+		]
+		(hud["btn_pay_tribute"] as Button).disabled = not bool(faction_svc.call("tribute_due")) \
+			or eco == null or float(eco.call("get_guishi")) < 12.0
+		(hud["btn_buy_intel"] as Button).disabled = eco == null \
+			or float(eco.call("get_guishi")) < 5.0
+		(hud["btn_claim_bounty"] as Button).disabled = _claimable_bounty(faction_svc).is_empty()
+
 	# 建造按钮：放置模式中锁住，游戏结束后也不能再建
 	var can_build := bool(game.get("running")) and _place_def.is_empty()
 	(hud["btn_build_tower"] as Button).disabled = not can_build
 	(hud["btn_build_spike"] as Button).disabled = not can_build
 	(hud["btn_build_farm"] as Button).disabled = not can_build
+	(hud["btn_build_wall"] as Button).disabled = not can_build
+	(hud["btn_build_grinder"] as Button).disabled = not can_build
 	_refresh_building_list()
 	_refresh_building_labels()
+
+
+## 从配置里找第一个已完成且没领过的悬赏；没有返回空串。
+func _claimable_bounty(faction_svc: Object) -> String:
+	var cfg: Dictionary = game.data().call("cfg", "faction")
+	for entry: Variant in cfg.get("bounties", []):
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var def: Dictionary = entry
+		var kind := str(def.get("monsterKind", ""))
+		if kind.is_empty() or bool(faction_svc.call("claimed", kind)):
+			continue
+		if int(faction_svc.call("bounty_progress", kind)) >= int(def.get("required", 0)):
+			return kind
+	return ""
 
 
 func _phase_label(phase: String) -> String:
@@ -1649,6 +1779,98 @@ func _on_claim_quest() -> void:
 		_set_hint("任务完成，奖励已入账")
 	else:
 		_set_hint("任务还没完成，继续推进")
+
+
+## 多站点：按配置顺序轮换到下一个站点；钱够且冷却结束才走。
+func _on_travel_next() -> void:
+	var sites_svc: Object = game.call("service", Services.SITES)
+	if sites_svc == null:
+		return
+	var list: Array = sites_svc.call("sites")
+	if list.is_empty():
+		return
+	var current_id := str(sites_svc.call("current"))
+	var start := 0
+	for i: int in range(list.size()):
+		if str((list[i] as Dictionary).get("id", "")) == current_id:
+			start = i + 1
+			break
+	for step: int in range(1, list.size() + 1):
+		var def: Dictionary = list[(start + step - 1) % list.size()]
+		if bool(sites_svc.call("travel_to", str(def.get("id", "")))):
+			return
+	_set_hint("去不了：旅行冷却中或诡石不够")
+
+
+## 修行：把诡石换成永久攻击力；成功提示由事件统一给。
+func _on_cultivate() -> void:
+	var prog: Object = game.call("service", Services.PROGRESSION)
+	if prog == null:
+		return
+	if int(prog.call("level_of", "attackDamage")) >= int(prog.call("max_level_of", "attackDamage")):
+		_set_hint("攻击修行已满级")
+		return
+	if not bool(prog.call("cultivate", "attackDamage")):
+		_set_hint("诡石不够，修不了")
+
+
+## 守夜人向后看：用 20 点 HP 上限换未来两夜诡潮构成。
+func _on_look_back() -> void:
+	var prog: Object = game.call("service", Services.PROGRESSION)
+	if prog == null or int(prog.call("uses_left")) <= 0:
+		_set_hint("向后看次数用完了")
+		return
+	var preview: Array = prog.call("look_back")
+	if preview.is_empty():
+		_set_hint("向后看失败：诡潮情报不可用，寿命没扣")
+
+
+## 学职能：夜行者给视野加成，后续可继续学炼丹师/炼器师。
+func _on_learn_role() -> void:
+	var prog: Object = game.call("service", Services.PROGRESSION)
+	if prog == null:
+		return
+	if bool(prog.call("has_role", "nightwalker")):
+		_set_hint("已经学会夜行者了")
+		return
+	if not bool(prog.call("learn_role", "nightwalker")):
+		_set_hint("诡石不够，学不了夜行者")
+
+
+## 家族上缴：到期那天才能缴，漏缴会掉声望。
+func _on_pay_tribute() -> void:
+	var faction_svc: Object = game.call("service", Services.FACTION)
+	if faction_svc == null:
+		return
+	if not bool(faction_svc.call("tribute_due")):
+		_set_hint("还没到上缴的日子")
+		return
+	if not bool(faction_svc.call("pay_tribute")):
+		_set_hint("诡石不够，缴不上；监军记了一笔")
+		faction_svc.call("witness", "neglect")
+
+
+## 商会情报：花诡石看未来两夜诡潮；成功提示由事件统一给。
+func _on_buy_intel() -> void:
+	var faction_svc: Object = game.call("service", Services.FACTION)
+	if faction_svc == null:
+		return
+	var preview: Array = faction_svc.call("buy_intel")
+	if preview.is_empty():
+		_set_hint("买不到情报：钱不够或没有诡潮消息")
+
+
+## 悬赏：领掉第一项已达标且没领过的。
+func _on_claim_bounty() -> void:
+	var faction_svc: Object = game.call("service", Services.FACTION)
+	if faction_svc == null:
+		return
+	var kind := _claimable_bounty(faction_svc)
+	if kind.is_empty():
+		_set_hint("悬赏还没达标")
+		return
+	if not bool(faction_svc.call("claim_bounty", kind)):
+		_set_hint("这项悬赏领不了")
 
 
 ## 免费换新捕兽夹：只在 idle 时能换（用完的夹子本来就会自动换，这里给玩家主动权）

@@ -1,0 +1,15 @@
+{
+  "cultivation": {
+    "attackDamage": { "gain": 2, "baseCost": 6, "costStep": 4, "maxLevel": 5 },
+    "moveSpeed": { "gain": 0.5, "baseCost": 5, "costStep": 3, "maxLevel": 4 },
+    "maxHp": { "gain": 5, "baseCost": 8, "costStep": 5, "maxLevel": 5 }
+  },
+  "lookBackUses": 3,
+  "lookBackHpCost": 20,
+  "lookBackWaves": 2,
+  "roles": {
+    "nightwalker": { "cost": 10, "bonusKey": "visibilityMul", "bonus": 0.3 },
+    "alchemist": { "cost": 12, "bonusKey": "cropMul", "bonus": 0.25 },
+    "artificer": { "cost": 14, "bonusKey": "buildCostMul", "bonus": 0.9 }
+  }
+}

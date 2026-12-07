@@ -179,6 +179,8 @@ func _view_checks() -> void:
 	_quench_checks()
 	# 完整版系统：坊市 / 同伴 / 祭塔 / 任务
 	_full_version_checks()
+	# 阶段二/三：立体防线 / 多站点 / 成长 / 家族商会
+	_stage23_checks()
 
 	# 近战按钮与空格键
 	var attack_btn: Button = hud_label("btn_attack") as Button
@@ -321,6 +323,70 @@ func _full_version_checks() -> void:
 	elif current < baseline:
 		eco.call("add", baseline - current)
 	check(is_equal_approx(float(eco.call("get_guishi")), baseline), "完整版系统测试账目复原")
+
+
+## 阶段二/三：HUD 接线 + 服务接口 + 悬赏链路（不真的旅行/扣寿命，避免影响整夜基线）。
+func _stage23_checks() -> void:
+	print("=== 主场景：防线 / 站点 / 成长 / 势力 ===")
+	var eco: Object = game.call("service", Services.ECONOMY)
+	var baseline := float(eco.call("get_guishi"))
+	for key: String in ["defense", "sites", "progression", "faction"]:
+		check(bool(game.call("has_service", key)), "装上了 %s 模块" % key)
+	for key: String in ["site", "defense", "growth", "faction"]:
+		check(hud_label(key) != null, "HUD 有 %s 行" % key)
+	for key: String in ["btn_build_wall", "btn_build_grinder", "btn_travel", "btn_cultivate",
+			"btn_look_back", "btn_learn_role", "btn_pay_tribute", "btn_buy_intel", "btn_claim_bounty"]:
+		check(hud_label(key) != null, "HUD 有 %s 按钮" % key)
+
+	main.call("_refresh_hud")
+	check((hud_label("site") as Label).text.contains("37号站点"), "站点行显示当前站点")
+	check((hud_label("defense") as Label).text.contains("墙 0"), "防线行显示城墙数")
+	check((hud_label("growth") as Label).text.contains("0/5"), "修行行显示攻击等级")
+	check((hud_label("faction") as Label).text.contains("声望 0"), "家族行显示声望")
+	check((hud_label("btn_pay_tribute") as Button).disabled, "未到上缴日按钮禁用")
+
+	# 建墙/绞肉机按钮进入放置模式，取消后恢复普通操作
+	main.call("_start_place", "wall")
+	check(str(main.get("_place_def")) == "wall", "建墙按钮进入放置模式")
+	main.call("_cancel_place")
+	main.call("_start_place", "grinder")
+	check(str(main.get("_place_def")) == "grinder", "绞肉机按钮进入放置模式")
+	main.call("_cancel_place")
+	check(str(main.get("_place_def")).is_empty(), "取消放置后退出放置模式")
+
+	# 修行：永久攻击加成入账，提示由事件给出
+	var prog: Object = game.call("service", Services.PROGRESSION)
+	var player: Object = game.call("service", Services.PLAYER)
+	if bool(prog.call("cultivate", "attackDamage")):
+		check(is_equal_approx(float(player.call("bonus_of", "attackDamage")), 2.0), "修行给永久攻击加成")
+		check((main.get("_hint") as Label).text.contains("修行"), "修行事件给出提示")
+
+	# 事件提示：不真扣寿命/不真旅行，只验证表现层接线
+	bus.call("emit", Events.PROGRESSION_LOOKED_BACK, {"usesLeft": 2, "hpCost": 20.0})
+	check((main.get("_hint") as Label).text.contains("向后看"), "向后看事件给出提示")
+	bus.call("emit", Events.SITE_ARRIVED, {"siteId": "site12", "name": "天坑峡谷", "day": 1})
+	check((main.get("_hint") as Label).text.contains("天坑峡谷"), "抵达站点事件给出提示")
+	bus.call("emit", Events.DEFENSE_GRINDER, {"id": "g1", "pos": Vector3.ZERO, "count": 2})
+	check((main.get("_hint") as Label).text.contains("绞肉机"), "绞肉机事件给出提示")
+	bus.call("emit", Events.FACTION_BOUNTY, {"monsterKind": "monkey_ghost", "reward": 6.0})
+	check((main.get("_hint") as Label).text.contains("悬赏"), "悬赏事件给出提示")
+
+	# 悬赏：此前完整版检查已击杀足够多的猴头鬼，此处领奖
+	main.call("_refresh_hud")
+	var faction_svc: Object = game.call("service", Services.FACTION)
+	if int(faction_svc.call("bounty_progress", "monkey_ghost")) >= 3:
+		check(not (hud_label("btn_claim_bounty") as Button).disabled, "悬赏达标后按钮可用")
+		main.call("_on_claim_bounty")
+		check(bool(faction_svc.call("claimed", "monkey_ghost")), "悬赏领取后标记完成")
+		check((hud_label("faction") as Label).text.contains("声望"), "家族行仍显示声望")
+
+	# 账目复原：不影响后续捕兽夹净收益基线
+	var current := float(eco.call("get_guishi"))
+	if current > baseline:
+		eco.call("spend", current - baseline)
+	elif current < baseline:
+		eco.call("add", baseline - current)
+	check(is_equal_approx(float(eco.call("get_guishi")), baseline), "阶段二三测试账目复原")
 
 
 func _input_checks() -> void:

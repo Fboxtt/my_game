@@ -12,6 +12,7 @@ extends Module
 ##   nearest_walkable(pos) -> Vector3
 ##   cell_of(pos) -> Vector2i
 ##   center_of(cell) -> Vector3
+##   set_blocked(pos, blocked) / is_blocked(pos)  城墙动态阻挡
 ##
 ## 数值来自 data/config/nav.json（allowDiagonal / maxSearchSteps / smoothPath）。
 
@@ -26,6 +27,9 @@ var _row_count: int = 0
 var _allow_diagonal: bool = true
 var _max_steps: int = 4096
 var _smooth: bool = true
+
+## 动态阻挡格（城墙）：key 为 "c,r"。和地图静态 rock 一样参与寻路。
+var blocked: Dictionary = {}
 
 
 func _init() -> void:
@@ -70,6 +74,20 @@ func center_of(cell: Vector2i) -> Vector3:
 ## 该位置是否可通行。
 func is_walkable(pos: Vector3) -> bool:
 	return _walkable_cell(cell_of(pos))
+
+
+## 城墙占位：标记/取消某格可通行。按格子中心对齐，拆墙时传同一位置即可。
+func set_blocked(pos: Vector3, is_blocked: bool) -> void:
+	var key := _key(cell_of(pos))
+	if is_blocked:
+		blocked[key] = true
+	else:
+		blocked.erase(key)
+
+
+## 该位置是否被动态阻挡（城墙）。
+func is_blocked(pos: Vector3) -> bool:
+	return blocked.has(_key(cell_of(pos)))
 
 
 ## 最近的可通行点。目标落在岩石上时用；找不到返回远处哨兵 Vector3(INF_POS, 0, INF_POS)。
@@ -166,6 +184,8 @@ func _in_bounds(cell: Vector2i) -> bool:
 
 func _walkable_cell(cell: Vector2i) -> bool:
 	if not _in_bounds(cell):
+		return false
+	if blocked.has(_key(cell)):
 		return false
 	if cell.y < 0 or cell.y >= _rows.size():
 		return false

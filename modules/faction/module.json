@@ -1,0 +1,12 @@
+{
+  "id": "faction",
+  "name": "家族与商会",
+  "entry": "faction.gd",
+  "order": 67,
+  "contract": "1.11",
+  "provides": ["faction"],
+  "requires": ["economy", "waves"],
+  "emits": ["faction.tributePaid", "faction.reputationChanged", "faction.intelBought", "faction.bountyClaimed"],
+  "subscribes": ["day.started", "monster.killed"],
+  "data": ["data/config/faction.json"]
+}
