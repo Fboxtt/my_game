@@ -49,6 +49,8 @@ function renderStats() {
     ['任务', s.tasksTotal, 0],
     ['已关联资产', s.tasksLinked, 0],
     ['提交', s.commits, 0],
+    ['缩略图', s.modelsWithThumb, 0],
+    ['可复现', s.modelsReproducible, 0],
   ];
   $('stats').innerHTML = cells.map(([k, v, warn]) =>
     `<div class="stat${warn ? ' warn' : ''}"><b>${v ?? 0}</b><span>${k}</span></div>`
@@ -76,7 +78,14 @@ function renderAssets() {
   $('agrid').innerHTML = list.map((a) => {
     let thumb;
     if (a.kind === 'model') {
-      thumb = `<div class="ph">3D · ${a.tris || 0} 面</div>`;
+      // 源库有缩略图就用它——比逐个实时渲染 3D 快得多
+      if (a.thumb) {
+        thumb = `<img loading="lazy" src="/src/${esc(a.thumb)}" alt=""
+          onerror="this.replaceWith(Object.assign(document.createElement('div'),
+          {className:'ph',textContent:'3D · ${a.tris || 0} 面'}))">`;
+      } else {
+        thumb = `<div class="ph">3D · ${a.tris || 0} 面</div>`;
+      }
     } else if (a.exists && a.file) {
       thumb = `<img loading="lazy" src="/${esc(a.file)}" alt="">`;
     } else {
@@ -88,6 +97,8 @@ function renderAssets() {
       if (a.hasBones) tags.push(`<span class="tag bone">骨 ${a.bones}</span>`);
       if (a.anims && a.anims.length) tags.push(`<span class="tag anim">动 ${a.anims.length}</span>`);
       if (!a.specParts || !a.specParts.length) tags.push(`<span class="tag warn">无部件</span>`);
+      // 可复现 = 源库有 Blender 生成脚本，模型能重新生成而非黑盒
+      if (a.reproducible) tags.push(`<span class="tag src">可复现</span>`);
     } else {
       tags.push(`<span class="tag">${esc(a.kind)}</span>`);
     }
@@ -187,6 +198,33 @@ function renderSide(a) {
   const chips = (arr) => arr && arr.length
     ? `<div class="chips">${arr.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>`
     : '<div class="faint">无</div>';
+  const link = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+
+  // 源库（game_source）信息：AI 改模型时必须知道源文件在哪
+  let srcBlock;
+  if (a.srcGlb || a.srcObjzip || (a.srcScripts && a.srcScripts.length)) {
+    const rows = [];
+    if (a.srcGlb) rows.push(kv('源 GLB', a.srcGlb));
+    if (a.srcObjzip) rows.push(kv('OBJ 源', a.srcObjzip));
+    if (a.srcScripts && a.srcScripts.length) {
+      rows.push(`<div class="kv"><span>生成脚本</span><span>${
+        a.srcScripts.map((s) => link('/src/' + s, s.split('/').pop())).join('、')
+      }</span></div>`);
+    }
+    srcBlock = `<h4>源库 game_source</h4>
+      ${rows.join('')}
+      ${kv('可复现', a.reproducible ? '是（Blender 脚本可重新生成）' : '否（文生 3D，不可复现）')}
+      <div class="faint" style="margin-top:6px">
+        ${a.reproducible
+          ? '改这个模型：改生成脚本后重跑，或用 Blender 直接编辑源 GLB。'
+          : '文生 3D 产物无生成脚本，只能在 Blender 里手工改或重新生成。'}
+      </div>`;
+  } else if (a.kind === 'model') {
+    srcBlock = `<h4>源库 game_source</h4>
+      <div class="faint">源库无此资产（integration 侧生成或手工制作）。</div>`;
+  } else {
+    srcBlock = '';
+  }
 
   $('side').innerHTML = `
     <h4>规格</h4>
@@ -208,7 +246,8 @@ function renderSide(a) {
     ${chips(a.specParts)}
     <div class="faint" style="margin-top:10px">
       ${a.specParts && a.specParts.length ? '' : '未声明运动部件：逻辑层按名字找不到节点，弩机转向/炮管后坐等做不了。'}
-    </div>`;
+    </div>
+    ${srcBlock}`;
 }
 
 function initThree(a) {

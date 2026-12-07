@@ -13,6 +13,7 @@
     POST /api/state            保存任务状态（写 tools/hub/state.json）
     POST /api/evaluate         AI 评价（需云服务；未激活时返回可复制的提示词）
     GET  /assets/*             仓库资产文件（GLB / PNG / WAV）
+    GET  /src/*                源库 game_source 文件（缩略图 / 源 GLB / 生成脚本）
     GET  /vendor/*             前端库
 """
 from __future__ import annotations
@@ -31,11 +32,15 @@ DATA = os.path.join(HUB, "data.json")
 STATE = os.path.join(HUB, "state.json")
 UI = os.path.join(HUB, "ui")
 
+# 资产源文件库（缩略图、源 GLB、Blender 生成脚本）。找不到就只是没有这些功能。
+SRC_ROOT = os.environ.get("GAME_SOURCE", r"H:\game_source")
+
 # 云服务配置：激活后把 publicConfig 写到这里，评价接口即可用
 CLOUD = os.path.join(HUB, "cloud.json")
 
 mimetypes.add_type("model/gltf-binary", ".glb")
 mimetypes.add_type("audio/wav", ".wav")
+mimetypes.add_type("text/x-python", ".py")
 
 
 def read_json(path, default):
@@ -176,6 +181,18 @@ class Handler(BaseHTTPRequestHandler):
                 {"prompt": build_prompt(merged_data())}, ensure_ascii=False))
         if p.startswith("/assets/"):
             return self._send_file(self._safe_join(os.path.join(ROOT, "assets"), p[8:]))
+        # 源库（game_source）文件：缩略图、源 GLB、生成脚本、OBJ zip
+        if p.startswith("/src/"):
+            if not SRC_ROOT or not os.path.isdir(SRC_ROOT):
+                return self._send(404, json.dumps({"error": "game_source 未找到"}))
+            rel = urllib.parse.unquote(p[5:])
+            # 源库里的 背景/（未授权小说）与 参考图片/ 不对外提供。
+            # 服务虽然只听 127.0.0.1，但资源台界面会列出文件路径，
+            # 不挡住就等于给了读取入口。
+            norm = rel.replace("\\", "/").lstrip("/")
+            if norm.startswith(("背景/", "参考图片/")) or norm.endswith(".txt"):
+                return self._send(403, json.dumps({"error": "该路径不提供访问"}))
+            return self._send_file(self._safe_join(SRC_ROOT, rel))
         if p.startswith("/ui/"):
             return self._send_file(self._safe_join(UI, p[4:]))
         return self._send(404, json.dumps({"error": "not found"}))
