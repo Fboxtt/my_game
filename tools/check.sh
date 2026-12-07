@@ -61,6 +61,9 @@ echo "刷新类缓存..."
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 
 run_step "边界与契约" "res://tools/check.gd"
+run_step "资产规格" "res://tools/check_assets.gd"
+run_step "文档一致性" "res://tools/check_docs.gd"
+run_step "数值回归基线" "res://tools/baseline.gd"
 run_step "核心层" "res://tests/core_test.gd"
 run_step "所有权与提交规范" "res://tools/guard.gd"
 

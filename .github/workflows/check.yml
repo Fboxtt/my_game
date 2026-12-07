@@ -1,0 +1,34 @@
+name: 全量校验
+
+on:
+  push:
+    branches: ['main', 'agent/**']
+  pull_request:
+    branches: ['main']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Godot 4.5
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq wget unzip
+          wget -q -O godot.zip \
+            "https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x Godot_v4.5.1-stable_linux.x86_64
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: 全量校验
+        env:
+          GODOT: Godot_v4.5.1-stable_linux.x86_64
+        run: bash tools/check.sh
+
+      - name: 文档一致性
+        run: Godot_v4.5.1-stable_linux.x86_64 --headless --path . --script res://tools/check_docs.gd
+
+      - name: 数值回归基线
+        run: Godot_v4.5.1-stable_linux.x86_64 --headless --path . --script res://tools/baseline.gd
