@@ -858,6 +858,12 @@ func _build_hud() -> void:
 	hud["btn_sacrifice"] = _add_button(vbox, "献祭尸体", _on_sacrifice)
 	hud["btn_claim_quest"] = _add_button(vbox, "领取任务奖励", _on_claim_quest)
 
+	# 存档：存 / 读 / 删（槽位 1）
+	hud["save_info"] = _add_row(vbox, "存档")
+	hud["btn_save"] = _add_button(vbox, "存档（槽位 1）", _on_save_game)
+	hud["btn_load"] = _add_button(vbox, "读档（槽位 1）", _on_load_game)
+	hud["btn_delete_save"] = _add_button(vbox, "删除存档", _on_delete_save)
+
 	# 阶段二/三：立体防线 / 多站点 / 修行 / 家族商会
 	hud["btn_build_wall"] = _add_button(
 		vbox, "建造城墙（%d）" % int(_def_cost("wall")),
@@ -1363,6 +1369,16 @@ func _refresh_hud() -> void:
 			or float(eco.call("get_guishi")) < 5.0
 		(hud["btn_claim_bounty"] as Button).disabled = _claimable_bounty(faction_svc).is_empty()
 
+	var save_svc := _save_service()
+	if save_svc != null and hud.has("save_info"):
+		var meta: Dictionary = save_svc.call("meta_of", "slot1")
+		if meta.is_empty():
+			(hud["save_info"] as Label).text = "无存档"
+		else:
+			(hud["save_info"] as Label).text = "第 %d 天 · %d 诡石 · %d 杀" % [
+				int(meta.get("day", 1)), int(meta.get("guishi", 0)), int(meta.get("kills", 0)),
+			]
+
 	# 建造按钮：放置模式中锁住，游戏结束后也不能再建
 	var can_build := bool(game.get("running")) and _place_def.is_empty()
 	(hud["btn_build_tower"] as Button).disabled = not can_build
@@ -1742,6 +1758,43 @@ func _on_click_throw(p: Vector3) -> void:
 		return
 	var from: Vector3 = player.call("position")
 	_throw_trap(from, _clamp_to_map(p))
+
+
+func _save_service() -> Object:
+	return game.call("service", Services.SAVEGAME)
+
+
+func _on_save_game() -> void:
+	var sg := _save_service()
+	if sg == null:
+		_set_hint("存档模块未装")
+		return
+	if bool(sg.call("save", "slot1")):
+		_set_hint("已存档到槽位 1")
+	else:
+		_set_hint("存档失败")
+
+
+func _on_load_game() -> void:
+	var sg := _save_service()
+	if sg == null:
+		_set_hint("存档模块未装")
+		return
+	if bool(sg.call("load", "slot1")):
+		_set_hint("读档成功，状态已恢复")
+	else:
+		_set_hint("没有存档或存档损坏")
+
+
+func _on_delete_save() -> void:
+	var sg := _save_service()
+	if sg == null:
+		_set_hint("存档模块未装")
+		return
+	if bool(sg.call("delete", "slot1")):
+		_set_hint("存档已删除")
+	else:
+		_set_hint("没有可删除的存档")
 
 
 func _on_add_fuel() -> void:

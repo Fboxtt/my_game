@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dir": "user://saves",
+  "manualSlots": 3,
+  "autoSlot": "auto",
+  "autoSaveOnDay": true,
+  "checksum": true,
+  "memoryMode": false,
+  "meta": ["day", "guishi", "kills", "savedAt"]
+}

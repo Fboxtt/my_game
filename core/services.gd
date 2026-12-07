@@ -84,9 +84,12 @@ const POWER := "power"
 ## 音频：总线、事件音效映射、3D 定位与 BGM 切换（契约 1.13）
 const AUDIO := "audio"
 
+## 存档：多槽位、自动存档、版本迁移与损坏检测（契约 1.13）
+const SAVEGAME := "savegame"
+
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS, MARKET, NPC, RITUAL, QUEST, DEFENSE, SITES, PROGRESSION, FACTION, GROWTH, MIND, POWER, AUDIO]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS, MARKET, NPC, RITUAL, QUEST, DEFENSE, SITES, PROGRESSION, FACTION, GROWTH, MIND, POWER, AUDIO, SAVEGAME]
 
 
 ## 服务名是否已登记。

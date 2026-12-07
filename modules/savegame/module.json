@@ -1,0 +1,12 @@
+{
+  "id": "savegame",
+  "name": "存档",
+  "entry": "savegame.gd",
+  "order": 95,
+  "contract": "1.13",
+  "provides": ["savegame"],
+  "requires": [],
+  "emits": [],
+  "subscribes": ["day.started", "monster.killed"],
+  "data": ["data/config/savegame.json"]
+}
