@@ -160,6 +160,7 @@ func _bind_events() -> void:
 	bus.call("on", Events.PERK_CHOSEN, _on_perk_chosen)
 	bus.call("on", Events.GAME_OVER, _on_game_over)
 	bus.call("on", Events.QUALITY_CHANGED, _on_quality_changed)
+	bus.call("on", Events.CHAPTER_COMPLETED, _on_chapter_completed)
 	# 契约 1.11：防线 / 站点 / 成长 / 势力的表现反馈
 	bus.call("on", Events.DEFENSE_GRINDER, func(p: Dictionary) -> void:
 		var count := int(p.get("count", 0))
@@ -816,6 +817,7 @@ func _build_hud() -> void:
 	scroll.add_child(vbox)
 
 	hud["day"] = _add_row(vbox, "天数")
+	hud["chapter"] = _add_row(vbox, "章节目标")
 	hud["phase"] = _add_row(vbox, "时段")
 	hud["fuel"] = _add_row(vbox, "燃料")
 	hud["radius"] = _add_row(vbox, "安全半径")
@@ -925,6 +927,13 @@ func _build_hud() -> void:
 	var perk_box: VBoxContainer = hud["perk_box"]
 	perk_box.visible = false
 	vbox.add_child(perk_box)
+
+	# 剧情对话：触发按钮 + 对话面板（逐句推进 + 选项）
+	hud["btn_dialog"] = _add_button(vbox, "剧情对话（瘸猴）", _on_open_dialog)
+	hud["dialog_box"] = VBoxContainer.new()
+	var dialog_box: VBoxContainer = hud["dialog_box"]
+	dialog_box.visible = false
+	vbox.add_child(dialog_box)
 
 	_hint = Label.new()
 	_hint.text = "亮度够高诡物进不了光圈；方向键/WASD 移动，右键抛夹"
@@ -1170,6 +1179,80 @@ func _on_quality_changed(_payload: Dictionary) -> void:
 	_refresh_quality_button()
 
 
+func _on_chapter_completed(payload: Dictionary) -> void:
+	var story: Object = game.call("service", Services.STORY)
+	if story == null:
+		return
+	var ch := int(payload.get("chapter", 0))
+	var teaser := str(story.call("next_teaser"))
+	_set_hint("第 %d 章完成！%s" % [ch, teaser])
+
+
+# ---------- 剧情对话面板 ----------
+
+func _on_open_dialog() -> void:
+	var story: Object = game.call("service", Services.STORY)
+	if story == null:
+		return
+	if bool(story.call("start_dialog", "hou_intro")):
+		_render_dialog()
+
+
+func _render_dialog() -> void:
+	var story: Object = game.call("service", Services.STORY)
+	if story == null or not hud.has("dialog_box"):
+		return
+	var box: VBoxContainer = hud["dialog_box"]
+	for child: Node in box.get_children():
+		child.queue_free()
+	if str(story.call("active_dialog")).is_empty():
+		box.visible = false
+		return
+	var line: Dictionary = story.call("current_line")
+	if line.is_empty():
+		box.visible = false
+		return
+	var who := str(line.get("who", ""))
+	var text := str(line.get("text", ""))
+	var speaker := Label.new()
+	speaker.text = who
+	speaker.add_theme_font_size_override("font_size", 13)
+	box.add_child(speaker)
+	var body := Label.new()
+	body.text = "「%s」" % text
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(240, 0)
+	box.add_child(body)
+	if bool(story.call("dialog_finished")):
+		var choices: Array = story.call("dialog_choices")
+		for i: int in choices.size():
+			var c: Dictionary = choices[i]
+			var pick := Callable(self, "_choose_dialog_line").bind(i)
+			box.add_child(_add_button(box, str(c.get("text", "…")), pick))
+	else:
+		box.add_child(_add_button(box, "继续 ▸", _advance_dialog_ui))
+	box.visible = true
+
+
+func _advance_dialog_ui() -> void:
+	var story: Object = game.call("service", Services.STORY)
+	if story == null:
+		return
+	story.call("advance_dialog")
+	_render_dialog()
+
+
+func _choose_dialog_line(idx: int) -> void:
+	var story: Object = game.call("service", Services.STORY)
+	if story == null:
+		return
+	story.call("choose_dialog", idx)
+	if str(story.call("active_dialog")).is_empty():
+		hud["dialog_box"].visible = false
+	else:
+		_render_dialog()
+
+
 ## 运行时切换分辨率；全屏预设的 width/height 为 0。
 ## headless 下不碰真实窗口，只更新状态，方便自动化断言。
 func apply_resolution(index: int) -> void:
@@ -1212,6 +1295,12 @@ func _refresh_hud() -> void:
 		return
 
 	(hud["day"] as Label).text = str(clock.day)
+	# 章节目标（story 模块）：显示当前章标题与完成进度
+	var story: Object = game.call("service", Services.STORY)
+	if story != null and hud.has("chapter"):
+		var ch_title := str(story.call("chapter_title"))
+		var ch_prog := float(story.call("chapter_progress"))
+		(hud["chapter"] as Label).text = "%s %d%%" % [ch_title, int(round(ch_prog * 100.0))]
 	(hud["phase"] as Label).text = _phase_label(clock.phase())
 
 	var fire: Object = game.call("service", Services.FIRE)

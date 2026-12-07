@@ -1,0 +1,191 @@
+{
+  "dialogues": {
+    "prologue_open": {
+      "id": "prologue_open",
+      "speaker": "narrator",
+      "speakerName": "旁白",
+      "lines": [
+        {"who": "narrator", "text": "37 号站点。流放地的最后一站。"},
+        {"who": "narrator", "text": "诡火只剩三枚诡石——那也是你剩下的三天。"},
+        {"who": "narrator", "text": "圈内是火，圈外是死域。先走到火边。"}
+      ],
+      "choices": [{"text": "走到诡火旁", "next": null, "effects": {"flag": "reached_fire", "value": true}}]
+    },
+    "hou_intro": {
+      "id": "hou_intro",
+      "speaker": "npc_hou",
+      "speakerName": "瘸猴",
+      "lines": [
+        {"who": "npc_hou", "text": "少爷，这火……撑不过三天了。"},
+        {"who": "player", "text": "我知道。给我找点铁丝和木料。"},
+        {"who": "npc_hou", "text": "您要做什么？"},
+        {"who": "player", "text": "捕兽夹。猴头鬼的脑子里有东西，那东西能换钱。"}
+      ],
+      "choices": [
+        {"text": "去准备吧", "next": null, "effects": {"flag": "hou_prepared", "value": true}},
+        {"text": "先等等", "next": "hou_wait"}
+      ]
+    },
+    "hou_wait": {
+      "id": "hou_wait",
+      "speaker": "npc_hou",
+      "speakerName": "瘸猴",
+      "lines": [
+        {"who": "npc_hou", "text": "那我先去圈边转转。您别一个人在外面待太久。"}
+      ],
+      "choices": [{"text": "知道了", "next": null, "effects": {}}]
+    },
+    "hou_trap": {
+      "id": "hou_trap",
+      "speaker": "npc_hou",
+      "speakerName": "瘸猴",
+      "lines": [
+        {"who": "npc_hou", "text": "夹子支好了。右键点圈外的地，把它抛出去。"},
+        {"who": "player", "text": "等它咬钩，再拉回来？"},
+        {"who": "npc_hou", "text": "对。拉回圈里补刀，脑子里的东西才是咱们的。"}
+      ],
+      "choices": [{"text": "明白了", "next": null, "effects": {}}]
+    },
+    "hou_night": {
+      "id": "hou_night",
+      "speaker": "npc_hou",
+      "speakerName": "瘸猴",
+      "lines": [
+        {"who": "npc_hou", "text": "天快黑了。黄昏那道暗幕压下来，诡潮就要来。"},
+        {"who": "player", "text": "火够亮吗？"},
+        {"who": "npc_hou", "text": "亮一分，诡物就退一步。可亮得烧钱啊。"}
+      ],
+      "choices": [{"text": "续命", "next": null, "effects": {}}, {"text": "省着点", "next": null, "effects": {"sanity": -3}}]
+    },
+    "hou_rain": {
+      "id": "hou_rain",
+      "speaker": "npc_hou",
+      "speakerName": "瘸猴",
+      "lines": [
+        {"who": "npc_hou", "text": "雨来了。雨水浇火，燃料烧得比往常快。"},
+        {"who": "player", "text": "农田呢？"},
+        {"who": "npc_hou", "text": "抢收吧。雨里长出来的东西，人吃了要闹肚子。"}
+      ],
+      "choices": [{"text": "先抢收", "next": null, "effects": {}}, {"text": "先顾火", "next": null, "effects": {}}]
+    },
+    "wang_invest": {
+      "id": "wang_invest",
+      "speaker": "npc_wang_kui",
+      "speakerName": "王奎",
+      "lines": [
+        {"who": "npc_wang_kui", "text": "我看你这火台有搞头。二十枚诡石，算我入个股。"},
+        {"who": "player", "text": "凭什么信你？"},
+        {"who": "npc_wang_kui", "text": "我不信你，我信诡石。这年头，能活着赚钱就是本事。"}
+      ],
+      "choices": [
+        {"text": "收下投资", "next": null, "effects": {"flag": "wang_kui_invested", "value": true, "guishi": 20}},
+        {"text": "拒绝", "next": null, "effects": {"reputation": 5}}
+      ]
+    },
+    "wang_warn": {
+      "id": "wang_warn",
+      "speaker": "npc_wang_kui",
+      "speakerName": "王奎",
+      "lines": [
+        {"who": "npc_wang_kui", "text": "南边来了个落难的，说要投奔。"},
+        {"who": "player", "text": "什么来路？"},
+        {"who": "npc_wang_kui", "text": "说不清。这年头，来路不明的，多半不是人。"}
+      ],
+      "choices": [{"text": "我去看看", "next": null, "effects": {}}]
+    },
+    "wang_haggle": {
+      "id": "wang_haggle",
+      "speaker": "npc_wang_kui",
+      "speakerName": "王奎",
+      "lines": [
+        {"who": "npc_wang_kui", "text": "箭塔的货，我给你压个价。"},
+        {"who": "player", "text": "少来，上次你压的价我亏了一截。"},
+        {"who": "npc_wang_kui", "text": "买卖嘛。那你出多少？"}
+      ],
+      "choices": [{"text": "按原价", "next": null, "effects": {}}, {"text": "再砍一刀", "next": null, "effects": {"reputation": -3}}]
+    },
+    "wang_wall": {
+      "id": "wang_wall",
+      "speaker": "npc_wang_kui",
+      "speakerName": "王奎",
+      "lines": [
+        {"who": "npc_wang_kui", "text": "城墙得连成环，留个口子就是给诡物留门。"},
+        {"who": "player", "text": "转角怎么拼？"},
+        {"who": "npc_wang_kui", "text": "用转角件。这活儿我熟，你照着摆就行。"}
+      ],
+      "choices": [{"text": "多谢", "next": null, "effects": {}}]
+    },
+    "wang_boss": {
+      "id": "wang_boss",
+      "speaker": "npc_wang_kui",
+      "speakerName": "王奎",
+      "lines": [
+        {"who": "npc_wang_kui", "text": "独眼那东西要来了。三变，一回比一回狠。"},
+        {"who": "player", "text": "有把握吗？"},
+        {"who": "npc_wang_kui", "text": "没有。但你没得选——它不来，你也活不长。"}
+      ],
+      "choices": [{"text": "备战", "next": null, "effects": {}}]
+    },
+    "appraiser_intro": {
+      "id": "appraiser_intro",
+      "speaker": "npc_appraiser",
+      "speakerName": "鉴定师",
+      "lines": [
+        {"who": "npc_appraiser", "text": "这地方居然还有个识货的？有点意思。"},
+        {"who": "player", "text": "你能鉴定异宝？"},
+        {"who": "npc_appraiser", "text": "能。也能看穿那些披着人皮的东西。"}
+      ],
+      "choices": [
+        {"text": "入伙吧", "next": null, "effects": {"flag": "appraiser_joined", "value": true}},
+        {"text": "再想想", "next": null, "effects": {}}
+      ]
+    },
+    "appraiser_mimic": {
+      "id": "appraiser_mimic",
+      "speaker": "npc_appraiser",
+      "speakerName": "鉴定师",
+      "lines": [
+        {"who": "npc_appraiser", "text": "那家伙不进光圈，靠近就发冷，夜里也不睡。"},
+        {"who": "player", "text": "是伪人鬼？"},
+        {"who": "npc_appraiser", "text": "八成是。收留它，第五夜你就知道了。"}
+      ],
+      "choices": [
+        {"text": "驱逐", "next": null, "effects": {"flag": "pseudo_human_resolved", "value": true, "reputation": -10}},
+        {"text": "先观察", "next": null, "effects": {"sanity": -5}}
+      ]
+    },
+    "appraiser_item": {
+      "id": "appraiser_item",
+      "speaker": "npc_appraiser",
+      "speakerName": "鉴定师",
+      "lines": [
+        {"who": "npc_appraiser", "text": "拿来我瞧瞧。这年头，好东西都藏在死人身上。"},
+        {"who": "player", "text": "值钱吗？"},
+        {"who": "npc_appraiser", "text": "值不值钱，得看它的来路。"}
+      ],
+      "choices": [{"text": "鉴定（1 诡石）", "next": null, "effects": {"guishi": -1, "item.appraised": true}}]
+    },
+    "appraiser_rain": {
+      "id": "appraiser_rain",
+      "speaker": "npc_appraiser",
+      "speakerName": "鉴定师",
+      "lines": [
+        {"who": "npc_appraiser", "text": "雨季的诡物会变多，雨水冲淡了你的火。"},
+        {"who": "player", "text": "撑得过去吗？"},
+        {"who": "npc_appraiser", "text": "撑过去，你就不是流放了，是活着。"}
+      ],
+      "choices": [{"text": "知道了", "next": null, "effects": {}}]
+    },
+    "appraiser_end": {
+      "id": "appraiser_end",
+      "speaker": "npc_appraiser",
+      "speakerName": "鉴定师",
+      "lines": [
+        {"who": "npc_appraiser", "text": "诡王倒了。这站点，归你了。"},
+        {"who": "player", "text": "然后呢？"},
+        {"who": "npc_appraiser", "text": "然后？活着的人，总会找到下一件要鉴定的东西。"}
+      ],
+      "choices": [{"text": "继续活下去", "next": null, "effects": {"flag": "king_slain", "value": true}}]
+    }
+  }
+}

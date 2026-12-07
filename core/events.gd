@@ -133,6 +133,14 @@ const MAP_EVENT_RESOLVED := "mapEvent.resolved"
 const QUALITY_CHANGED := "quality.changed"
 const QUALITY_AUTO_DOWNSHIFT := "quality.autoDownshift"
 
+## 剧情（WP-08）：章节 / 对话 / 进度标记 / 成就
+const CHAPTER_STARTED := "chapter.started"
+const CHAPTER_COMPLETED := "chapter.completed"
+const DIALOG_STARTED := "dialog.started"
+const DIALOG_ENDED := "dialog.ended"
+const FLAG_CHANGED := "flag.changed"
+const ACHIEVEMENT_UNLOCKED := "achievement.unlocked"
+
 
 ## 事件名 -> 载荷字段名数组。校验器据此检查。
 const DEFS: Dictionary = {
@@ -231,6 +239,13 @@ const DEFS: Dictionary = {
 
 	QUALITY_CHANGED: ["level", "reason"],
 	QUALITY_AUTO_DOWNSHIFT: ["from", "to"],
+
+	CHAPTER_STARTED: ["chapter", "title"],
+	CHAPTER_COMPLETED: ["chapter", "stats"],
+	DIALOG_STARTED: ["id", "speaker"],
+	DIALOG_ENDED: ["id", "choice"],
+	FLAG_CHANGED: ["flag", "value"],
+	ACHIEVEMENT_UNLOCKED: ["id", "title"],
 }
 
 

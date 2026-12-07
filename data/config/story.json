@@ -1,0 +1,106 @@
+{
+  "chapters": [
+    {
+      "id": "prologue",
+      "chapter": 0,
+      "title": "流放",
+      "days": [1, 1],
+      "desc": "37 号站点。诡火只剩 3 枚诡石——那也是你剩下的三天。",
+      "condition": {"type": "flag", "key": "reached_fire", "value": true},
+      "nextTeaser": "火要烧起来，得先弄到诡石。",
+      "reward": {"guishi": 0}
+    },
+    {
+      "id": "ch1_first_gold",
+      "chapter": 1,
+      "title": "第一桶金",
+      "days": [1, 2],
+      "desc": "猴头鬼的脑子里有东西。用捕兽夹抓一只回来。",
+      "condition": {"type": "event", "key": "trap.cleared", "target": 1},
+      "nextTeaser": "有人在圈外徘徊，不像活人。",
+      "reward": {"guishi": 5}
+    },
+    {
+      "id": "ch2_mimic",
+      "chapter": 2,
+      "title": "伪装者",
+      "days": [3, 4],
+      "desc": "收留、驱逐，还是当场识破？有些东西只在夜里现形。",
+      "condition": {"type": "flag", "key": "pseudo_human_resolved", "value": true},
+      "nextTeaser": "得把防线立起来，光靠火撑不住。",
+      "reward": {"guishi": 10}
+    },
+    {
+      "id": "ch3_walls",
+      "chapter": 3,
+      "title": "筑墙",
+      "days": [5, 9],
+      "desc": "箭塔、城墙、升级三选一。把光圈围成一座城。",
+      "condition": {"type": "event", "key": "building.placed", "target": 3},
+      "nextTeaser": "天要下雨了。雨夜里，火更难烧。",
+      "reward": {"guishi": 15}
+    },
+    {
+      "id": "ch4_rain",
+      "chapter": 4,
+      "title": "雨季守城",
+      "days": [10, 14],
+      "desc": "撑过雨季。燃料、视野、农田抢收，一样都不能少。",
+      "condition": {"type": "day", "value": 15},
+      "nextTeaser": "远处的黑暗里，有什么东西睁开了眼。",
+      "reward": {"guishi": 20}
+    },
+    {
+      "id": "ch5_king",
+      "chapter": 5,
+      "title": "诡王前夜",
+      "days": [15, 20],
+      "desc": "独眼诡王来了。三阶段，一场都不容有失的战斗。",
+      "condition": {"type": "flag", "key": "king_slain", "value": true},
+      "nextTeaser": "活下来，才有资格谈以后。",
+      "reward": {"guishi": 40}
+    }
+  ],
+  "flags": {
+    "reached_fire": false,
+    "hou_prepared": false,
+    "pseudo_human_resolved": false,
+    "wang_kui_invested": false,
+    "appraiser_joined": false,
+    "rain_survived": false,
+    "king_slain": false
+  },
+  "achievements": [
+    {"id": "first_blood", "title": "开张", "trigger": "monster.killed", "target": 1, "desc": "击杀第一只诡物"},
+    {"id": "kill_10", "title": "猎手", "trigger": "monster.killed", "target": 10, "desc": "累计击杀 10 只诡物"},
+    {"id": "kill_50", "title": "屠诡", "trigger": "monster.killed", "target": 50, "desc": "累计击杀 50 只诡物"},
+    {"id": "trap_master", "title": "钓鱼人", "trigger": "trap.cleared", "target": 10, "desc": "补刀刨尸 10 次"},
+    {"id": "builder_3", "title": "工匠", "trigger": "building.placed", "target": 3, "desc": "建造 3 座建筑"},
+    {"id": "builder_10", "title": "营造", "trigger": "building.placed", "target": 10, "desc": "建造 10 座建筑"},
+    {"id": "survive_5", "title": "五日", "trigger": "day.started", "target": 5, "desc": "存活到第 5 天"},
+    {"id": "survive_10", "title": "十日", "trigger": "day.started", "target": 10, "desc": "存活到第 10 天"},
+    {"id": "survive_20", "title": "廿日", "trigger": "day.started", "target": 20, "desc": "存活到第 20 天"},
+    {"id": "survive_30", "title": "一月", "trigger": "day.started", "target": 30, "desc": "存活到第 30 天"},
+    {"id": "wave_1", "title": "守夜人", "trigger": "wave.ended", "target": 1, "desc": "撑过第一波诡潮"},
+    {"id": "wave_5", "title": "不眠", "trigger": "wave.ended", "target": 5, "desc": "撑过 5 波诡潮"},
+    {"id": "wave_10", "title": "长城", "trigger": "wave.ended", "target": 10, "desc": "撑过 10 波诡潮"},
+    {"id": "king_slayer", "title": "弑君", "trigger": "flag.king_slain", "target": 1, "desc": "击败独眼诡王"},
+    {"id": "rich_50", "title": "小富", "trigger": "resource.guishi", "target": 50, "desc": "诡石达到 50"},
+    {"id": "rich_200", "title": "巨贾", "trigger": "resource.guishi", "target": 200, "desc": "诡石达到 200"},
+    {"id": "loot_1", "title": "拾遗", "trigger": "loot.dropped", "target": 1, "desc": "拾取第一件异宝"},
+    {"id": "loot_10", "title": "收藏家", "trigger": "loot.dropped", "target": 10, "desc": "拾取 10 件异宝"},
+    {"id": "upgrade_1", "title": "精益求精", "trigger": "building.upgraded", "target": 1, "desc": "首次升级建筑"},
+    {"id": "quest_3", "title": "有始有终", "trigger": "quest.completed", "target": 3, "desc": "完成 3 个任务"},
+    {"id": "npc_recruit", "title": "同路人", "trigger": "npc.recruited", "target": 1, "desc": "招募第一位同伴"},
+    {"id": "mimic_exposed", "title": "火眼", "trigger": "flag.pseudo_human_resolved", "target": 1, "desc": "处理伪装者"},
+    {"id": "rain_survivor", "title": "雨过天晴", "trigger": "flag.rain_survived", "target": 1, "desc": "撑过雨季"},
+    {"id": "no_fire_lost", "title": "长明", "trigger": "day.started", "target": 7, "desc": "连续 7 天没熄火"},
+    {"id": "first_repair", "title": "修补", "trigger": "fire.repaired", "target": 1, "desc": "修复一次诡火"},
+    {"id": "first_sacrifice", "title": "献祭", "trigger": "ritual.sacrificed", "target": 1, "desc": "在祭塔献祭一具尸体"},
+    {"id": "market_1", "title": "买卖", "trigger": "market.purchased", "target": 1, "desc": "在坊市买一件东西"},
+    {"id": "law_1", "title": "顿悟", "trigger": "law.unlocked", "target": 1, "desc": "解锁第一个法则"},
+    {"id": "appraise_1", "title": "鉴宝", "trigger": "item.appraised", "target": 1, "desc": "鉴定一件异宝"},
+    {"id": "all_chapters", "title": "活到最后", "trigger": "chapter.completed", "target": 6, "desc": "完成全部 6 章"}
+  ],
+  "dialogHistoryMax": 40
+}

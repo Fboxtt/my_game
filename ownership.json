@@ -147,6 +147,11 @@
     "quality": [
       "modules/quality/**",
       "data/config/quality.json"
+    ],
+    "story": [
+      "modules/story/**",
+      "data/config/story.json",
+      "data/config/dialogues.json"
     ]
   },
   "anyone": [
@@ -239,7 +244,13 @@
     "game.started": "core",
     "game.over": "core",
     "quality.changed": "quality",
-    "quality.autoDownshift": "quality"
+    "quality.autoDownshift": "quality",
+    "chapter.started": "story",
+    "chapter.completed": "story",
+    "dialog.started": "story",
+    "dialog.ended": "story",
+    "flag.changed": "story",
+    "achievement.unlocked": "story"
   },
   "serviceOwners": {
     "fire": "fire",
@@ -271,7 +282,8 @@
     "savegame": "savegame",
     "vision": "vision",
     "events": "events",
-    "quality": "quality"
+    "quality": "quality",
+    "story": "story"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",

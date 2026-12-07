@@ -366,6 +366,13 @@ func _stage23_checks() -> void:
 	var qopt := hud_label("quality") as OptionButton
 	check(qopt != null and qopt.item_count == 4, "HUD 有画质四档下拉")
 	check(hud_label("btn_auto_quality") != null, "HUD 有自动降档开关")
+	# 剧情：章节目标行 + 对话按钮 + 对话面板
+	check(hud_label("chapter") != null, "HUD 有章节目标行")
+	check(str((hud_label("chapter") as Label).text).contains("流放"), "章节行显示当前章节")
+	check(hud_label("btn_dialog") != null and hud_label("dialog_box") != null, "HUD 有剧情对话按钮与面板")
+	var story_svc: Object = game.call("service", Services.STORY)
+	check(story_svc != null, "story 服务已装配")
+	check(int(story_svc.call("chapter_count")) == 6, "六章剧情已配置")
 	var qsvc: Object = game.call("service", Services.QUALITY)
 	check(qsvc != null, "quality 服务已装配")
 	if qsvc != null and qopt != null:
@@ -375,6 +382,17 @@ func _stage23_checks() -> void:
 		check(not bool(qsvc.call("param", "pointShadowEnabled")), "低档关闭点光源阴影")
 		main.call("_on_quality_selected", 3)  # 极致
 		check(str(qsvc.call("level")) == "ultra", "切到极致立即生效")
+
+	# 剧情对话面板：打开可见，逐句推进
+	if story_svc != null:
+		main.call("_on_open_dialog")
+		var dbox := hud_label("dialog_box") as VBoxContainer
+		check(dbox != null and dbox.visible, "打开对话后面板可见")
+		check(int(story_svc.call("line_cursor")) == 0, "对话从第 0 句开始")
+		main.call("_advance_dialog_ui")
+		check(int(story_svc.call("line_cursor")) == 1, "推进到第 1 句")
+		story_svc.call("end_dialog")
+		dbox.visible = false
 
 	# 建墙/绞肉机按钮进入放置模式，取消后恢复普通操作
 	main.call("_start_place", "wall")
