@@ -145,7 +145,7 @@
 | `docs/ART_ASSET_LIST.md` | 模型清单：名字、用途、摆放位置、骨架碰撞 |
 | `docs/CHARACTER_STATS.md` | **人物属性与成长**：属性、理智、升级、职业、元素、法则、魅力/评价/领导力 |
 | `docs/MASTER_TASKBOARD.md` | **全量开发任务总表**：12 个工作包、约 300 项任务、缺口盘点、开工顺序 |
-| `docs/MOTION_AND_INTERACTION.md` | **运动系统与互动规划**：人物/诡物/建筑/自然物体/动物的运动 + 30+ 种互动 |
+| `docs/MOTION_AND_INTERACTION.md` | **运动系统与互动规划**：五类对象运动 + 30+ 种互动 + **生物与生态（侵染度/变异/超凡食物链）** |
 | `docs/UI_TASKBOARD.md` | **UI 面板任务表**：背包、装备、人物面板的顺序、验收标准、阻塞点 |
 | `docs/MONSTER_DESIGN.md` | **诡物**：机制、体型分级、数值、波次、掉落 |
 | `docs/MAP_EVENTS.md` | **地图事件**：类型、触发、点位、应对、地图扩展 |
