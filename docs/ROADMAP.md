@@ -142,6 +142,7 @@
 | `docs/ART_ASSETS.md` | 精度档位、屏幕占比 |
 | `docs/ART_ASSET_LIST.md` | 模型清单：名字、用途、摆放位置、骨架碰撞 |
 | `docs/CHARACTER_STATS.md` | **人物属性与成长**：属性、理智、升级、职业、元素、法则、魅力/评价/领导力 |
+| `docs/ASSET_PIPELINE.md` | **资产管线**：game_source（源）→ integration（运行时）、可复现性、登记脚本、已知缺口 |
 | `docs/TASKBOARD_R2.md` | **第二轮任务规划**：WP-13~20（动画/UI/互动/生态/建筑/资产/属性接线/打磨），实测盘点 |
 | `docs/MASTER_TASKBOARD.md` | **全量开发任务总表**：12 个工作包、约 300 项任务、缺口盘点、开工顺序 |
 | `docs/MOTION_AND_INTERACTION.md` | **运动系统与互动规划**：五类对象运动 + 30+ 种互动 + **生物与生态（侵染度/变异/超凡食物链）** |

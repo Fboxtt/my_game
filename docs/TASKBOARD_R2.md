@@ -253,6 +253,36 @@
 | **AS-10** | `_mobile` 低面变体 | 手机端专用 |
 | **AS-11~20** | 按 AS-01 结果逐项补齐 | — |
 
+### 新增：源库（game_source）相关
+
+> 背景见 [`docs/ASSET_PIPELINE.md`](ASSET_PIPELINE.md) —— 源库是源，integration 是产物。
+
+| 编号 | 任务 | 验收标准 |
+|---|---|---|
+| **AS-21** | **修 `manifest.json` 的 93 处错误 `color`** | 70 个近黑值（`#000000` 等）消失，代理模型不再显示纯黑方块 |
+| **AS-22** | **补 `spec.parts`**（建筑运动部件） | 弩机 `turret`/炮管 `barrel`/城门 `gate`/叶片 `blade` 等能按名找到 |
+| **AS-23** | 33 个无源库模型补源文件或生成脚本 | `item` 16 / `fx` 11 / `tile` 3 / `building` 2 / `monster` 1 |
+| **AS-24** | `game_source` 建私有远程仓库做异地备份 | 250M 资产不再只存在于一块硬盘 |
+
+**AS-21 的具体做法**（⚠️ 改 manifest，先跑基线）：
+
+```bash
+cd H://game_source
+python register_assets.py                 # dry-run，确认 93 处不一致
+bash H://game_self//integration//tools//check.sh   # 记下基线断言数
+python register_assets.py --apply --force # 用修正后的算法重算全部 color
+bash H://game_self//integration//tools//check.sh   # 断言数不变
+```
+
+**根因**：旧版 `register_assets.py` 的 sRGB 换算把线性 `baseColorFactor` 当 sRGB 再转一次
+（猴头鬼 `ghost_fur` `[0.254,0.044,0.044]` 被算成 `#0d0101`，正确是 `#8a3b3b`）。
+算法已修正，**manifest 里的错误值未动** —— 留作本任务。
+`spec.color` 被 `render/proxy_factory.gd` 用于占位代理模型，
+所以近黑值会让资产在未加载时显示成纯黑方块。
+
+**AS-22 是 P0**：`spec.parts` 全为空意味着逻辑层按名字找不到建筑运动部件，
+弩机转向、炮管后坐、城门开合全做不了。详见 `MOTION_AND_INTERACTION.md`。
+
 **AS-01 应该优先做** —— 117 个「待做」里可能大部分其实已经有了，
 这会误导其他 AI 重复劳动。
 
