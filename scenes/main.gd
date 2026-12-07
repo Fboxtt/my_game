@@ -859,6 +859,9 @@ func _build_hud() -> void:
 	hud["btn_claim_quest"] = _add_button(vbox, "领取任务奖励", _on_claim_quest)
 
 	# 存档：存 / 读 / 删（槽位 1）
+	hud["wood_light"] = _add_row(vbox, "木材照明")
+	hud["btn_add_wood"] = _add_button(vbox, "加木材 +10", _on_add_wood)
+
 	hud["save_info"] = _add_row(vbox, "存档")
 	hud["btn_save"] = _add_button(vbox, "存档（槽位 1）", _on_save_game)
 	hud["btn_load"] = _add_button(vbox, "读档（槽位 1）", _on_load_game)
@@ -1369,6 +1372,12 @@ func _refresh_hud() -> void:
 			or float(eco.call("get_guishi")) < 5.0
 		(hud["btn_claim_bounty"] as Button).disabled = _claimable_bounty(faction_svc).is_empty()
 
+	var vision: Object = game.call("service", Services.VISION)
+	if vision != null and hud.has("wood_light"):
+		(hud["wood_light"] as Label).text = "照明 %.1f 米（木材 %.0f）" % [
+			float(vision.call("light_radius")), float(vision.call("wood_fuel")),
+		]
+
 	var save_svc := _save_service()
 	if save_svc != null and hud.has("save_info"):
 		var meta: Dictionary = save_svc.call("meta_of", "slot1")
@@ -1758,6 +1767,15 @@ func _on_click_throw(p: Vector3) -> void:
 		return
 	var from: Vector3 = player.call("position")
 	_throw_trap(from, _clamp_to_map(p))
+
+
+func _on_add_wood() -> void:
+	var vis: Object = game.call("service", Services.VISION)
+	if vis == null:
+		_set_hint("视野模块未装")
+		return
+	var added := float(vis.call("add_wood", 10.0))
+	_set_hint("加木材 +%.0f，照明半径 %.1f 米" % [added, float(vis.call("light_radius"))])
 
 
 func _save_service() -> Object:

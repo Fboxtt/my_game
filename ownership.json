@@ -38,6 +38,7 @@
     "assets": ["assets/**"],
     "audio": ["modules/audio/**", "data/config/audio.json", "assets/audio/**", "render/audio_view.gd"],
     "savegame": ["modules/savegame/**", "data/config/savegame.json"],
+    "vision": ["modules/vision/**", "data/config/vision.json"],
     "data": ["data/**"]
   },
   "anyone": ["proposals/**", "worldbook/**"],
@@ -56,6 +57,8 @@
     "fire.fuelChanged": "fire",
     "fire.radiusChanged": "fire",
     "fire.extinguished": "fire",
+    "vision.maskAdded": "vision",
+    "vision.maskRemoved": "vision",
     "fire.damaged": "fire",
     "fire.repaired": "fire",
     "phase.changed": "daynight",
@@ -145,7 +148,8 @@
     "mind": "mind",
     "power": "power",
     "audio": "audio",
-    "savegame": "savegame"
+    "savegame": "savegame",
+    "vision": "vision"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",

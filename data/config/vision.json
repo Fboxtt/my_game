@@ -1,0 +1,35 @@
+{
+  "darkness": {
+    "maskStrength": 0.92,
+    "edgeSoftness": 0.2
+  },
+  "woodLight": {
+    "range": 10.0,
+    "burnPerSec": 0.08,
+    "color": "#ff9a4a"
+  },
+  "eyeLight": {
+    "range": 10.0,
+    "energy": 0.4,
+    "color": "#c8b8ff"
+  },
+  "fog": {
+    "clear": 0.012,
+    "rain": 0.03,
+    "dense": 0.05,
+    "extreme": 0.08
+  },
+  "bloodMist": {
+    "radius": 6.0,
+    "duration": 30.0
+  },
+  "maxMasks": 8,
+  "sanityVision": {
+    "清醒": 1.0,
+    "动摇": 0.9,
+    "幻觉": 0.7,
+    "恐慌": 0.5
+  },
+  "nightClassVision": 12.0,
+  "woodItem": "item_wood"
+}

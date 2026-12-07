@@ -120,6 +120,10 @@ const WAVE_ENDED := "wave.ended"
 const GAME_STARTED := "game.started"
 const GAME_OVER := "game.over"
 
+## 视野遮罩（WP-05）：血雾/诡眼等局部遮蔽的出现与消失
+const VISION_MASK_ADDED := "vision.maskAdded"
+const VISION_MASK_REMOVED := "vision.maskRemoved"
+
 
 ## 事件名 -> 载荷字段名数组。校验器据此检查。
 const DEFS: Dictionary = {
@@ -208,6 +212,9 @@ const DEFS: Dictionary = {
 
 	GAME_STARTED: [],
 	GAME_OVER: ["reason"],
+
+	VISION_MASK_ADDED: ["id", "center", "radius", "duration"],
+	VISION_MASK_REMOVED: ["id"],
 }
 
 
