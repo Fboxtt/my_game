@@ -42,8 +42,12 @@ def _string_data(text):
 
 
 def _volume_id(drive_letter):
-    """VolumeID：固定盘 + 盘符标签。"""
-    label = (drive_letter + ":\\").encode("utf-16-le") + b"\x00\x00"
+    """VolumeID：固定盘 + 盘符标签。
+
+    卷标必须是 ANSI（mbcs）编码。旧版误用 UTF-16 写成 H\\x00:\\x00\\，
+    导致资源管理器解析 LinkInfo 失败、快捷方式打不开。
+    """
+    label = (drive_letter + ":\\").encode("mbcs") + b"\x00"
     # VolumeIDSize(4) DriveType(4) DriveSerialNumber(4) VolumeLabelOffset(4)
     header = struct.pack("<IIII", 16 + len(label), DRIVE_FIXED, 0, 16)
     return header + label
