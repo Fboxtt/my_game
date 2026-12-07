@@ -9,12 +9,15 @@ extends Module
 ##
 ## 对外能力（服务名见 core/services.gd）：
 ##   spawn / count / ids / pos_of / kind_of / hp_of / state_of / tier_of /
-##   repelled_count / damage / clear / slime_zones / slow_mul_at / lure_left
+##   repelled_count / damage / clear / slime_zones / slow_mul_at / lure_left /
+##   light_suppress_of / attack_mul_of / move_mul_of / attack_interval_of
 ##
 ## 特殊行为（数据驱动，来自原著）：
 ##   - 肉虫诡死亡自爆：范围伤害玩家 + 留下绿粘液减速区（地形互动）
 ##   - 伪人鬼存活一段时间后繁殖：分裂出小怪（子代不再繁殖，防无限）
 ##   - 玩家主动熄火后，诡物在一段时间内聚向旧火位置（诱敌集火）
+##   - 诡火压制：光圈内按亮度/品级降低怪的攻击、移速、攻频；熄火只解除压制，
+##     不会立刻杀死怪（压制是削弱，不是秒杀）
 ##
 ## 状态：walk / attack / chase / hit / repelled（被亮度挡在圈外）/ lured（被诱向旧火点）
 ##
@@ -54,6 +57,11 @@ var _lure_pos: Vector3 = Vector3.ZERO
 var _lure_left: float = 0.0
 var _lure_duration: float = 12.0
 var _lure_radius: float = 2.5
+## 诡光压制：亮度/品级越高，怪在圈内的攻击、移速、攻频越低。
+var _attack_interval: float = 1.0
+var _suppress_attack_mul: float = 0.5
+var _suppress_speed_mul: float = 0.6
+var _suppress_interval_mul: float = 2.0
 
 
 func _init() -> void:
@@ -78,6 +86,10 @@ func setup(game: Object) -> void:
 		_pounce_resist = resist as Array
 	_lure_duration = maxf(float(combat.get("lureDuration", 12.0)), 0.0)
 	_lure_radius = maxf(float(combat.get("lureRadius", 2.5)), 0.0)
+	_attack_interval = maxf(float(combat.get("attackInterval", 1.0)), 0.01)
+	_suppress_attack_mul = clampf(float(combat.get("lightSuppressAttackMul", 0.5)), 0.0, 1.0)
+	_suppress_speed_mul = clampf(float(combat.get("lightSuppressSpeedMul", 0.6)), 0.0, 1.0)
+	_suppress_interval_mul = maxf(float(combat.get("lightSuppressIntervalMul", 2.0)), 1.0)
 	game.bus().call("on", Events.PHASE_CHANGED, _on_phase_changed)
 	game.bus().call("on", Events.FIRE_EXTINGUISHED, _on_fire_extinguished)
 
@@ -118,6 +130,13 @@ func tick(dt: float) -> void:
 		var m: Dictionary = monsters[id]
 		var pos: Vector3 = m["pos"]
 		var tier := float(m["tier"])
+		# 攻击冷却每步递减；被光压制时重置得更慢，表现为攻频下降
+		m["attackTimer"] = maxf(float(m.get("attackTimer", 0.0)) - dt, 0.0)
+		# 光压制强度：0 = 没进光圈/火已灭，1 = 亮度完全压住该品级。
+		# 只削弱，不直接掉血；火灭了压制立刻消失，怪不会因此死亡。
+		var suppress := _light_suppression(fire, pos, tier)
+		m["suppress"] = suppress
+		var light_speed_mul := lerpf(1.0, _suppress_speed_mul, suppress)
 
 		# 0b) 伪人鬼繁殖：存活够久分裂小怪，子代不再繁殖（防无限增殖）
 		if bool(m.get("canBreed", false)):
@@ -164,10 +183,15 @@ func tick(dt: float) -> void:
 			if pdist <= _chase_radius:
 				if pdist <= _player_range:
 					m["state"] = STATE_HIT
-					player.call("damage", float(m["attack"]) * dt, "monster")
+					# 离散攻击 + 冷却：被光压制时单次伤害更低、间隔更长。
+					# 用 1e-4  epsilon 吸收连续 0.1 递减的浮点残差。
+					if float(m["attackTimer"]) <= 0.0001:
+						var hit_damage := float(m["attack"]) * lerpf(1.0, _suppress_attack_mul, suppress)
+						player.call("damage", hit_damage, "monster")
+						m["attackTimer"] = _attack_interval * lerpf(1.0, _suppress_interval_mul, suppress)
 				else:
 					m["state"] = STATE_CHASE
-					_step_toward(m, ppos, float(m["speed"]) * dt * speed_mul)
+					_step_toward(m, ppos, float(m["speed"]) * dt * speed_mul * light_speed_mul)
 				continue
 
 		# 3.5) 玩家主动熄火诱敌：在诱敌有效期内，诡物优先聚向旧火位置。
@@ -177,7 +201,7 @@ func tick(dt: float) -> void:
 			var lure_dist := _flat_distance(pos, _lure_pos)
 			m["state"] = STATE_LURED
 			if lure_dist > _lure_radius:
-				_step_toward(m, _lure_pos, float(m["speed"]) * dt * speed_mul)
+				_step_toward(m, _lure_pos, float(m["speed"]) * dt * speed_mul * light_speed_mul)
 			continue
 
 		if fire == null:
@@ -206,14 +230,16 @@ func tick(dt: float) -> void:
 		# 6) 贴上了：抽燃料（只有亮度不足时才可能走到这一步）
 		if dist <= _attack_range:
 			m["state"] = STATE_ATTACK
-			fire.call("drain_fuel", target_id, _fire_drain * dt)
+			# 攻频/伤害一起被光压低：连续抽燃料的速率也按这个倍率缩
+			var rate := _attack_rate_mul(suppress)
+			fire.call("drain_fuel", target_id, _fire_drain * dt * rate)
 			# 高阶怪额外累积扑火值：满阈值直接扑灭（P1）
 			if tier >= _pounce_tier:
-				_accumulate_pounce(fire, target_id, dt)
+				_accumulate_pounce(fire, target_id, dt * rate)
 			continue
 
 		# 7) 没贴上：趋光移动。被挡时最多走到边界，别越过再被推来推去
-		var step := float(m["speed"]) * dt * speed_mul
+		var step := float(m["speed"]) * dt * speed_mul * light_speed_mul
 		if radius > 0.0 and bright >= tier:
 			step = minf(step, maxf(dist - boundary, 0.0))
 		if step <= 0.0:
@@ -256,6 +282,9 @@ func spawn(kind: String, pos: Vector3) -> String:
 		"flying": bool(def.get("flying", false)) or float(def.get("altitude", 0.0)) > 0.0,
 		"state": STATE_WALK,
 		"targetFire": "",
+		## 诡火压制状态（tick 更新）：0~1；attackTimer 是离散攻击冷却
+		"suppress": 0.0,
+		"attackTimer": 0.0,
 		"path": [],
 		"pathIndex": 0,
 		"pathKey": "",
@@ -336,6 +365,28 @@ func lure_left() -> float:
 ## 当前诱敌点（玩家主动熄灭的旧火位置）。
 func lure_pos() -> Vector3:
 	return _lure_pos
+
+
+## 当前受诡火压制强度（0~1）。熄火或离开光圈后归 0，怪不会因此死亡。
+func light_suppress_of(id: String) -> float:
+	if not monsters.has(id):
+		return 0.0
+	return clampf(float((monsters[id] as Dictionary).get("suppress", 0.0)), 0.0, 1.0)
+
+
+## 当前攻击伤害倍率（1 = 未压制）。
+func attack_mul_of(id: String) -> float:
+	return lerpf(1.0, _suppress_attack_mul, light_suppress_of(id))
+
+
+## 当前移动速度倍率（1 = 未压制）。
+func move_mul_of(id: String) -> float:
+	return lerpf(1.0, _suppress_speed_mul, light_suppress_of(id))
+
+
+## 当前攻击间隔（秒）；越大表示攻击频率越低。
+func attack_interval_of(id: String) -> float:
+	return _attack_interval * lerpf(1.0, _suppress_interval_mul, light_suppress_of(id))
 
 
 ## 某位置受到的粘液减速倍率（1.0 = 正常；多个粘液区取最慢的）。
@@ -498,6 +549,31 @@ func _blocking_fire(fire: Object, pos: Vector3, tier: float) -> String:
 		if _flat_distance(pos, center) <= radius:
 			return id
 	return ""
+
+
+## 光圈对该诡物的压制强度：亮度/品级越高压制越强，最多取最强的那座火。
+## 只削弱属性，不造成伤害——所以熄火只是解除压制，不是把怪秒掉。
+func _light_suppression(fire: Object, pos: Vector3, tier: float) -> float:
+	if fire == null or tier <= 0.0:
+		return 0.0
+	var best := 0.0
+	for id: String in fire.call("fire_ids"):
+		if not bool(fire.call("is_alive", id)):
+			continue
+		var radius := _radius_of(fire, id)
+		if radius <= 0.0:
+			continue
+		var center: Vector3 = fire.call("pos_of", id)
+		if _flat_distance(pos, center) > radius:
+			continue
+		var ratio := clampf(_brightness_of(fire, id) / tier, 0.0, 1.0)
+		best = maxf(best, ratio)
+	return best
+
+
+## 攻击相关综合倍率：伤害倍率 / 间隔倍率，间隔越大频率越低。
+func _attack_rate_mul(suppress: float) -> float:
+	return lerpf(1.0, _suppress_attack_mul, suppress) / lerpf(1.0, _suppress_interval_mul, suppress)
 
 
 ## 位置是否落在某座亮度低于品级的诡火圈内（这种圈才烧得到）。

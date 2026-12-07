@@ -11,5 +11,9 @@
   "pounceDecayPerSec": 0.35,
   "pounceResistByLevel": [0, 2.0, 4.0, 6.0],
   "lureDuration": 12,
-  "lureRadius": 2.5
+  "lureRadius": 2.5,
+  "attackInterval": 1.0,
+  "lightSuppressAttackMul": 0.5,
+  "lightSuppressSpeedMul": 0.6,
+  "lightSuppressIntervalMul": 2.0
 }

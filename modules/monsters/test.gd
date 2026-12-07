@@ -19,6 +19,10 @@ func _run() -> void:
 	_test_explode_safe()
 	_test_breed()
 	_test_lure()
+	_test_light_suppression()
+	_test_no_suppression_attack()
+	_test_suppressed_fire_drain()
+	_test_suppressed_move_speed()
 
 
 ## 造一个带假诡火（半径 5、中心在原点）和假经济的 Game。
@@ -455,3 +459,92 @@ func _test_lure() -> void:
 	print("=== 诡物：敌对熄火不制造诱敌点 ===")
 	bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": "f1", "reason": "pounced"})
 	check(is_equal_approx(float(monsters.call("lure_left")), 0.0), "敌对熄灭不诱敌")
+
+
+func _test_light_suppression() -> void:
+	print("=== 诡物：诡火压制攻击/移速/攻频 ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0, true, 0.5)
+	var player := FakePlayer.new()
+	player.place(Vector3(3, 0, 0))
+	player.set_safe(false)
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(), "player": player,
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(3, 0, 0)))
+	game.call("step", 0.1)
+	check(is_equal_approx(float(monsters.call("light_suppress_of", id)), 0.5),
+		"亮度 0.5 对 1 阶怪压制 0.5")
+	check(is_equal_approx(float(monsters.call("attack_mul_of", id)), 0.75),
+		"单次攻击伤害 ×0.75")
+	check(is_equal_approx(float(monsters.call("move_mul_of", id)), 0.8),
+		"移动速度 ×0.8")
+	check(is_equal_approx(float(monsters.call("attack_interval_of", id)), 1.5),
+		"攻击间隔 1.5 秒（频率下降）")
+
+	# 压制下 1.4 秒只打 1 次，伤害 1.5
+	for i: int in range(13):
+		game.call("step", 0.1)
+	check(player.damage_calls == 1, "被压制时 1.4 秒只攻击 1 次（实际 %d）" % player.damage_calls)
+	check(is_equal_approx(player.hp(), 18.5), "被压制的单次伤害是 1.5")
+
+	print("=== 诡物：熄火只解除压制，不秒杀 ===")
+	fire.set_alive("f1", false)
+	fire.set_brightness("f1", 0.0)
+	game.call("step", 0.1)
+	check(int(monsters.call("count")) == 1, "火灭后怪仍然活着")
+	check(float(monsters.call("hp_of", id)) > 0.0, "怪不是被熄火直接杀死")
+	check(is_equal_approx(float(monsters.call("light_suppress_of", id)), 0.0),
+		"火灭后压制归零")
+
+
+## make_game 复用同一个 Game 节点，后一次装配会把前一次的服务换掉；
+## 所以无压制对照必须单独一个测试函数，不能在上面继续 make_game。
+func _test_no_suppression_attack() -> void:
+	print("=== 诡物：无压制时攻频与伤害恢复 ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0, true, 0.0)
+	var player := FakePlayer.new()
+	player.place(Vector3(3, 0, 0))
+	player.set_safe(false)
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(), "player": player,
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	monsters.call("spawn", "monkey_ghost", Vector3(3, 0, 0))
+	for i: int in range(14):
+		game.call("step", 0.1)
+	check(player.damage_calls == 2, "无压制时 1.4 秒攻击 2 次（实际 %d）" % player.damage_calls)
+	check(is_equal_approx(player.hp(), 16.0), "无压制时单次伤害 2")
+
+
+func _test_suppressed_fire_drain() -> void:
+	print("=== 诡物：压制也降低抽燃料速率 ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0, true, 0.5)
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(),
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	monsters.call("spawn", "monkey_ghost", Vector3(1, 0, 0))
+	game.call("step", 0.1)
+	check(not fire.drained.is_empty(), "贴上诡火后抽燃料")
+	if not fire.drained.is_empty():
+		var amount := float((fire.drained.back() as Array)[1])
+		check(is_equal_approx(amount, 0.025), "压制后抽燃料速率降到 0.025/步（实际 %.3f）" % amount)
+
+
+func _test_suppressed_move_speed() -> void:
+	print("=== 诡物：压制降低移动速度 ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0, true, 0.5)
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(),
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(4.5, 0, 0)))
+	game.call("step", 0.1)
+	var p: Vector3 = monsters.call("pos_of", id)
+	check(is_equal_approx(p.x, 4.5 - 2.2 * 0.8 * 0.1),
+		"被光压制时移速 ×0.8（实际 x=%.3f）" % p.x)
