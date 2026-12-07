@@ -1,0 +1,23 @@
+{
+  "id": "wind_tower",
+  "name": "风塔",
+  "assetId": "building_wind_tower",
+  "footprint": {
+    "w": 2,
+    "d": 2
+  },
+  "height": 6,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 30,
+      "stats": {
+        "windControl": true,
+        "windStrength": 2.0
+      }
+    }
+  ],
+  "tags": [
+    "weather"
+  ]
+}

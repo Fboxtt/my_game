@@ -1,0 +1,23 @@
+{
+  "id": "copper_pipe",
+  "name": "铜管直管",
+  "assetId": "building_copper_pipe",
+  "footprint": {
+    "w": 1,
+    "d": 1
+  },
+  "height": 1,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 6,
+      "stats": {
+        "repairLink": true
+      }
+    }
+  ],
+  "tags": [
+    "ritual",
+    "pipe"
+  ]
+}

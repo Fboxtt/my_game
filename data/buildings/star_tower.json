@@ -1,0 +1,27 @@
+{
+  "id": "star_tower",
+  "name": "星塔",
+  "assetId": "building_star_tower",
+  "footprint": {
+    "w": 3,
+    "d": 3
+  },
+  "height": 8,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 200,
+      "stats": {
+        "damage": 120,
+        "range": 40,
+        "cooldown": 1.0,
+        "energyPerSec": 0.3
+      }
+    }
+  ],
+  "tags": [
+    "defense",
+    "ranged",
+    "late"
+  ]
+}

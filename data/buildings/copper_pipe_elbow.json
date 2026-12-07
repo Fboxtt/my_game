@@ -1,0 +1,23 @@
+{
+  "id": "copper_pipe_elbow",
+  "name": "铜管弯头",
+  "assetId": "building_copper_pipe_elbow",
+  "footprint": {
+    "w": 1,
+    "d": 1
+  },
+  "height": 1,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 6,
+      "stats": {
+        "repairLink": true
+      }
+    }
+  ],
+  "tags": [
+    "ritual",
+    "pipe"
+  ]
+}

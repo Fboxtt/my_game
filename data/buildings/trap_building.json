@@ -1,0 +1,23 @@
+{
+  "id": "trap_building",
+  "name": "捕兽架",
+  "assetId": "building_trap",
+  "footprint": {
+    "w": 1,
+    "d": 1
+  },
+  "height": 1,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 8,
+      "stats": {
+        "trapBonus": 1
+      }
+    }
+  ],
+  "tags": [
+    "defense",
+    "trap"
+  ]
+}

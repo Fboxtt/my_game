@@ -1,0 +1,23 @@
+{
+  "id": "workshop",
+  "name": "工坊",
+  "assetId": "building_workshop",
+  "footprint": {
+    "w": 2,
+    "d": 2
+  },
+  "height": 3,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 40,
+      "stats": {
+        "craft": true,
+        "buildCostMul": 0.9
+      }
+    }
+  ],
+  "tags": [
+    "economy"
+  ]
+}

@@ -57,7 +57,10 @@ func tick(dt: float) -> void:
 	for id: String in buildings.keys():
 		var b: Dictionary = buildings[id]
 		var def_id := str(b["defId"])
-		if def_id == "arrow_tower":
+		var def: Dictionary = game.data().call("building", def_id)
+		var tags: Array = def.get("tags", [])
+		# B-01~B-05/B-15：带 defense+ranged 的新建筑复用箭塔开火逻辑
+		if def_id == "arrow_tower" or (tags.has("defense") and tags.has("ranged")):
 			_tick_tower(id, b, dt, monsters_obj)
 		elif def_id == "spike":
 			_tick_spike(id, b, dt, monsters_obj)
@@ -325,6 +328,12 @@ func _full_ammo() -> float:
 
 # ---------- 内部 ----------
 
+func tags_of_def(def_id: String) -> Array:
+	var def: Dictionary = game.data().call("building", def_id)
+	var tags: Variant = def.get("tags", [])
+	return tags if tags is Array else []
+
+
 func _place_as(id: String, def_id: String, pos: Vector3, level: int, charge: bool) -> bool:
 	if id.is_empty() or buildings.has(id):
 		return false
@@ -342,7 +351,7 @@ func _place_as(id: String, def_id: String, pos: Vector3, level: int, charge: boo
 	var durability := float(def.get("durability", _cfg.get("defaultDurability", 100.0)))
 	buildings[id]["durability"] = durability
 	buildings[id]["maxDurability"] = durability
-	if def_id == "arrow_tower":
+	if def_id == "arrow_tower" or (tags_of_def(def_id).has("defense") and tags_of_def(def_id).has("ranged")):
 		buildings[id]["ammo"] = _full_ammo()
 	game.bus().call("emit", Events.BUILDING_PLACED, {
 		"id": id, "defId": def_id, "pos": pos, "level": level,
@@ -478,7 +487,19 @@ func _tick_tower(id: String, b: Dictionary, dt: float, monsters_obj: Object) -> 
 	var defense: Object = game.call("service", Services.DEFENSE)
 	if defense != null:
 		damage *= maxf(float(defense.call("tower_bonus_at", b["pos"])), 0.1)
-	monsters_obj.call("damage", target, damage)
+	# B-04 炮塔：溅射 + 元素伤害；noCorpse 时走不留尸体的击杀路径
+	var splash := float(stats.get("splash", 0.0))
+	if splash > 0.0:
+		for mid: String in monsters_obj.call("ids"):
+			if mid == target:
+				continue
+			var mp: Vector3 = monsters_obj.call("pos_of", mid)
+			if Vector2(mp.x - b["pos"].x, mp.z - b["pos"].z).length() <= splash:
+				monsters_obj.call("damage", mid, damage * 0.5)
+	if bool(stats.get("noCorpse", false)):
+		monsters_obj.call("damage_with", target, damage, "blast")
+	else:
+		monsters_obj.call("damage", target, damage)
 	game.bus().call("emit", Events.TOWER_FIRED, {
 		"id": id, "defId": str(b["defId"]), "pos": b["pos"], "targetId": target,
 	})

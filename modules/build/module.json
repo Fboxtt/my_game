@@ -4,8 +4,14 @@
   "entry": "build.gd",
   "order": 15,
   "contract": "1.13",
-  "provides": ["build"],
-  "requires": ["economy", "monsters", "defense"],
+  "provides": [
+    "build"
+  ],
+  "requires": [
+    "economy",
+    "monsters",
+    "defense"
+  ],
   "emits": [
     "building.placed",
     "building.upgraded",
@@ -14,7 +20,9 @@
     "perk.offered",
     "perk.chosen"
   ],
-  "subscribes": ["building.damaged"],
+  "subscribes": [
+    "building.damaged"
+  ],
   "data": [
     "data/config/build.json",
     "data/config/perks.json",
@@ -22,6 +30,26 @@
     "data/buildings/arrow_tower.json",
     "data/buildings/spike.json",
     "data/buildings/wall.json",
-    "data/buildings/grinder.json"
+    "data/buildings/grinder.json",
+    "data/buildings/altar_tower.json",
+    "data/buildings/arrow_fort.json",
+    "data/buildings/cannon_tower.json",
+    "data/buildings/copper_pipe.json",
+    "data/buildings/copper_pipe_elbow.json",
+    "data/buildings/copper_pipe_port.json",
+    "data/buildings/eye_tower.json",
+    "data/buildings/farm.json",
+    "data/buildings/house.json",
+    "data/buildings/meat_farm.json",
+    "data/buildings/ranch.json",
+    "data/buildings/reincarnation_tower.json",
+    "data/buildings/star_tower.json",
+    "data/buildings/trap_building.json",
+    "data/buildings/vehicle_workshop.json",
+    "data/buildings/wall_corner.json",
+    "data/buildings/wall_gate.json",
+    "data/buildings/warehouse.json",
+    "data/buildings/wind_tower.json",
+    "data/buildings/workshop.json"
   ]
 }

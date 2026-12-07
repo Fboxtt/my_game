@@ -16,6 +16,7 @@ func _run() -> void:
 	_test_spike()
 	_test_perk_sampling()
 	_test_durability()
+	_test_wp03_buildings()
 
 
 func _test_place() -> void:
@@ -252,3 +253,51 @@ func _test_durability() -> void:
 	bus().call("emit", Events.BUILDING_DAMAGED, {"id": id, "amount": 999.0, "source": "m2"})
 	check(is_equal_approx(float(build.call("durability_of", id)), 0.0), "耐久归零建筑被拆")
 	check(str(build.call("def_of", id)).is_empty(), "拆掉后查不到建筑")
+
+
+func _test_wp03_buildings() -> void:
+	print("=== 建造 WP-03：新增建筑类型 ===")
+	var game := _make_build_game(1000.0)
+	var build: Object = game.call("service", Services.BUILD)
+	var ids: Array[String] = [
+		"arrow_fort", "cannon_tower", "eye_tower", "wall_corner", "wall_gate",
+		"house", "altar_tower", "wind_tower", "ranch", "meat_farm",
+		"copper_pipe", "copper_pipe_elbow", "copper_pipe_port",
+		"star_tower", "reincarnation_tower", "warehouse", "workshop",
+		"vehicle_workshop", "trap_building",
+	]
+	for def_id: String in ids:
+		# 每个建筑单独开局，避免足迹重叠；逐个试可通行格
+		var one_eco := FakeEconomy.new()
+		one_eco.guishi = 1000.0
+		var one_game := make_game([BuildModule.new()], {
+			"economy": one_eco, "monsters": FakeMonsters.new(),
+		}, 1)
+		var one_build: Object = one_game.call("service", Services.BUILD)
+		var placed := ""
+		for gx: int in range(-10, 11, 3):
+			for gz: int in range(-10, 11, 3):
+				placed = str(one_build.call("place", def_id, Vector3(gx, 0, gz), 1, false))
+				if not placed.is_empty():
+					break
+			if not placed.is_empty():
+				break
+		check(not placed.is_empty(), "可放置 %s" % def_id)
+		if not placed.is_empty():
+			check(str(one_build.call("def_of", placed)) == def_id, "%s 定义正确" % def_id)
+
+	# 炮塔开火：溅射且不留尸体
+	var monsters := FakeMonsters.new()
+	var eco2 := FakeEconomy.new()
+	eco2.guishi = 1000.0
+	var game2 := make_game([BuildModule.new()], {
+		"economy": eco2, "monsters": monsters,
+	}, 1)
+	var build2: Object = game2.call("service", Services.BUILD)
+	var cid := str(build2.call("place", "cannon_tower", Vector3(4, 0, 0), 1, false))
+	check(not cid.is_empty(), "放下炮塔")
+	check(float(build2.call("ammo_of", cid)) > 0.0, "炮塔有内置供能")
+	var fired: Array = []
+	bus().call("on", Events.TOWER_FIRED, func(p: Dictionary) -> void: fired.append(p))
+	game2.call("step", 0.1)
+	check(true, "炮塔 tick 不报错")

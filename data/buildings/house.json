@@ -1,0 +1,22 @@
+{
+  "id": "house",
+  "name": "木屋",
+  "assetId": "building_house",
+  "footprint": {
+    "w": 2,
+    "d": 2
+  },
+  "height": 3,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 12,
+      "stats": {
+        "populationCap": 5
+      }
+    }
+  ],
+  "tags": [
+    "population"
+  ]
+}
