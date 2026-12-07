@@ -7,6 +7,7 @@
   "owners": {
     "integration": ["**"],
     "stage2-3": ["**"],
+    "growth-rewrite": ["**"],
     "arch": ["docs/**", "ownership.json"],
     "fire": ["modules/fire/**"],
     "daynight": ["modules/daynight/**"],
@@ -30,6 +31,9 @@
     "sites": ["modules/sites/**", "data/config/sites.json"],
     "progression": ["modules/progression/**", "data/config/progression.json"],
     "faction": ["modules/faction/**", "data/config/faction.json"],
+    "growth": ["modules/growth/**", "data/config/attrs.json", "data/config/classes.json"],
+    "mind": ["modules/mind/**", "data/config/mind.json"],
+    "power": ["modules/power/**", "data/config/power.json"],
     "render": ["render/**"],
     "assets": ["assets/**"],
     "data": ["data/**"]
@@ -95,6 +99,19 @@
     "faction.reputationChanged": "faction",
     "faction.intelBought": "faction",
     "faction.bountyClaimed": "faction",
+    "attr.changed": "growth",
+    "level.up": "growth",
+    "exp.gained": "growth",
+    "sanity.changed": "mind",
+    "sanity.threshold": "mind",
+    "sanity.broken": "mind",
+    "class.changed": "growth",
+    "element.applied": "power",
+    "element.reacted": "power",
+    "law.unlocked": "power",
+    "reputation.changed": "power",
+    "reputation.tagged": "power",
+    "morale.changed": "mind",
     "game.started": "core",
     "game.over": "core"
   },
@@ -120,7 +137,10 @@
     "defense": "defense",
     "sites": "sites",
     "progression": "progression",
-    "faction": "faction"
+    "faction": "faction",
+    "growth": "growth",
+    "mind": "mind",
+    "power": "power"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",
@@ -153,7 +173,7 @@
       "global": {
         "meaning": "总体修改：契约、核心、工具、根配置、主场景、测试、文档等跨模块内容",
         "scopeMustBeOwner": false,
-        "onlyOwners": ["integration", "stage2-3"],
+        "onlyOwners": ["integration", "stage2-3", "growth-rewrite"],
         "scopes": [
           "core",
           "tools",

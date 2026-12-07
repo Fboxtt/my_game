@@ -72,9 +72,18 @@ const PROGRESSION := "progression"
 ## 势力：家族上缴、声望目击、商会情报与悬赏
 const FACTION := "faction"
 
+## 成长：五属性叠加层、经验等级、境界与主副职业（契约 1.12）
+const GROWTH := "growth"
+
+## 心智：理智状态、阈值效果与群体士气
+const MIND := "mind"
+
+## 力量：五元素亲和/抗性、元素反应与法则序列
+const POWER := "power"
+
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS, MARKET, NPC, RITUAL, QUEST, DEFENSE, SITES, PROGRESSION, FACTION]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS, MARKET, NPC, RITUAL, QUEST, DEFENSE, SITES, PROGRESSION, FACTION, GROWTH, MIND, POWER]
 
 
 ## 服务名是否已登记。

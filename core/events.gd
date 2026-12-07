@@ -71,6 +71,21 @@ const FACTION_REPUTATION := "faction.reputationChanged"
 const FACTION_INTEL := "faction.intelBought"
 const FACTION_BOUNTY := "faction.bountyClaimed"
 
+## 成长 / 心智 / 力量（契约 1.12，见 docs/CHARACTER_STATS.md）
+const ATTR_CHANGED := "attr.changed"
+const LEVEL_UP := "level.up"
+const EXP_GAINED := "exp.gained"
+const SANITY_CHANGED := "sanity.changed"
+const SANITY_THRESHOLD := "sanity.threshold"
+const SANITY_BROKEN := "sanity.broken"
+const CLASS_CHANGED := "class.changed"
+const ELEMENT_APPLIED := "element.applied"
+const ELEMENT_REACTED := "element.reacted"
+const LAW_UNLOCKED := "law.unlocked"
+const REPUTATION_CHANGED := "reputation.changed"
+const REPUTATION_TAGGED := "reputation.tagged"
+const MORALE_CHANGED := "morale.changed"
+
 ## 捕兽夹
 const TRAP_THROWN := "trap.thrown"
 const TRAP_SPRUNG := "trap.sprung"
@@ -160,6 +175,20 @@ const DEFS: Dictionary = {
 	FACTION_REPUTATION: ["value", "delta"],
 	FACTION_INTEL: ["kind", "cost"],
 	FACTION_BOUNTY: ["monsterKind", "reward"],
+
+	ATTR_CHANGED: ["who", "attr", "old", "new"],
+	LEVEL_UP: ["who", "level", "points"],
+	EXP_GAINED: ["who", "amount", "source"],
+	SANITY_CHANGED: ["who", "delta", "san", "reason"],
+	SANITY_THRESHOLD: ["who", "band", "prev"],
+	SANITY_BROKEN: ["who"],
+	CLASS_CHANGED: ["who", "class", "slot"],
+	ELEMENT_APPLIED: ["target", "element", "stacks"],
+	ELEMENT_REACTED: ["target", "a", "b", "reaction"],
+	LAW_UNLOCKED: ["who", "law", "sequence"],
+	REPUTATION_CHANGED: ["scope", "faction", "delta", "witnessed"],
+	REPUTATION_TAGGED: ["scope", "faction", "tag"],
+	MORALE_CHANGED: ["group", "delta", "morale"],
 
 	TRAP_THROWN: ["id", "from", "to"],
 	TRAP_SPRUNG: ["id", "monsterKind"],
