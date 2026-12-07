@@ -1,0 +1,85 @@
+{
+  "interval": 20.0,
+  "warnLead": 5.0,
+  "maxActive": 3,
+  "logLimit": 40,
+  "seedDay": 3,
+  "events": [
+    {
+      "id": "refugee",
+      "name": "落难者投奔",
+      "weight": 3,
+      "minDay": 2,
+      "period": "day",
+      "warn": "远处有人影靠近……",
+      "choices": [
+        {"id": "accept", "label": "收留", "reputation": 2, "guishi": -3},
+        {"id": "reject", "label": "驱逐", "reputation": -2, "guishi": 0}
+      ],
+      "disguiseChance": 0.25
+    },
+    {
+      "id": "caravan",
+      "name": "商队到访",
+      "weight": 2,
+      "minDay": 3,
+      "period": "day",
+      "warn": "南边传来车铃声",
+      "choices": [
+        {"id": "trade", "label": "交易", "guishi": -5, "item": "item_food"},
+        {"id": "rob", "label": "抢劫", "reputation": -5, "guishi": 15},
+        {"id": "rescue", "label": "护送", "reputation": 4, "guishi": 2}
+      ]
+    },
+    {
+      "id": "corpse_pile",
+      "name": "诡物尸体堆积",
+      "weight": 2,
+      "minDay": 4,
+      "period": "night",
+      "warn": "空气中弥漫腐臭",
+      "attractMonsters": 2,
+      "choices": [
+        {"id": "burn", "label": "焚烧", "guishi": 0, "sanity": 2},
+        {"id": "leave", "label": "不管", "guishi": 0, "sanity": -2}
+      ]
+    },
+    {
+      "id": "guishi_vein",
+      "name": "诡石矿脉",
+      "weight": 2,
+      "minDay": 5,
+      "period": "night",
+      "warn": "地下传来细微的嗡鸣",
+      "choices": [
+        {"id": "mine", "label": "开采", "guishi": 12, "sanity": -3},
+        {"id": "ignore", "label": "离开", "guishi": 0, "sanity": 0}
+      ]
+    },
+    {
+      "id": "blood_mist",
+      "name": "血雾弥漫",
+      "weight": 1,
+      "minDay": 8,
+      "period": "night",
+      "warn": "雾里带着铁锈味",
+      "bloodMist": true,
+      "choices": [
+        {"id": "endure", "label": "坚守", "sanity": -4},
+        {"id": "retreat", "label": "退守", "sanity": -1, "guishi": -2}
+      ]
+    },
+    {
+      "id": "monitor_sighting",
+      "name": "监军目击",
+      "weight": 1,
+      "minDay": 6,
+      "period": "day",
+      "warn": "有人在暗处记录你的举动",
+      "choices": [
+        {"id": "greet", "label": "行礼", "reputation": 3},
+        {"id": "ignore", "label": "无视", "reputation": -1}
+      ]
+    }
+  ]
+}

@@ -124,6 +124,11 @@ const GAME_OVER := "game.over"
 const VISION_MASK_ADDED := "vision.maskAdded"
 const VISION_MASK_REMOVED := "vision.maskRemoved"
 
+## 地图事件（WP-09）：预警 / 开始 / 选择结算
+const MAP_EVENT_WARNED := "mapEvent.warned"
+const MAP_EVENT_STARTED := "mapEvent.started"
+const MAP_EVENT_RESOLVED := "mapEvent.resolved"
+
 
 ## 事件名 -> 载荷字段名数组。校验器据此检查。
 const DEFS: Dictionary = {
@@ -215,6 +220,10 @@ const DEFS: Dictionary = {
 
 	VISION_MASK_ADDED: ["id", "center", "radius", "duration"],
 	VISION_MASK_REMOVED: ["id"],
+
+	MAP_EVENT_WARNED: ["id", "text", "seconds"],
+	MAP_EVENT_STARTED: ["id", "name"],
+	MAP_EVENT_RESOLVED: ["id", "choice", "name"],
 }
 
 

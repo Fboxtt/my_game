@@ -1,0 +1,29 @@
+{
+  "id": "events",
+  "name": "地图事件",
+  "entry": "events_map.gd",
+  "order": 88,
+  "contract": "1.13",
+  "provides": [
+    "events"
+  ],
+  "requires": [
+    "economy",
+    "faction",
+    "mind",
+    "vision",
+    "waves"
+  ],
+  "emits": [
+    "mapEvent.warned",
+    "mapEvent.started",
+    "mapEvent.resolved"
+  ],
+  "subscribes": [
+    "day.started",
+    "night.started"
+  ],
+  "data": [
+    "data/config/events.json"
+  ]
+}

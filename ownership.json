@@ -39,6 +39,7 @@
     "audio": ["modules/audio/**", "data/config/audio.json", "assets/audio/**", "render/audio_view.gd"],
     "savegame": ["modules/savegame/**", "data/config/savegame.json"],
     "vision": ["modules/vision/**", "data/config/vision.json"],
+    "events": ["modules/events_map/**", "data/config/events.json"],
     "data": ["data/**"]
   },
   "anyone": ["proposals/**", "worldbook/**"],
@@ -59,6 +60,9 @@
     "fire.extinguished": "fire",
     "vision.maskAdded": "vision",
     "vision.maskRemoved": "vision",
+    "mapEvent.warned": "events",
+    "mapEvent.started": "events",
+    "mapEvent.resolved": "events",
     "fire.damaged": "fire",
     "fire.repaired": "fire",
     "phase.changed": "daynight",
@@ -149,7 +153,8 @@
     "power": "power",
     "audio": "audio",
     "savegame": "savegame",
-    "vision": "vision"
+    "vision": "vision",
+    "events": "events"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",
