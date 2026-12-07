@@ -291,7 +291,7 @@
           "attack",
           "idle"
         ],
-        "color": "#000000",
+        "color": "#22252a",
         "parts": [
           {
             "node": "turret",
@@ -327,7 +327,7 @@
         "anims": [
           "idle"
         ],
-        "color": "#000000",
+        "color": "#2a2622",
         "parts": [
           {
             "node": "flame",
@@ -360,7 +360,7 @@
         ],
         "proxy": "sphere",
         "anims": [],
-        "color": "#030101"
+        "color": "#5c4a2f"
       },
       "tris": 46,
       "source": "batch1"
@@ -428,7 +428,7 @@
           "idle",
           "pulse"
         ],
-        "color": "#000000",
+        "color": "#2a2622",
         "parts": [
           {
             "node": "core",
@@ -460,7 +460,7 @@
           "attack",
           "idle"
         ],
-        "color": "#000000",
+        "color": "#22252a",
         "parts": [
           {
             "node": "turret",
@@ -497,7 +497,7 @@
           "attack",
           "idle"
         ],
-        "color": "#000000",
+        "color": "#22252a",
         "parts": [
           {
             "node": "turret",
@@ -534,7 +534,7 @@
           "attack",
           "idle"
         ],
-        "color": "#000000",
+        "color": "#22252a",
         "parts": [
           {
             "node": "turret",
@@ -568,7 +568,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#080301"
+        "color": "#7a5a3a"
       },
       "tris": 28,
       "source": "batch2"
@@ -591,7 +591,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#080301"
+        "color": "#7a5a3a"
       },
       "tris": 144,
       "source": "batch2"
@@ -614,7 +614,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#080301"
+        "color": "#7a5a3a"
       },
       "tris": 156,
       "source": "batch2"
@@ -639,7 +639,7 @@
         "anims": [
           "idle"
         ],
-        "color": "#000000",
+        "color": "#2a2622",
         "parts": [
           {
             "node": "eye",
@@ -715,7 +715,7 @@
         ],
         "proxy": "cylinder",
         "anims": [],
-        "color": "#010101",
+        "color": "#3b3630",
         "parts": [
           {
             "node": "flame",
@@ -748,7 +748,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010000"
+        "color": "#3a2a1a"
       },
       "tris": 132,
       "source": "batch2"
@@ -771,7 +771,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#000000"
+        "color": "#2a2622"
       },
       "tris": 176,
       "source": "batch2"
@@ -794,7 +794,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#000000"
+        "color": "#2a2622"
       },
       "tris": 220,
       "source": "batch2"
@@ -817,7 +817,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010000"
+        "color": "#3a2a1a"
       },
       "tris": 232,
       "source": "batch2"
@@ -843,7 +843,7 @@
           "idle",
           "pulse"
         ],
-        "color": "#000000",
+        "color": "#2a2622",
         "parts": [
           {
             "node": "core",
@@ -872,7 +872,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#000000"
+        "color": "#22252a"
       },
       "tris": 188,
       "source": "batch2"
@@ -898,7 +898,7 @@
           "idle",
           "pulse"
         ],
-        "color": "#080301",
+        "color": "#7a5a3a",
         "parts": [
           {
             "node": "core",
@@ -927,7 +927,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#000000"
+        "color": "#22252a"
       },
       "tris": 292,
       "source": "batch2"
@@ -950,7 +950,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#000000"
+        "color": "#22252a"
       },
       "tris": 132,
       "source": "batch2"
@@ -973,7 +973,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010000"
+        "color": "#3a2a1a"
       },
       "tris": 132,
       "source": "batch2"
@@ -996,7 +996,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010000"
+        "color": "#3a2a1a"
       },
       "tris": 88,
       "source": "batch2"
@@ -1022,7 +1022,7 @@
           "idle",
           "open"
         ],
-        "color": "#010100",
+        "color": "#4a3826",
         "parts": [
           {
             "node": "gate",
@@ -1051,7 +1051,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010101"
+        "color": "#3b3630"
       },
       "tris": 132,
       "source": "batch2"
@@ -1074,7 +1074,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010101"
+        "color": "#3b3630"
       },
       "tris": 88,
       "source": "batch2"
@@ -1100,7 +1100,7 @@
           "idle",
           "open"
         ],
-        "color": "#010100",
+        "color": "#4a3826",
         "parts": [
           {
             "node": "gate",
@@ -1129,7 +1129,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#030100"
+        "color": "#5a4028"
       },
       "tris": 396,
       "source": "batch2"
@@ -1154,7 +1154,7 @@
         "anims": [
           "idle"
         ],
-        "color": "#000000",
+        "color": "#2a2622",
         "parts": [
           {
             "node": "blade",
@@ -1185,7 +1185,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#000000"
+        "color": "#2a2622"
       },
       "tris": 132,
       "source": "batch2"
@@ -1323,7 +1323,7 @@
         ],
         "proxy": "sphere",
         "anims": [],
-        "color": "#000000"
+        "color": "#22252a"
       },
       "tris": 34,
       "source": "batch2"
@@ -1530,7 +1530,7 @@
         ],
         "proxy": "sphere",
         "anims": [],
-        "color": "#010101"
+        "color": "#403a33"
       },
       "tris": 8,
       "source": "batch2"
@@ -1553,7 +1553,7 @@
         ],
         "proxy": "sphere",
         "anims": [],
-        "color": "#000000"
+        "color": "#22252a"
       },
       "tris": 164,
       "source": "batch2"
@@ -1576,7 +1576,7 @@
         ],
         "proxy": "sphere",
         "anims": [],
-        "color": "#010101"
+        "color": "#4a4438"
       },
       "tris": 6,
       "source": "batch2"
@@ -1664,7 +1664,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#0d0603"
+        "color": "#8a7060"
       },
       "tris": 20,
       "source": "batch2"
@@ -1710,7 +1710,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010101"
+        "color": "#4a4438"
       },
       "tris": 32,
       "source": "batch2"
@@ -1756,7 +1756,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#000000"
+        "color": "#22252a"
       },
       "tris": 48,
       "source": "batch2"
@@ -1784,7 +1784,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010101"
+        "color": "#4a4438"
       },
       "tris": 160,
       "source": "batch2"
@@ -1840,7 +1840,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010000"
+        "color": "#2f2b27"
       },
       "tris": 160,
       "source": "batch2"
@@ -1868,7 +1868,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010101"
+        "color": "#3b3630"
       },
       "tris": 160,
       "source": "batch2"
@@ -1896,7 +1896,7 @@
           "fly",
           "idle"
         ],
-        "color": "#010101"
+        "color": "#4a4438"
       },
       "tris": 160,
       "source": "batch2"
@@ -1924,7 +1924,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010101"
+        "color": "#4a4438"
       },
       "tris": 100,
       "source": "batch2"
@@ -1952,7 +1952,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010001"
+        "color": "#3a2a4a"
       },
       "tris": 160,
       "source": "batch2"
@@ -1980,7 +1980,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010001"
+        "color": "#3a2a4a"
       },
       "tris": 160,
       "source": "batch2"
@@ -2008,7 +2008,7 @@
           "idle",
           "walk"
         ],
-        "color": "#030000"
+        "color": "#5a2424"
       },
       "tris": 160,
       "source": "batch2"
@@ -2036,7 +2036,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010101"
+        "color": "#4a4438"
       },
       "tris": 564,
       "source": "batch2"
@@ -2092,7 +2092,7 @@
           "idle",
           "walk"
         ],
-        "color": "#050a01"
+        "color": "#6a8030"
       },
       "tris": 160,
       "source": "batch2"
@@ -2120,7 +2120,7 @@
           "idle",
           "walk"
         ],
-        "color": "#050a01"
+        "color": "#6a8030"
       },
       "tris": 160,
       "source": "batch2"
@@ -2148,7 +2148,7 @@
           "idle",
           "walk"
         ],
-        "color": "#000000"
+        "color": "#2a2622"
       },
       "tris": 160,
       "source": "batch2"
@@ -2176,7 +2176,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010001"
+        "color": "#3a2a4a"
       },
       "tris": 160,
       "source": "batch2"
@@ -2204,7 +2204,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010001"
+        "color": "#3a2a4a"
       },
       "tris": 564,
       "source": "batch2"
@@ -2232,7 +2232,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010101"
+        "color": "#4a4438"
       },
       "tris": 564,
       "source": "batch2"
@@ -2260,7 +2260,7 @@
           "idle",
           "walk"
         ],
-        "color": "#030100"
+        "color": "#5a4028"
       },
       "tris": 564,
       "source": "batch2"
@@ -2288,7 +2288,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010101"
+        "color": "#4a4438"
       },
       "tris": 564,
       "source": "batch2"
@@ -2316,7 +2316,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010101"
+        "color": "#4a4438"
       },
       "tris": 564,
       "source": "batch2"
@@ -2344,7 +2344,7 @@
           "idle",
           "walk"
         ],
-        "color": "#030100"
+        "color": "#5a4028"
       },
       "tris": 564,
       "source": "batch2"
@@ -2372,7 +2372,7 @@
           "idle",
           "walk"
         ],
-        "color": "#010101"
+        "color": "#4a4438"
       },
       "tris": 564,
       "source": "batch2"
@@ -2400,7 +2400,7 @@
           "idle",
           "walk"
         ],
-        "color": "#030100"
+        "color": "#5a4028"
       },
       "tris": 564,
       "source": "batch2"
@@ -2423,7 +2423,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010101"
+        "color": "#4a4338"
       },
       "tris": 152,
       "source": "batch2"
@@ -2446,7 +2446,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010101"
+        "color": "#4a4338"
       },
       "tris": 112,
       "source": "batch2"
@@ -2469,7 +2469,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010101"
+        "color": "#403a33"
       },
       "tris": 80,
       "source": "batch2"
@@ -2492,7 +2492,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010101"
+        "color": "#403a33"
       },
       "tris": 80,
       "source": "batch2"
@@ -2515,7 +2515,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010101"
+        "color": "#4a4338"
       },
       "tris": 132,
       "source": "batch2"
@@ -2538,7 +2538,7 @@
         ],
         "proxy": "box",
         "anims": [],
-        "color": "#010101"
+        "color": "#4a4338"
       },
       "tris": 132,
       "source": "batch2"
@@ -2561,7 +2561,7 @@
         ],
         "proxy": "cylinder",
         "anims": [],
-        "color": "#000000"
+        "color": "#2a2622"
       },
       "tris": 3420,
       "source": "ref_tower"
@@ -2587,7 +2587,7 @@
           "attack",
           "idle"
         ],
-        "color": "#000000"
+        "color": "#22252a"
       },
       "tris": 3420,
       "source": "ref_tower"
@@ -2636,7 +2636,7 @@
           "attack",
           "idle"
         ],
-        "color": "#000000"
+        "color": "#22252a"
       },
       "tris": 1340,
       "source": "ref_tower"
