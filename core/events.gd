@@ -60,6 +60,17 @@ const RITUAL_REPAIRED := "ritual.repaired"
 const QUEST_STARTED := "quest.started"
 const QUEST_COMPLETED := "quest.completed"
 
+## 立体防线 / 多站点 / 成长 / 势力（契约 1.11）
+const DEFENSE_GRINDER := "defense.grinder"
+const SITE_ARRIVED := "site.arrived"
+const PROGRESSION_CULTIVATED := "progression.cultivated"
+const PROGRESSION_LOOKED_BACK := "progression.lookedBack"
+const PROGRESSION_ROLE_LEARNED := "progression.roleLearned"
+const FACTION_TRIBUTE_PAID := "faction.tributePaid"
+const FACTION_REPUTATION := "faction.reputationChanged"
+const FACTION_INTEL := "faction.intelBought"
+const FACTION_BOUNTY := "faction.bountyClaimed"
+
 ## 捕兽夹
 const TRAP_THROWN := "trap.thrown"
 const TRAP_SPRUNG := "trap.sprung"
@@ -139,6 +150,16 @@ const DEFS: Dictionary = {
 	RITUAL_REPAIRED: ["fireId"],
 	QUEST_STARTED: ["questId"],
 	QUEST_COMPLETED: ["questId", "reward"],
+
+	DEFENSE_GRINDER: ["id", "pos", "count"],
+	SITE_ARRIVED: ["siteId", "name", "day"],
+	PROGRESSION_CULTIVATED: ["stat", "value", "cost"],
+	PROGRESSION_LOOKED_BACK: ["usesLeft", "hpCost"],
+	PROGRESSION_ROLE_LEARNED: ["role"],
+	FACTION_TRIBUTE_PAID: ["amount", "day"],
+	FACTION_REPUTATION: ["value", "delta"],
+	FACTION_INTEL: ["kind", "cost"],
+	FACTION_BOUNTY: ["monsterKind", "reward"],
 
 	TRAP_THROWN: ["id", "from", "to"],
 	TRAP_SPRUNG: ["id", "monsterKind"],

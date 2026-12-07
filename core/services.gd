@@ -60,9 +60,21 @@ const RITUAL := "ritual"
 ## 任务节点：主线目标与奖励
 const QUEST := "quest"
 
+## 立体防线：城墙阻挡寻路、绞肉机范围杀伤、塔楼高度加成
+const DEFENSE := "defense"
+
+## 多站点：站点切换、旅行冷却与站点倍率
+const SITES := "sites"
+
+## 成长：修行吸收、守夜人向后看、职能学习
+const PROGRESSION := "progression"
+
+## 势力：家族上缴、声望目击、商会情报与悬赏
+const FACTION := "faction"
+
 
 ## 所有已登记的服务名。校验器据此检查模块取用的服务是否存在。
-const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS, MARKET, NPC, RITUAL, QUEST]
+const ALL: Array[String] = [FIRE, ECONOMY, TRAP, BUILD, WAVES, MONSTERS, PLAYER, NAV, GAMEOVER, LOOT, FARM, WEATHER, ITEMS, BOSS, MARKET, NPC, RITUAL, QUEST, DEFENSE, SITES, PROGRESSION, FACTION]
 
 
 ## 服务名是否已登记。
