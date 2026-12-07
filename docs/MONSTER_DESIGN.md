@@ -6,6 +6,8 @@
 >
 > 资产 ID / 档位 / 骨架碰撞见 [`docs/ART_ASSET_LIST.md`](ART_ASSET_LIST.md) 第 3 节。
 > **本文是玩法定稿，数值改动要同步改 `data/monsters/*.json`。**
+> **诡物的属性体系（体质/力量/敏捷/感知/精神、理智、元素与抗性）见
+> [`docs/CHARACTER_STATS.md`](CHARACTER_STATS.md) 第 9 节** —— 诡物与人物共用一套属性。
 
 ---
 
@@ -186,6 +188,9 @@
 | `drops` | 掉落表（物品 ID + 数量 / 概率） |
 | `minDay` | 最早出现天数，波次生成器据此筛选 |
 | `activity` | **时间周期**（来自 `EXTENDED_MECHANICS.md` 3.3）：`period`（night/day/dusk/any）、`frequency`（每几天一次）、`windowStart`/`windowEnd`（占夜长比例） |
+| `attrs` | **五项成长属性**（`vit`/`str`/`agi`/`per`/`spi`），缺省按 `tier` 自动派生 —— 见 `CHARACTER_STATS.md` 9.3 |
+| `element` / `resist` / `weakness` | **元素属性与抗性**，`resist` 允许负值表示弱点 —— 见 `CHARACTER_STATS.md` 6.4 |
+| `sanity` | **固定为 0** —— 诡物免疫精神攻击与魅惑（伪人鬼伪装时模拟正常值） |
 
 **兼容性**：`hp` / `speed` / `flying` / `altitude` / `guishi` / `tags` 全部保留，
 现有 `monkey_ghost` 和 `flesh_worm` 的 JSON **不用改**（新字段都是可选的，
@@ -295,6 +300,7 @@
 | `docs/PERF_BUDGET.md` | 面数预算（按 tier 定档） |
 | `docs/MAP_EVENTS.md` | 地图事件（诡潮是事件之一） |
 | `docs/ITEMS_DESIGN.md` | **物品**：掉落物的机制、鉴定、物品栏 |
+| `docs/CHARACTER_STATS.md` | **人物属性与成长**：诡物属性派生、元素与抗性、理智（诡物固定为 0） |
 | `docs/EXTENDED_MECHANICS.md` | **扩展机制**：时间周期、击杀方式分支（血雾血浆） |
 | `docs/PLAYER_AND_NPC.md` | **玩家成长与 NPC**：玩家属性与受伤、诡物攻击玩家 |
 | `docs/BUILDING_UPGRADE.md` | **建筑升级**：冲墙诡攻击的城墙、箭塔等级 |

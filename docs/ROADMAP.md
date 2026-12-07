@@ -104,8 +104,10 @@
 2. **美术资产贴图化 / LOD** —— 把砌石、木纹等细节从几何转到贴图，降低面数
 3. ~~**多站点 / 诡潮登陆 / Boss 魅惑**~~ —— ✅ 诡潮登陆与 Boss 魅惑已做；多站点留阶段四
 
-剩余四项后期内容：城墙/绞肉机立体防线、多站点旅行、职业境界与功法、势力公会与大陆级战争。
-详见 [`CONTENT_PROGRESS.md`](CONTENT_PROGRESS.md)。
+剩余四项后期内容：城墙/绞肉机立体防线、多站点旅行、势力公会与大陆级战争。
+**职业境界与功法已从后期内容转为已规划** —— 见
+[`docs/CHARACTER_STATS.md`](CHARACTER_STATS.md)：属性/理智/升级/职业/元素排阶段二，
+境界/法则/社交排阶段三。详见 [`CONTENT_PROGRESS.md`](CONTENT_PROGRESS.md)。
 
 ## 已验证的数值事实（改动前必读）
 
@@ -141,6 +143,7 @@
 | `docs/ART_STYLE.md` | 美术总纲：风格、造型、运动、AI 生成管线 |
 | `docs/ART_ASSETS.md` | 精度档位、屏幕占比 |
 | `docs/ART_ASSET_LIST.md` | 模型清单：名字、用途、摆放位置、骨架碰撞 |
+| `docs/CHARACTER_STATS.md` | **人物属性与成长**：属性、理智、升级、职业、元素、法则、魅力/评价/领导力 |
 | `docs/MONSTER_DESIGN.md` | **诡物**：机制、体型分级、数值、波次、掉落 |
 | `docs/MAP_EVENTS.md` | **地图事件**：类型、触发、点位、应对、地图扩展 |
 | `docs/ITEMS_DESIGN.md` | **物品**：分类、机制、鉴定、物品栏、掉落拾取 |
