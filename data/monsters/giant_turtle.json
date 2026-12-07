@@ -1,0 +1,37 @@
+{
+  "id": "giant_turtle",
+  "name": "巨鳖",
+  "assetId": "monster_giant_turtle",
+  "hp": 400,
+  "speed": 1.2,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 30,
+  "attack": 12,
+  "tier": 4,
+  "minDay": 10,
+  "tags": [
+    "armored",
+    "sea",
+    "boss"
+  ],
+  "size": [
+    3.6,
+    2.4,
+    3.0
+  ],
+  "burnMul": 0.5,
+  "charge": {
+    "windup": 1.6,
+    "damage": 90,
+    "cooldown": 5.0,
+    "speedMul": 1.8
+  },
+  "element": "water",
+  "resist": {
+    "fire": 0.5
+  },
+  "weakness": {
+    "wood": 0.3
+  }
+}

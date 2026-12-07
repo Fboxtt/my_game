@@ -1,0 +1,34 @@
+{
+  "id": "thorn",
+  "name": "荆棘诡",
+  "assetId": "monster_thorn",
+  "hp": 140,
+  "speed": 1.6,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 10,
+  "attack": 6,
+  "tier": 3,
+  "minDay": 12,
+  "tags": [
+    "armored",
+    "root"
+  ],
+  "size": [
+    2.0,
+    2.8,
+    2.0
+  ],
+  "root": {
+    "duration": 2.0,
+    "radius": 3.0,
+    "burnReflect": 2.0
+  },
+  "element": "wood",
+  "resist": {
+    "physical": 0.4
+  },
+  "weakness": {
+    "fire": 0.5
+  }
+}

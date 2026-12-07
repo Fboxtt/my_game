@@ -12,6 +12,8 @@ class_name Events
 const BUILDING_PLACED := "building.placed"
 const BUILDING_UPGRADED := "building.upgraded"
 const BUILDING_REMOVED := "building.removed"
+## 建筑受击（WP-02 冲墙诡 / 地龙）：载荷 id / amount / source
+const BUILDING_DAMAGED := "building.damaged"
 
 ## 诡火
 const FIRE_FUEL_CHANGED := "fire.fuelChanged"
@@ -124,6 +126,7 @@ const DEFS: Dictionary = {
 	BUILDING_PLACED: ["id", "defId", "pos", "level"],
 	BUILDING_UPGRADED: ["id", "defId", "level"],
 	BUILDING_REMOVED: ["id"],
+	BUILDING_DAMAGED: ["id", "amount", "source"],
 	TOWER_FIRED: ["id", "defId", "pos", "targetId"],
 	PERK_OFFERED: ["buildingId", "options"],
 	PERK_CHOSEN: ["buildingId", "perkId", "effects"],

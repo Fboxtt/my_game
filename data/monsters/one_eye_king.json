@@ -1,0 +1,46 @@
+{
+  "id": "one_eye_king",
+  "name": "独眼诡王",
+  "assetId": "monster_one_eye_king",
+  "hp": 1200,
+  "speed": 1.4,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 100,
+  "attack": 18,
+  "tier": 4,
+  "minDay": 20,
+  "tags": [
+    "boss",
+    "splitter",
+    "charm",
+    "ranged"
+  ],
+  "size": [
+    3.0,
+    4.2,
+    3.0
+  ],
+  "boss": {
+    "phases": 3,
+    "splitAt": 0.5,
+    "splitCount": 2,
+    "charmDuration": 5.0,
+    "boltDamage": 25
+  },
+  "split": {
+    "kind": "one_eye_charm",
+    "count": 2,
+    "onHalfHp": true
+  },
+  "ranged": {
+    "range": 10.0,
+    "damage": 25,
+    "cooldown": 3.0
+  },
+  "element": "dark",
+  "resist": {},
+  "weakness": {
+    "light": 0.2
+  }
+}

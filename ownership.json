@@ -46,6 +46,7 @@
     "building.placed": "build",
     "building.upgraded": "build",
     "building.removed": "build",
+    "building.damaged": "build",
     "tower.fired": "build",
     "perk.offered": "build",
     "perk.chosen": "build",

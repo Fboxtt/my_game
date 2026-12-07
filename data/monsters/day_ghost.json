@@ -1,0 +1,32 @@
+{
+  "id": "day_ghost",
+  "name": "白日鬼",
+  "assetId": "monster_day_ghost",
+  "hp": 30,
+  "speed": 2.6,
+  "flying": true,
+  "altitude": 1.5,
+  "guishi": 3,
+  "attack": 3,
+  "tier": 2,
+  "minDay": 5,
+  "tags": [
+    "diurnal",
+    "flying",
+    "untrappable"
+  ],
+  "size": [
+    1.2,
+    2.0,
+    1.2
+  ],
+  "activity": {
+    "period": "day",
+    "frequency": 2
+  },
+  "element": "light",
+  "resist": {},
+  "weakness": {
+    "dark": 0.3
+  }
+}

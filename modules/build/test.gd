@@ -15,6 +15,7 @@ func _run() -> void:
 	_test_tower()
 	_test_spike()
 	_test_perk_sampling()
+	_test_durability()
 
 
 func _test_place() -> void:
@@ -234,3 +235,20 @@ func _test_perk_sampling() -> void:
 	check(not after_ids.has(chosen), "已选词条不会被再次抽到")
 	var mods: Dictionary = build.call("stat_modifiers", "arrow_tower")
 	check(not mods.is_empty(), "词条效果可被查询（stat_modifiers）")
+
+
+func _test_durability() -> void:
+	print("=== 建造：B-17 建筑耐久 ===")
+	var game := _make_build_game()
+	var build: Object = game.call("service", Services.BUILD)
+	var id := str(build.call("place", "arrow_tower", Vector3(4, 0, 0), 1, false))
+	check(not id.is_empty(), "放下一座箭塔")
+	check(is_equal_approx(float(build.call("durability_of", id)), 100.0), "默认耐久 100")
+	check(bool(build.call("damage_building", id, 30.0, "charger")), "扣耐久成功")
+	check(is_equal_approx(float(build.call("durability_of", id)), 70.0), "耐久剩 70")
+	# 通过事件扣血（冲墙诡/地龙走这条）
+	bus().call("emit", Events.BUILDING_DAMAGED, {"id": id, "amount": 20.0, "source": "m1"})
+	check(is_equal_approx(float(build.call("durability_of", id)), 50.0), "事件扣耐久剩 50")
+	bus().call("emit", Events.BUILDING_DAMAGED, {"id": id, "amount": 999.0, "source": "m2"})
+	check(is_equal_approx(float(build.call("durability_of", id)), 0.0), "耐久归零建筑被拆")
+	check(str(build.call("def_of", id)).is_empty(), "拆掉后查不到建筑")

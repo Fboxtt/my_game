@@ -1,0 +1,26 @@
+{
+  "id": "one_eye_charm",
+  "name": "独眼分身",
+  "assetId": "monster_one_eye_king",
+  "hp": 300,
+  "speed": 1.8,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 20,
+  "attack": 10,
+  "tier": 3,
+  "minDay": 20,
+  "tags": [
+    "boss"
+  ],
+  "size": [
+    1.8,
+    2.4,
+    1.8
+  ],
+  "element": "dark",
+  "resist": {},
+  "weakness": {
+    "light": 0.2
+  }
+}

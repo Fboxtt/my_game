@@ -1,0 +1,34 @@
+{
+  "id": "sky_cover",
+  "name": "遮天诡",
+  "assetId": "monster_sky_cover",
+  "hp": 900,
+  "speed": 0.8,
+  "flying": true,
+  "altitude": 6.0,
+  "guishi": 80,
+  "attack": 15,
+  "tier": 5,
+  "minDay": 24,
+  "tags": [
+    "flying",
+    "boss",
+    "vision_block"
+  ],
+  "size": [
+    8.0,
+    4.0,
+    8.0
+  ],
+  "visionBlock": {
+    "radius": 14.0,
+    "mul": 0.35
+  },
+  "element": "dark",
+  "resist": {
+    "physical": 0.6
+  },
+  "weakness": {
+    "light": 0.5
+  }
+}

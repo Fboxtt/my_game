@@ -23,6 +23,10 @@ func _run() -> void:
 	_test_no_suppression_attack()
 	_test_suppressed_fire_drain()
 	_test_suppressed_move_speed()
+	_test_wp02_catalog()
+	_test_wp02_tags_and_attrs()
+	_test_wp02_element_damage()
+	_test_wp02_dual_form_and_activity()
 
 
 ## 造一个带假诡火（半径 5、中心在原点）和假经济的 Game。
@@ -548,3 +552,75 @@ func _test_suppressed_move_speed() -> void:
 	var p: Vector3 = monsters.call("pos_of", id)
 	check(is_equal_approx(p.x, 4.5 - 2.2 * 0.8 * 0.1),
 		"被光压制时移速 ×0.8（实际 x=%.3f）" % p.x)
+
+
+func _test_wp02_catalog() -> void:
+	print("=== 诡物 WP-02：17 种怪全部可生成 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var kinds: Array[String] = [
+		"monkey_ghost", "flesh_worm", "fake_person_ghost", "ghost_king",
+		"back_ghost", "day_ghost", "wall_charger", "mourner", "lantern_wisp",
+		"spit", "thorn", "yin_yang", "giant_turtle", "octopus_king",
+		"one_eye_king", "sky_cover", "earth_dragon",
+	]
+	for k: String in kinds:
+		var id := str(monsters.call("spawn", k, Vector3(20, 0, 20)))
+		check(not id.is_empty(), "生成 %s" % k)
+	check(int(monsters.call("count")) == kinds.size(), "共 %d 种怪" % kinds.size())
+	var hp := float(monsters.call("hp_of", (monsters.call("ids") as Array)[14]))
+	check(hp > 0.0, "独眼诡王有生命值")
+
+
+func _test_wp02_tags_and_attrs() -> void:
+	print("=== 诡物 WP-02：标签与 tierBase 属性 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	# 旧怪没有 tags，行为不变
+	var old_id := str(monsters.call("spawn", "monkey_ghost", Vector3(20, 0, 20)))
+	check(not bool(monsters.call("has_tag", old_id, "charger")), "旧怪没有行为标签")
+	check(is_equal_approx(float(monsters.call("hp_of", old_id)), 20.0), "旧怪 HP 仍为 20")
+	# 新怪标签生效
+	var charger := str(monsters.call("spawn", "wall_charger", Vector3(20, 0, 20)))
+	check(bool(monsters.call("has_tag", charger, "charger")), "冲墙诡有 charger 标签")
+	check(not bool(monsters.call("has_tag", charger, "ranged")), "冲墙诡没有 ranged 标签")
+	check(str(monsters.call("element_of", charger)) == "earth", "冲墙诡是土元素")
+	check(is_equal_approx(float(monsters.call("hp_of", charger)), 90.0), "冲墙诡 HP 90")
+
+
+func _test_wp02_element_damage() -> void:
+	print("=== 诡物 WP-02：元素伤害与护甲 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	# 巨鳖 armored：灼烧伤害减半
+	var turtle := str(monsters.call("spawn", "giant_turtle", Vector3(20, 0, 20)))
+	var before := float(monsters.call("hp_of", turtle))
+	monsters.call("damage_with", turtle, 20.0, "fire")
+	check(is_equal_approx(float(monsters.call("hp_of", turtle)), before - 10.0),
+		"巨鳖灼烧伤害减半（%.1f）" % float(monsters.call("hp_of", turtle)))
+	# 普通物理伤害不减
+	monsters.call("damage_with", turtle, 20.0, "physical")
+	check(is_equal_approx(float(monsters.call("hp_of", turtle)), before - 30.0),
+		"巨鳖物理伤害不减半")
+
+
+func _test_wp02_dual_form_and_activity() -> void:
+	print("=== 诡物 WP-02：双形态与活动周期 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var yy := str(monsters.call("spawn", "yin_yang", Vector3(20, 0, 20)))
+	check(str(monsters.call("phase_of", yy)) == "black", "阴阳诡起始黑形态")
+	# 黑形态只吃物理，不吃灼烧
+	var hp0 := float(monsters.call("hp_of", yy))
+	monsters.call("damage_with", yy, 10.0, "fire")
+	check(is_equal_approx(float(monsters.call("hp_of", yy)), hp0), "黑形态免疫灼烧")
+	monsters.call("damage_with", yy, 10.0, "physical")
+	check(is_equal_approx(float(monsters.call("hp_of", yy)), hp0 - 10.0), "黑形态吃物理")
+	# 6 秒后切白形态
+	for i: int in range(61):
+		game.call("step", 0.1)
+	check(str(monsters.call("phase_of", yy)) == "white", "6 秒后切白形态")
+	# 白日鬼只在白天活动
+	var day := str(monsters.call("spawn", "day_ghost", Vector3(20, 0, 20)))
+	check(bool(monsters.call("activity_ok", day, "day")), "白日鬼白天可活动")
+	check(not bool(monsters.call("activity_ok", day, "night")), "白日鬼夜里不活动")

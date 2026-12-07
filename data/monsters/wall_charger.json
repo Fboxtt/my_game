@@ -1,0 +1,35 @@
+{
+  "id": "wall_charger",
+  "name": "冲墙诡",
+  "assetId": "monster_wall_charger",
+  "hp": 90,
+  "speed": 3.0,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 6,
+  "attack": 6,
+  "tier": 3,
+  "minDay": 6,
+  "tags": [
+    "charger",
+    "armored"
+  ],
+  "size": [
+    1.8,
+    2.6,
+    1.8
+  ],
+  "charge": {
+    "windup": 1.2,
+    "damage": 40,
+    "cooldown": 4.0,
+    "speedMul": 2.5
+  },
+  "element": "earth",
+  "resist": {
+    "physical": 0.5
+  },
+  "weakness": {
+    "fire": 0.2
+  }
+}

@@ -3,7 +3,7 @@
   "name": "建造与防线",
   "entry": "build.gd",
   "order": 15,
-  "contract": "1.3",
+  "contract": "1.13",
   "provides": ["build"],
   "requires": ["economy", "monsters", "defense"],
   "emits": [
@@ -14,7 +14,7 @@
     "perk.offered",
     "perk.chosen"
   ],
-  "subscribes": [],
+  "subscribes": ["building.damaged"],
   "data": [
     "data/config/build.json",
     "data/config/perks.json",

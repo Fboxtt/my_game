@@ -1,0 +1,31 @@
+{
+  "id": "spit",
+  "name": "吐息诡",
+  "assetId": "monster_spit",
+  "hp": 40,
+  "speed": 2.2,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 4,
+  "attack": 5,
+  "tier": 2,
+  "minDay": 7,
+  "tags": [
+    "ranged"
+  ],
+  "size": [
+    1.4,
+    2.0,
+    1.4
+  ],
+  "ranged": {
+    "range": 8.0,
+    "damage": 5,
+    "cooldown": 2.0
+  },
+  "element": "water",
+  "resist": {},
+  "weakness": {
+    "fire": 0.25
+  }
+}

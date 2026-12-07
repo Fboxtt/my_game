@@ -6,7 +6,7 @@ extends Module
 ##   place / place_with_id / can_place / upgrade / upgrade_cost / remove
 ##   ids / def_of / pos_of / level_of
 ##   roll_perks / pending_perks / choose_perk / active_perks / stat_modifiers
-##   ammo_of / refuel
+##   ammo_of / refuel / durability_of / damage_building
 ##
 ## 规则：
 ##   - 放置要校验地图边界、格子可通行、不与已有建筑重叠；失败不扣钱不发事件。
@@ -36,6 +36,7 @@ func _init() -> void:
 func setup(game: Object) -> void:
 	super.setup(game)
 	game.register_service(Services.BUILD, self)
+	game.bus().call("on", Events.BUILDING_DAMAGED, _on_building_damaged)
 	_cfg = game.data().call("cfg", "build")
 	_perk_cfg = game.data().call("cfg", "perks")
 	var map_id := str(_cfg.get("mapId", ""))
@@ -259,6 +260,34 @@ func roll_perks(def_id: String, count: int) -> Array[Dictionary]:
 
 
 ## 拆除建筑。不退款；fire 模块订阅 building.removed 后清掉对应诡火。
+## 建筑当前耐久（不存在返回 0）。
+func durability_of(building_id: String) -> float:
+	if not buildings.has(building_id):
+		return 0.0
+	return float((buildings[building_id] as Dictionary).get("durability", 0.0))
+
+
+## 建筑受击：扣耐久，归零则拆除。返回是否真的扣到血。
+func damage_building(building_id: String, amount: float, _source: String = "") -> bool:
+	if not buildings.has(building_id) or amount <= 0.0:
+		return false
+	var b: Dictionary = buildings[building_id]
+	var left := float(b.get("durability", 0.0)) - amount
+	if left <= 0.0:
+		remove(building_id)
+	else:
+		b["durability"] = left
+	return true
+
+
+func _on_building_damaged(payload: Dictionary) -> void:
+	damage_building(
+		str(payload.get("id", "")),
+		float(payload.get("amount", 0.0)),
+		str(payload.get("source", ""))
+	)
+
+
 func remove(building_id: String) -> bool:
 	if not buildings.has(building_id):
 		return false
@@ -308,6 +337,11 @@ func _place_as(id: String, def_id: String, pos: Vector3, level: int, charge: boo
 		if eco == null or not bool(eco.call("spend", cost)):
 			return false
 	buildings[id] = {"defId": def_id, "pos": pos, "level": level}
+	# B-17 建筑耐久：从建筑定义读 durability，缺省按配置默认。旧建筑定义不变也能跑。
+	var def: Dictionary = game.data().call("building", def_id)
+	var durability := float(def.get("durability", _cfg.get("defaultDurability", 100.0)))
+	buildings[id]["durability"] = durability
+	buildings[id]["maxDurability"] = durability
 	if def_id == "arrow_tower":
 		buildings[id]["ammo"] = _full_ammo()
 	game.bus().call("emit", Events.BUILDING_PLACED, {
