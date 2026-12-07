@@ -90,7 +90,17 @@
           "idle"
         ],
         "proxy": "cone",
-        "color": "#ffb347"
+        "color": "#ffb347",
+        "parts": [
+          {
+            "node": "flame",
+            "kind": "flame"
+          },
+          {
+            "node": "ring",
+            "kind": "pulse"
+          }
+        ]
       }
     },
     "building_farm": {
@@ -137,7 +147,18 @@
           "attack"
         ],
         "proxy": "cylinder",
-        "color": "#7a6a55"
+        "color": "#7a6a55",
+        "parts": [
+          {
+            "node": "turret",
+            "kind": "turret",
+            "axis": "y"
+          },
+          {
+            "node": "barrel",
+            "kind": "barrel"
+          }
+        ]
       }
     },
     "monster_monkey_ghost": {
@@ -236,7 +257,10 @@
         "facing": "+x",
         "scale": 1,
         "anims": [
+          "build",
           "idle",
+          "pickup",
+          "throw",
           "walk"
         ],
         "proxy": "capsule",
@@ -267,7 +291,18 @@
           "attack",
           "idle"
         ],
-        "color": "#000000"
+        "color": "#000000",
+        "parts": [
+          {
+            "node": "turret",
+            "kind": "turret",
+            "axis": "y"
+          },
+          {
+            "node": "barrel",
+            "kind": "barrel"
+          }
+        ]
       },
       "tris": 1800,
       "source": "batch1"
@@ -292,7 +327,17 @@
         "anims": [
           "idle"
         ],
-        "color": "#000000"
+        "color": "#000000",
+        "parts": [
+          {
+            "node": "flame",
+            "kind": "flame"
+          },
+          {
+            "node": "ring",
+            "kind": "pulse"
+          }
+        ]
       },
       "tris": 614,
       "source": "batch1"
@@ -379,8 +424,17 @@
           1.8
         ],
         "proxy": "cylinder",
-        "anims": [],
-        "color": "#000000"
+        "anims": [
+          "idle",
+          "pulse"
+        ],
+        "color": "#000000",
+        "parts": [
+          {
+            "node": "core",
+            "kind": "pulse"
+          }
+        ]
       },
       "tris": 164,
       "source": "batch2"
@@ -402,8 +456,22 @@
           1.9
         ],
         "proxy": "box",
-        "anims": [],
-        "color": "#000000"
+        "anims": [
+          "attack",
+          "idle"
+        ],
+        "color": "#000000",
+        "parts": [
+          {
+            "node": "turret",
+            "kind": "turret",
+            "axis": "y"
+          },
+          {
+            "node": "barrel",
+            "kind": "barrel"
+          }
+        ]
       },
       "tris": 336,
       "source": "batch2"
@@ -425,8 +493,22 @@
           1.45
         ],
         "proxy": "cylinder",
-        "anims": [],
-        "color": "#000000"
+        "anims": [
+          "attack",
+          "idle"
+        ],
+        "color": "#000000",
+        "parts": [
+          {
+            "node": "turret",
+            "kind": "turret",
+            "axis": "y"
+          },
+          {
+            "node": "barrel",
+            "kind": "barrel"
+          }
+        ]
       },
       "tris": 708,
       "source": "batch2"
@@ -448,8 +530,22 @@
           1.6
         ],
         "proxy": "cylinder",
-        "anims": [],
-        "color": "#000000"
+        "anims": [
+          "attack",
+          "idle"
+        ],
+        "color": "#000000",
+        "parts": [
+          {
+            "node": "turret",
+            "kind": "turret",
+            "axis": "y"
+          },
+          {
+            "node": "barrel",
+            "kind": "barrel"
+          }
+        ]
       },
       "tris": 152,
       "source": "batch2"
@@ -540,8 +636,17 @@
           2.4
         ],
         "proxy": "cylinder",
-        "anims": [],
-        "color": "#000000"
+        "anims": [
+          "idle"
+        ],
+        "color": "#000000",
+        "parts": [
+          {
+            "node": "eye",
+            "kind": "turret",
+            "axis": "y"
+          }
+        ]
       },
       "tris": 136,
       "source": "batch2"
@@ -610,7 +715,17 @@
         ],
         "proxy": "cylinder",
         "anims": [],
-        "color": "#010101"
+        "color": "#010101",
+        "parts": [
+          {
+            "node": "flame",
+            "kind": "flame"
+          },
+          {
+            "node": "ring",
+            "kind": "pulse"
+          }
+        ]
       },
       "tris": 812,
       "source": "batch2"
@@ -724,8 +839,17 @@
           1.4
         ],
         "proxy": "cylinder",
-        "anims": [],
-        "color": "#000000"
+        "anims": [
+          "idle",
+          "pulse"
+        ],
+        "color": "#000000",
+        "parts": [
+          {
+            "node": "core",
+            "kind": "pulse"
+          }
+        ]
       },
       "tris": 292,
       "source": "batch2"
@@ -770,8 +894,17 @@
           1.8
         ],
         "proxy": "cylinder",
-        "anims": [],
-        "color": "#080301"
+        "anims": [
+          "idle",
+          "pulse"
+        ],
+        "color": "#080301",
+        "parts": [
+          {
+            "node": "core",
+            "kind": "pulse"
+          }
+        ]
       },
       "tris": 352,
       "source": "batch2"
@@ -885,8 +1018,17 @@
           0.5
         ],
         "proxy": "box",
-        "anims": [],
-        "color": "#010100"
+        "anims": [
+          "idle",
+          "open"
+        ],
+        "color": "#010100",
+        "parts": [
+          {
+            "node": "gate",
+            "kind": "gate"
+          }
+        ]
       },
       "tris": 176,
       "source": "batch2"
@@ -954,8 +1096,17 @@
           0.5
         ],
         "proxy": "box",
-        "anims": [],
-        "color": "#010100"
+        "anims": [
+          "idle",
+          "open"
+        ],
+        "color": "#010100",
+        "parts": [
+          {
+            "node": "gate",
+            "kind": "gate"
+          }
+        ]
       },
       "tris": 176,
       "source": "batch2"
@@ -1000,8 +1151,18 @@
           2.8
         ],
         "proxy": "cylinder",
-        "anims": [],
-        "color": "#000000"
+        "anims": [
+          "idle"
+        ],
+        "color": "#000000",
+        "parts": [
+          {
+            "node": "blade",
+            "kind": "blade",
+            "axis": "z",
+            "speed": 1.2
+          }
+        ]
       },
       "tris": 292,
       "source": "batch2"

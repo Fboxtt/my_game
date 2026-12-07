@@ -66,6 +66,7 @@ run_step "生成GLB加载" "res://tools/check_gen_models.gd"
 run_step "文档一致性" "res://tools/check_docs.gd"
 run_step "数值回归基线" "res://tools/baseline.gd"
 run_step "核心层" "res://tests/core_test.gd"
+run_step "表现层动画" "res://tests/anim_view_test.gd"
 run_step "所有权与提交规范" "res://tools/guard.gd"
 
 # 模块自测：自动发现 modules/*/test.gd。

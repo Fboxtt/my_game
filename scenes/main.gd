@@ -34,6 +34,8 @@ var actors: ActorView
 var audio_view: AudioView
 ## 画质表现层：把 quality 档位参数应用到 Viewport / 阴影 / 光源
 var quality_view: QualityView
+## 建筑动画表现层：驱动弩机转向/炮管后坐/城门开合/叶片旋转/火苗跳动（WP-13）
+var building_anim: AnimView = AnimView.new()
 var fire_nodes: Dictionary = {}  # 诡火 id -> { "light": OmniLight3D, "ring": MeshInstance3D }
 var building_nodes: Dictionary = {}  # 建筑 id -> Node3D
 var fire_id: String = "fire_main"
@@ -278,6 +280,20 @@ func _process(delta: float) -> void:
 		game.call("service", Services.PLAYER),
 		delta
 	)
+	# 建筑动画（AN-09/AN-11）：驱动弩机/炮管/城门/叶片/火苗
+	# 诡火燃料比驱动的抖动加剧通过 actors 的上下文传给玩家节点旁诡火；
+	# 建筑火苗用主火燃料比近似（多火场景取最低比，制造紧迫感）。
+	var fuel_ratio := 1.0
+	var alarm := false
+	var fire_svc: Object = game.call("service", Services.FIRE)
+	if fire_svc != null and not str(fire_id).is_empty():
+		var fuel := float(fire_svc.call("fuel_of", fire_id))
+		var cap := float(fire_svc.call("capacity_of", fire_id))
+		if cap > 0.0:
+			fuel_ratio = clampf(fuel / cap, 0.0, 1.0)
+		alarm = fuel_ratio < 0.2
+	building_anim.tick(delta, {"fire_fuel_ratio": fuel_ratio, "fire_alarm": alarm})
+	actors.set_fire_ctx(fuel_ratio, alarm)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -461,6 +477,11 @@ func _on_building_placed(payload: Dictionary) -> void:
 	node.position = pos
 	add_child(node)
 	building_nodes[id] = node
+	# 建筑运动部件驱动（AN-09）：只有声明了 parts 的资产才会真正建驱动节点
+	building_anim.attach(node, asset_id)
+	# AN-12：玩家建造动作（初始火放置时 actors 尚未创建，需保护）
+	if actors != null and bool(payload.get("byPlayer", false)):
+		actors.play_player_action("build")
 
 	if def_id == "fire":
 		var light := SceneBuilder.create_fire_light(Color(1.0, 0.7, 0.28))
@@ -493,6 +514,7 @@ func _on_building_removed(payload: Dictionary) -> void:
 	if building_nodes.has(id):
 		var node: Variant = building_nodes[id]
 		building_nodes.erase(id)
+		building_anim.detach(node as Node3D)
 		if node != null and is_instance_valid(node):
 			(node as Node).queue_free()
 	if fire_nodes.has(id):
@@ -590,6 +612,7 @@ func _restart_game() -> void:
 
 
 func _clear_presentation() -> void:
+	building_anim.clear()
 	for id: String in building_nodes.keys():
 		var node: Variant = building_nodes[id]
 		if node != null and is_instance_valid(node):
@@ -658,6 +681,9 @@ func _on_fire_repaired(_payload: Dictionary) -> void:
 
 
 func _on_trap_thrown(payload: Dictionary) -> void:
+	# AN-12/AN-16：抛夹时玩家挥臂动作，音效由 audio 模块订阅 TRAP_THROWN 自动播
+	if actors != null:
+		actors.play_player_action("throw")
 	var to: Vector3 = payload.get("to", Vector3.ZERO)
 	var node := ProxyFactory.create("monster_monkey_ghost")
 	node.name = "TrapPrey"
@@ -1171,9 +1197,17 @@ func _refresh_quality_button() -> void:
 func _on_quality_changed(_payload: Dictionary) -> void:
 	# 自动降档后同步下拉显示；手动切换时值已一致，这里幂等
 	var q: Object = game.call("service", Services.QUALITY)
-	if q == null or _quality_option == null:
+	if q == null:
 		return
-	var idx: int = _quality_levels.find(str(q.call("level")))
+	# AN-07：动画 LOD 降频随画质档位。低档相位降频，极致档全速。
+	var lv := str(q.call("level"))
+	var div := {"low": 3, "medium": 1, "high": 0, "ultra": 0}.get(lv, 0) as int
+	if actors != null:
+		actors.anim.set_lod_div(div)
+	building_anim.set_lod_div(div)
+	if _quality_option == null:
+		return
+	var idx: int = _quality_levels.find(lv)
 	if idx >= 0 and _quality_option.selected != idx:
 		_quality_option.selected = idx
 	_refresh_quality_button()

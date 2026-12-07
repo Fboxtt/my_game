@@ -10,10 +10,22 @@ extends Node3D
 
 ## 诡物节点：id -> Node3D
 var _monsters: Dictionary = {}
+## 正在播死亡动画的节点：id -> 已播秒数（AN-15）
+var _dying: Dictionary = {}
+## 诡物 id -> kind（AN-13 冲墙诡 windup 用）
+var _kinds: Dictionary = {}
+## 诡物 id -> 上一帧逻辑状态（检测 attack 边沿）
+var _prev_states: Dictionary = {}
+## 死亡动画时长（秒）
+const DIE_TIME := 0.6
 ## 玩家节点
 var _player: Node3D = null
 ## 数据加载器（查诡物的 assetId 用）
 var _data: Node = null
+## 程序化动画表现层（WP-13）。逻辑状态 -> 姿态，本层不写回数据。
+var anim: AnimView = AnimView.new()
+## 动画上下文（诡火燃料比等，影响火苗抖动）。
+var _fire_ctx: Dictionary = {}
 
 
 ## 注入数据加载器。
@@ -29,6 +41,7 @@ func setup_player(asset_id: String, pos: Vector3) -> void:
 	_player.name = "Player"
 	_player.position = pos
 	add_child(_player)
+	anim.attach(_player, asset_id)
 
 
 ## 玩家节点当前位置（表现用）。
@@ -50,11 +63,23 @@ func on_monster_spawned(payload: Dictionary) -> void:
 	var pos: Vector3 = payload.get("pos", Vector3.ZERO)
 	node.position = pos
 	add_child(node)
+	anim.attach(node, asset_id)
+	# AN-14：伪人鬼/诡王现形动画（伪装外观 -> 诡物外观）
+	if kind == "fake_person_ghost" or kind == "ghost_king":
+		anim.trigger_once(node, "reveal", 1.0)
 	_monsters[id] = node
+	_kinds[id] = kind
+	_prev_states[id] = ""
 
 
 func on_monster_killed(payload: Dictionary) -> void:
-	_free_monster(str(payload.get("id", "")))
+	# AN-15：死亡动画播完再移除节点。die 姿态约 0.5 秒播完。
+	var id := str(payload.get("id", ""))
+	if not _monsters.has(id):
+		return
+	var node: Node3D = _monsters[id]
+	anim.set_state(node, "die")
+	_dying[id] = 0.0
 
 
 func on_monster_removed(payload: Dictionary) -> void:
@@ -65,6 +90,10 @@ func on_monster_removed(payload: Dictionary) -> void:
 func clear() -> void:
 	for id: String in _monsters.keys():
 		_free_monster(id)
+	_dying.clear()
+	_kinds.clear()
+	_prev_states.clear()
+	anim.clear()
 	if _player != null and is_instance_valid(_player):
 		(_player as Node).queue_free()
 	_player = null
@@ -76,15 +105,69 @@ func sync(monsters_service: Object, player_service: Object, delta: float) -> voi
 	var k := 1.0 - exp(-12.0 * delta)
 	if player_service != null and _player != null:
 		var p: Vector3 = player_service.call("position")
+		var delta_pos: Vector3 = p - _player.position
 		_player.position = _player.position.lerp(p, k)
+		# 玩家动作：移动中 walk，静止 idle（throw/pickup/build 由主场景事件临时触发）
+		var pstate := "walk" if bool(player_service.call("is_moving")) else "idle"
+		anim.set_state(_player, pstate)
+		if delta_pos.length_squared() > 0.0001:
+			anim.face_vec(_player, delta_pos)
 	if monsters_service == null:
+		anim.tick(delta, _fire_ctx)
 		return
 	for id: String in _monsters.keys():
 		var node: Node3D = _monsters[id]
 		if not is_instance_valid(node):
 			continue
+		# AN-15：播死亡动画的节点不再跟随逻辑状态，等动画播完再移除
+		if _dying.has(id):
+			_dying[id] = float(_dying[id]) + delta
+			if float(_dying[id]) >= DIE_TIME:
+				_dying.erase(id)
+				_free_monster(id)
+			continue
 		var target: Vector3 = monsters_service.call("pos_of", id)
+		var delta_pos: Vector3 = target - node.position
 		node.position = node.position.lerp(target, k)
+		# 逻辑状态 -> 动画状态（AN-02/AN-13）
+		# 逻辑层只有 walk/attack/chase/hit/repelled/lured，映射到表现层动作。
+		var logic := str(monsters_service.call("state_of", id))
+		var st := _map_state(logic)
+		# AN-13：冲墙诡蓄力——attack 上升沿先播 0.3 秒 windup 给玩家预判
+		if str(_kinds.get(id, "")) == "wall_charger" and logic == "attack" \
+				and str(_prev_states.get(id, "")) != "attack":
+			anim.trigger_once(node, "windup", 0.3)
+		_prev_states[id] = logic
+		anim.set_state(node, st)
+		if delta_pos.length_squared() > 0.0001:
+			anim.face_vec(node, delta_pos)
+	anim.tick(delta, _fire_ctx)
+
+
+## 逻辑状态 -> 表现层动作（AN-02/AN-13）。
+## 逻辑层：walk/attack/chase/hit/repelled/lured；
+## 被驱赶（repelled）时诡物在挣扎，用 drag 姿态表现猴头鬼被夹住的桥段。
+func _map_state(logic: String) -> String:
+	match logic:
+		"walk", "chase", "lured":
+			return "walk"
+		"attack", "hit":
+			return "attack"
+		"repelled":
+			return "drag"
+		_:
+			return "idle"
+
+
+## 供主场景在事件里触发玩家临时动作（throw/pickup/build）。
+func play_player_action(action: String) -> void:
+	if _player != null:
+		anim.set_state(_player, action)
+
+
+## 当前诡火燃料比（表现层用于抖动加剧，AN-11）。
+func set_fire_ctx(ratio: float, alarm: bool) -> void:
+	_fire_ctx = {"fire_fuel_ratio": ratio, "fire_alarm": alarm}
 
 
 ## 当前渲染中的诡物节点数（表现自检用）。
@@ -97,5 +180,9 @@ func _free_monster(id: String) -> void:
 		return
 	var node: Variant = _monsters[id]
 	_monsters.erase(id)
+	_dying.erase(id)
+	_kinds.erase(id)
+	_prev_states.erase(id)
+	anim.detach(node as Node3D)
 	if node != null and is_instance_valid(node):
 		(node as Node).queue_free()

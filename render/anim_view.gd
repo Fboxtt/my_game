@@ -1,0 +1,382 @@
+class_name AnimView
+extends RefCounted
+## 程序化动画表现层（WP-13 / TASKBOARD_R2 第 2 节）。
+##
+## 设计原则（MOTION_AND_INTERACTION.md 1.3）：
+##   - 逻辑模块只决定「现在是什么状态」，不碰动画
+##   - 本层读状态，程序化驱动节点的位移/旋转/缩放与运动部件
+##   - 缺动作静默跳过，绝不 push_error——资产缺动作是常态，不能崩
+##
+## 为什么不用 AnimationPlayer：仓库 GLB 都是程序化低面模型（单 mesh / 无骨骼 / 无动画轨），
+## manifest 的 spec.anims 只是「语义声明」。所以这里用时间函数直接算姿态，
+## 这样不依赖美术、能在 headless 下测试、且远处单位能降频省性能。
+
+## 过渡混合时长（秒）。walk -> attack 不瞬切。
+const BLEND_TIME := 0.15
+## 朝向插值系数（每秒），避免瞬转。
+const TURN_RATE := 10.0
+## 循环动画相位总是归一到 [0,1)。
+const TAU := 6.28318530718
+
+## 控制器：node -> { node, asset_id, anims, parts, state, prev, blend, t, phase,
+##                   facing, target_facing, lod, alive, die_t, part_nodes, ... }
+var _actors: Dictionary = {}
+## LOD 降频：远处单位只每 N 帧更新相位。0 = 全速。
+var _lod_div: int = 1
+## 全局时间（秒），驱动所有周期动画。
+var _time: float = 0.0
+## 统计：跳过的缺动作次数（自检用）。
+var _skipped: int = 0
+
+## 合法状态集合。未知状态一律映射到 idle。
+const STATES: Array[String] = ["idle", "walk", "attack", "die", "fly", "drag",
+	"windup", "throw", "pickup", "build", "open", "reveal"]
+
+
+func _init() -> void:
+	pass
+
+
+## 挂载一个节点的动画控制器。asset_id 决定有哪些动作/部件。
+func attach(node: Node3D, asset_id: String) -> void:
+	if node == null:
+		return
+	var spec: Dictionary = ProxyFactory.spec_of(asset_id)
+	var anims: Array = spec.get("anims", [])
+	var parts: Array = spec.get("parts", [])
+	_actors[node] = {
+		"node": node,
+		"asset_id": asset_id,
+		"anims": anims.duplicate(),
+		"parts": parts.duplicate(),
+		"state": "idle",
+		"prev": "idle",
+		"blend": 1.0,
+		"t": 0.0,
+		"phase": 0.0,
+		"lod_phase": 0.0,
+		"facing": 0.0,
+		"target_facing": 0.0,
+		"part_nodes": {},
+		"attack_fired": false,
+		"die_t": 0.0,
+		"once_state": "",
+		"once_left": 0.0,
+		"normal_state": "idle",
+		"scale": node.scale,
+		"base_y": node.position.y,
+	}
+	# 为声明的部件创建驱动节点（GLB 无同名节点，表现层自建）。
+	var holder := Node3D.new()
+	holder.name = "AnimParts"
+	node.add_child(holder)
+	for p: Variant in parts:
+		var part: Dictionary = p if p is Dictionary else {}
+		var node_name := str(part.get("node", ""))
+		if node_name.is_empty():
+			continue
+		var part_node := Node3D.new()
+		part_node.name = "Part_" + node_name
+		holder.add_child(part_node)
+		(_actors[node]["part_nodes"] as Dictionary)[node_name] = part_node
+
+
+## 卸载控制器。
+func detach(node: Node3D) -> void:
+	_actors.erase(node)
+
+
+## 清空全部控制器（重开时用）。
+func clear() -> void:
+	_actors.clear()
+	_time = 0.0
+	_skipped = 0
+
+
+## 设置 LOD 降频档：0=全速，1=半速，2=1/3 速……
+func set_lod_div(div: int) -> void:
+	_lod_div = maxi(0, div)
+
+
+## 切换状态。相同状态幂等；缺失动作静默跳过（回落到 idle 姿态）。
+func set_state(node: Node3D, state: String) -> void:
+	if not _actors.has(node):
+		return
+	var c: Dictionary = _actors[node]
+	var next := state
+	if not STATES.has(next):
+		next = "idle"
+	# 一次性动作播放期间：只更新常态，不打断当前动作
+	if str(c["once_state"]) != "":
+		c["normal_state"] = next
+		return
+	c["normal_state"] = next
+	if str(c["state"]) == next:
+		return
+	# 目标动作不存在 → 静默跳过，维持 idle
+	var anims: Array = c["anims"]
+	if not anims.is_empty() and not anims.has(next) and next != "idle":
+		_skipped += 1
+		next = "idle"
+	c["prev"] = c["state"]
+	c["state"] = next
+	c["blend"] = 0.0
+	if next == "die":
+		c["die_t"] = 0.0
+	c["attack_fired"] = false
+
+
+## 临时触发一次性动作（AN-13 windup / AN-14 reveal / AN-12 throw）。
+## 播放 duration 秒后自动回落到当前常态状态。
+func trigger_once(node: Node3D, action: String, duration: float) -> void:
+	if not _actors.has(node):
+		return
+	var c: Dictionary = _actors[node]
+	c["once_state"] = action
+	c["once_left"] = duration
+	# 立即切入动作，但不改常态 state
+	c["prev"] = c["state"]
+	c["state"] = action
+	c["blend"] = 0.0
+	if action == "die":
+		c["die_t"] = 0.0
+	c["attack_fired"] = false
+
+
+## 设置目标朝向（弧度），用于按速度方向转身。
+func face(node: Node3D, angle: float) -> void:
+	if _actors.has(node):
+		_actors[node]["target_facing"] = angle
+
+
+## 按速度向量设置朝向（骨架静止面朝 +X，故用 atan2(z, x)）。
+func face_vec(node: Node3D, velocity: Vector3) -> void:
+	if velocity.length_squared() < 0.0004:
+		return
+	face(node, atan2(velocity.z, velocity.x))
+
+
+## 每帧推进所有动画。ctx 可含：
+##   { "fire_fuel_ratio": float, "fire_alarm": bool } —— 诡火燃料不足抖动加剧
+func tick(delta: float, ctx: Dictionary = {}) -> void:
+	_time += delta
+	var lod_step := _lod_div + 1
+	for node: Variant in _actors.keys():
+		var c: Dictionary = _actors[node]
+		var n := node as Node3D
+		if not is_instance_valid(n):
+			_actors.erase(node)
+			continue
+		# LOD 降频：远处单位相位更新变慢，但过渡/朝向仍按帧推进
+		var lod_count := int(c["lod_phase"]) + 1
+		c["lod_phase"] = lod_count
+		var advance := delta
+		if lod_count % lod_step != 0:
+			advance = 0.0
+		c["t"] = float(c["t"]) + advance
+		c["blend"] = mini(1.0, float(c["blend"]) + delta / BLEND_TIME)
+
+		# 一次性动作倒计时：播完回落到常态
+		if str(c["once_state"]) != "":
+			c["once_left"] = float(c["once_left"]) - delta
+			if float(c["once_left"]) <= 0.0:
+				c["once_state"] = ""
+				var back := str(c["normal_state"])
+				c["prev"] = c["state"]
+				c["state"] = back
+				c["blend"] = 0.0
+
+		var state := str(c["state"])
+		var phase := fmod(float(c["t"]) * _state_freq(state), 1.0)
+		if phase < 0.0:
+			phase += 1.0
+		c["phase"] = phase
+
+		# 姿态：当前状态 + 上一状态按 blend 混合
+		var pose := _pose(state, phase, c, ctx, n)
+		var prev := str(c["prev"])
+		if float(c["blend"]) < 1.0 and prev != state:
+			var prev_pose := _pose(prev, phase, c, ctx, n)
+			pose = _lerp_pose(prev_pose, pose, float(c["blend"]))
+		_apply_pose(n, c, pose, delta)
+
+		# 部件驱动
+		_drive_parts(c, phase, delta, ctx)
+
+
+## 状态对应的循环频率（Hz）。
+func _state_freq(state: String) -> float:
+	match state:
+		"walk": return 2.2
+		"fly": return 1.6
+		"run": return 3.0
+		"attack", "throw", "windup": return 3.0
+		"idle": return 0.8
+		_: return 1.0
+
+
+## 计算某状态的姿态。返回 { pos_off: Vector3, rot: Vector3, scale: Vector3 }。
+## rot 用欧拉角（弧度），叠加在节点基础 rotation 上。
+func _pose(state: String, phase: float, c: Dictionary, ctx: Dictionary, n: Node3D) -> Dictionary:
+	var wave := sin(phase * TAU)
+	var wave2 := cos(phase * TAU)
+	var p := Vector3.ZERO
+	var r := Vector3.ZERO
+	var s := Vector3.ONE
+	match state:
+		"idle":
+			# 呼吸：轻微上下 + 纵向缩放
+			p.y = wave * 0.02
+			s = Vector3(1.0 - wave * 0.012, 1.0 + wave * 0.02, 1.0 - wave * 0.012)
+		"walk":
+			# 起伏 + 左右摇摆 + 前后倾
+			p.y = absf(wave) * 0.06
+			r.z = wave * 0.10
+			r.x = wave2 * 0.04
+		"fly":
+			p.y = 0.10 + wave * 0.08
+			r.z = wave * 0.06
+			s = Vector3(1.0, 1.0 + wave * 0.03, 1.0)
+		"attack":
+			# 前冲 + 压制（沿 +X，骨架朝向）
+			p.x = maxf(0.0, wave) * 0.18
+			r.y = -wave * 0.12
+			s = Vector3(1.0 + maxf(0.0, wave) * 0.06, 1.0, 1.0)
+		"windup":
+			# 蓄力：后坐压低重心
+			p.x = -0.12 * (1.0 - phase)
+			p.y = -0.06 * (1.0 - phase)
+			s = Vector3(1.0 + (1.0 - phase) * 0.08, 1.0 - (1.0 - phase) * 0.10, 1.0 + (1.0 - phase) * 0.08)
+		"throw":
+			# 挥臂：上身扭转 + 前倾
+			r.y = -wave * 0.35
+			r.z = wave * 0.12
+		"pickup", "build":
+			# 弯腰
+			r.x = 0.35 * (1.0 - absf(wave))
+			p.y = -0.05 * (1.0 - absf(wave))
+		"drag":
+			# 被拖拽挣扎：横向抖动
+			p.z = wave * 0.05
+			r.z = wave * 0.22
+		"die":
+			# 倒下：绕 X 轴转 90 度 + 下沉
+			var die_t: float = mini(1.0, float(c["die_t"]))
+			r.x = die_t * 1.5
+			p.y = -die_t * 0.25
+			s = Vector3.ONE * (1.0 - die_t * 0.15)
+		"reveal":
+			# 现形：缩放脉冲 + 抖动
+			s = Vector3.ONE * (0.9 + 0.1 * absf(wave))
+			p.z = wave * 0.03
+		"open":
+			# 城门开合由部件驱动，本体不动
+			pass
+		_:
+			pass
+	return {"pos_off": p, "rot": r, "scale": s}
+
+
+func _lerp_pose(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	return {
+		"pos_off": (a["pos_off"] as Vector3).lerp(b["pos_off"], t),
+		"rot": (a["rot"] as Vector3).lerp(b["rot"], t),
+		"scale": (a["scale"] as Vector3).lerp(b["scale"], t),
+	}
+
+
+## 把姿态应用到节点。保留节点基础缩放/位置，只叠加动画偏移。
+func _apply_pose(n: Node3D, c: Dictionary, pose: Dictionary, delta: float) -> void:
+	var base_scale: Vector3 = c["scale"]
+	var base_y: float = float(c["base_y"])
+	var pos_off: Vector3 = pose["pos_off"]
+	var rot: Vector3 = pose["rot"]
+	var scl: Vector3 = pose["scale"]
+
+	# 位置：保留逻辑层写入的 x/z，只动 y（动画起伏）
+	var p := n.position
+	p.y = base_y + pos_off.y
+	# attack/throw 的 x/z 偏移作为表现层微位移（不改变逻辑位置）
+	if absf(pos_off.x) > 0.0001 or absf(pos_off.z) > 0.0001:
+		p.x += pos_off.x * delta * 8.0
+		p.z += pos_off.z * delta * 8.0
+	n.position = p
+
+	n.scale = Vector3(base_scale.x * scl.x, base_scale.y * scl.y, base_scale.z * scl.z)
+
+	# 朝向插值（+X 基准）
+	var target := float(c["target_facing"])
+	var facing := lerp_angle(float(c["facing"]), target, clampf(TURN_RATE * delta, 0.0, 1.0))
+	c["facing"] = facing
+	n.rotation = Vector3(rot.x, -facing + rot.y, rot.z)
+
+
+## 驱动运动部件。
+func _drive_parts(c: Dictionary, phase: float, delta: float, ctx: Dictionary) -> void:
+	var part_nodes: Dictionary = c["part_nodes"]
+	var parts: Array = c["parts"]
+	var state := str(c["state"])
+	for p: Variant in parts:
+		var part: Dictionary = p if p is Dictionary else {}
+		var node_name := str(part.get("node", ""))
+		if not part_nodes.has(node_name):
+			continue
+		var pn := part_nodes[node_name] as Node3D
+		if pn == null or not is_instance_valid(pn):
+			continue
+		var kind := str(part.get("kind", ""))
+		match kind:
+			"turret":
+				# 平滑转向：目标来自 face
+				var target := float(c["target_facing"])
+				pn.rotation.y = lerp_angle(pn.rotation.y, -target, clampf(6.0 * delta, 0.0, 1.0))
+			"barrel":
+				# 后坐：attack 时沿 -X 回弹
+				var recoil := 0.0
+				if state == "attack":
+					recoil = maxf(0.0, sin(phase * TAU)) * 0.25
+				pn.position.x = -recoil
+			"gate":
+				# 开合：open 状态抬起
+				var target_y := 0.0
+				if state == "open":
+					target_y = 1.2
+				pn.position.y = lerpf(pn.position.y, target_y, clampf(4.0 * delta, 0.0, 1.0))
+			"blade":
+				var speed := float(part.get("speed", 1.0))
+				pn.rotation.z += speed * delta
+			"flame":
+				var fuel := float(ctx.get("fire_fuel_ratio", 1.0))
+				var alarm := bool(ctx.get("fire_alarm", false))
+				# 燃料越少抖动越大
+				var jitter := (1.0 - clampf(fuel, 0.0, 1.0)) * 0.25
+				if alarm:
+					jitter += 0.08
+				pn.position.y = sin(_time * 9.0) * (0.05 + jitter)
+				pn.scale = Vector3(
+					1.0 + sin(_time * 13.0) * jitter,
+					1.0 + sin(_time * 11.0) * (0.12 + jitter),
+					1.0 + cos(_time * 7.0) * jitter
+				)
+			"pulse":
+				var pulse := 1.0 + sin(_time * 2.0) * 0.08
+				pn.scale = Vector3.ONE * pulse
+			_:
+				pass
+
+
+## 某节点当前状态（自检用）。
+func state_of(node: Node3D) -> String:
+	if _actors.has(node):
+		return str(_actors[node]["state"])
+	return ""
+
+
+## 缺动作被跳过的次数（自检用）。
+func skipped_count() -> int:
+	return _skipped
+
+
+## 当前挂载的控制器数（自检用）。
+func actor_count() -> int:
+	return _actors.size()
