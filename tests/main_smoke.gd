@@ -151,6 +151,19 @@ func _view_checks() -> void:
 	check(int(main.get("_resolution_index")) == 2, "切换分辨率后状态更新")
 	main.call("apply_resolution", 1)
 
+	# 音量滑条：四条总线都能调，并写回 audio 服务
+	var audio_svc: Object = game.call("service", Services.AUDIO)
+	check(audio_svc != null, "主场景装上了 audio 模块")
+	var av: Node = main.get("audio_view")
+	check(av != null, "音频表现层已创建")
+	for bus_name: String in ["BGM", "SFX", "UI", "Ambient"]:
+		var slider: HSlider = hud_label("vol_" + bus_name) as HSlider
+		check(slider != null, "HUD 有 %s 音量滑条" % bus_name)
+		if slider != null:
+			slider.value = 0.35
+			check(is_equal_approx(float(audio_svc.call("volume_of", bus_name)), 0.35),
+				"%s 滑条改值写回服务" % bus_name)
+
 	# 重启按钮：首次点击进入确认态，不立刻重开；超时自动复位
 	var restart_btn: Button = hud_label("btn_restart") as Button
 	check(restart_btn != null, "HUD 有重启游戏按钮")

@@ -30,6 +30,8 @@ var world_env: WorldEnvironment
 var _fog_base: float = 0.01
 var cam: Camera3D
 var actors: ActorView
+## 音频表现层：把 audio 模块的调用记录转成实际播放器
+var audio_view: AudioView
 var fire_nodes: Dictionary = {}  # 诡火 id -> { "light": OmniLight3D, "ring": MeshInstance3D }
 var building_nodes: Dictionary = {}  # 建筑 id -> Node3D
 var fire_id: String = "fire_main"
@@ -106,6 +108,13 @@ func _ready() -> void:
 
 	# 4. 构建场景（地形、光照、相机、角色与诡物）
 	_build_scene()
+
+	# 4b. 音频表现层：必须在模块装好之后建，才能取到 audio 服务
+	audio_view = AudioView.new()
+	audio_view.name = "AudioView"
+	add_child(audio_view)
+	audio_view.setup(game)
+	_load_saved_volumes()
 
 	# 5. HUD 与结算界面
 	_build_hud()
@@ -241,6 +250,8 @@ func _process(delta: float) -> void:
 		if btn != null:
 			btn.text = "重启游戏"
 	_update_lighting()
+	if audio_view != null:
+		audio_view.flush()
 	_refresh_hud()
 	_update_place_preview()
 	actors.sync(
@@ -914,6 +925,28 @@ func _build_hud() -> void:
 	hud["btn_zoom_in"] = zoom_in
 	hud["btn_zoom_out"] = zoom_out
 
+	# 音量滑条：四条总线可调，设置持久化到 user://audio.cfg
+	var audio: Object = game.call("service", Services.AUDIO)
+	if audio != null:
+		var vol_row := HBoxContainer.new()
+		vbox.add_child(vol_row)
+		for bus_name: String in audio.call("buses"):
+			if bus_name == "Master":
+				continue
+			var label := Label.new()
+			label.text = bus_name
+			label.custom_minimum_size = Vector2(42, 0)
+			vol_row.add_child(label)
+			var slider := HSlider.new()
+			slider.min_value = 0.0
+			slider.max_value = 1.0
+			slider.step = 0.05
+			slider.value = float(audio.call("volume_of", bus_name))
+			slider.custom_minimum_size = Vector2(70, 0)
+			slider.value_changed.connect(_on_volume_changed.bind(bus_name))
+			vol_row.add_child(slider)
+			hud["vol_" + bus_name] = slider
+
 	get_viewport().size_changed.connect(_layout_hud)
 	_layout_hud()
 	if not presets.is_empty() and DisplayServer.get_name() != "headless":
@@ -1005,6 +1038,32 @@ func _on_restart_game() -> void:
 
 func _on_resolution_selected(index: int) -> void:
 	apply_resolution(index)
+
+
+## 启动时读回上次保存的音量；没有存档时沿用 audio.json 默认。
+func _load_saved_volumes() -> void:
+	var audio: Object = game.call("service", Services.AUDIO)
+	if audio == null:
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load("user://audio.cfg") != OK:
+		return
+	for bus_name: String in audio.call("buses"):
+		if cfg.has_section_key("volume", bus_name):
+			audio.call("set_volume", bus_name, float(cfg.get_value("volume", bus_name, 1.0)))
+
+
+## 音量滑条：把值写回 audio 服务并持久化。
+func _on_volume_changed(value: float, bus_name: String) -> void:
+	var audio: Object = game.call("service", Services.AUDIO)
+	if audio == null:
+		return
+	audio.call("set_volume", bus_name, value)
+	var cfg := ConfigFile.new()
+	for name: String in audio.call("buses"):
+		cfg.set_value("volume", name, float(audio.call("volume_of", name)))
+	cfg.save("user://audio.cfg")
+	_set_hint("%s 音量 %d%%" % [bus_name, int(round(value * 100.0))])
 
 
 ## 运行时切换分辨率；全屏预设的 width/height 为 0。
