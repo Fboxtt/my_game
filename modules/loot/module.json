@@ -1,0 +1,12 @@
+{
+  "id": "loot",
+  "name": "异宝掉落与品级",
+  "entry": "loot.gd",
+  "order": 25,
+  "contract": "1.4",
+  "provides": ["loot"],
+  "requires": ["economy"],
+  "emits": ["loot.dropped"],
+  "subscribes": ["monster.killed"],
+  "data": ["data/config/loot.json"]
+}

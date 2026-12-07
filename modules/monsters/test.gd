@@ -11,6 +11,14 @@ func _run() -> void:
 	_test_clear_and_dawn()
 	_test_no_target()
 	_test_fire_choice()
+	_test_damage()
+	_test_attack_player()
+	_test_light_repel()
+	_test_pounce()
+	_test_explode_and_slime()
+	_test_explode_safe()
+	_test_breed()
+	_test_lure()
 
 
 ## 造一个带假诡火（半径 5、中心在原点）和假经济的 Game。
@@ -154,6 +162,136 @@ func _test_no_target() -> void:
 	check(str(monsters.call("state_of", id)) == "walk", "状态保持 walk")
 
 
+func _test_damage() -> void:
+	print("=== 诡物：受伤接口 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var eco: Object = game.call("service", Services.ECONOMY)
+	var killed: Array = []
+	var record := func(payload: Dictionary) -> void:
+		killed.append(str(payload.get("id", "")))
+	bus().call("on", Events.MONSTER_KILLED, record)
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(10, 0, 0)))
+
+	check(bool(monsters.call("damage", id, 5.0)), "damage 成功")
+	check(is_equal_approx(float(monsters.call("hp_of", id)), 15.0), "掉血 5")
+	check(killed.is_empty(), "没死不发击杀事件")
+	check(bool(monsters.call("damage", id, 20.0)), "致命伤害成功")
+	check(killed.size() == 1, "只发一次 monster.killed")
+	check(not bool(monsters.call("damage", id, 5.0)), "已死亡的对象再伤害返回 false")
+	check(killed.size() == 1, "重复伤害不重复发事件")
+	check(is_equal_approx(float(eco.call("get_guishi")), 11.0), "击杀诡石入账")
+
+
+func _test_attack_player() -> void:
+	print("=== 诡物：追击圈外玩家 ===")
+	var fire := FakeFire.new()
+	# 真实 1 级诡火亮度 1，刚好挡住 1 阶猴头鬼
+	fire.add_fire("f1", Vector3.ZERO, 5.0, true, 1.0)
+	var player := FakePlayer.new()
+	player.place(Vector3(10, 0, 0))
+	player.set_safe(false)
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(), "player": player,
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(14, 0, 0)))
+	game.call("step", 0.1)
+	check(str(monsters.call("state_of", id)) == "chase", "附近玩家在圈外 → chase")
+	check((monsters.call("pos_of", id) as Vector3).x < 14.0, "朝玩家移动")
+	for i: int in range(20):
+		game.call("step", 0.1)
+	check(str(monsters.call("state_of", id)) == "hit", "贴上玩家 → hit")
+	check(player.damage_calls > 0, "调用了 player.damage")
+	check(player.hp() < 20.0, "玩家掉血")
+
+	print("=== 诡物：玩家躲进光圈后改回趋光 ===")
+	var hp_before: float = player.hp()
+	player.place(Vector3(4, 0, 0))
+	player.set_safe(true)
+	game.call("step", 0.1)
+	check(str(monsters.call("state_of", id)) != "chase", "玩家在圈内不追")
+	check(str(monsters.call("state_of", id)) != "hit", "玩家在圈内不打")
+	check(is_equal_approx(player.hp(), hp_before), "圈内玩家不掉血")
+	var pos_now: Vector3 = monsters.call("pos_of", id)
+	check(pos_now.x > 1.0, "诡物仍在趋光路上，没停在圈外发呆")
+
+	print("=== 诡物：玩家死亡后不再攻击 ===")
+	player.set_safe(false)
+	# 贴到诡物身边（圈外）：这里没有亮光护着，诡物才打得到
+	player.place((monsters.call("pos_of", id) as Vector3) + Vector3(0.5, 0, 0))
+	player.set_hp(0.1)
+	game.call("step", 0.1)
+	check(player.is_dead(), "玩家死亡")
+	var calls := player.damage_calls
+	game.call("step", 0.1)
+	check(player.damage_calls == calls, "死后不再被攻击")
+	var st := str(monsters.call("state_of", id))
+	check(st != "hit" and st != "chase", "玩家死后不再追击/攻击（%s）" % st)
+
+
+func _test_light_repel() -> void:
+	print("=== 诡物：亮度挡住低级诡物 ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0, true, 1.0)
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(),
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(10, 0, 0)))
+	check(is_equal_approx(float(monsters.call("tier_of", id)), 1.0), "猴头鬼是 1 阶")
+	for i: int in range(30):
+		game.call("step", 0.1)
+	var p: Vector3 = monsters.call("pos_of", id)
+	check(str(monsters.call("state_of", id)) == "repelled", "亮度 1 挡住 1 阶，状态 repelled")
+	check(p.x >= 5.3 and p.x < 6.0, "停在光圈外（x=%.2f）" % p.x)
+	check(is_equal_approx(float(monsters.call("hp_of", id)), 20.0), "圈外不掉血")
+	check(fire.drained.is_empty(), "进不去就抽不到燃料")
+	check(int(monsters.call("repelled_count")) == 1, "repelled_count 统计被挡的诡物")
+
+	print("=== 诡物：亮度不足才能进圈灼烧 ===")
+	fire.set_brightness("f1", 0.0)
+	game.call("step", 0.1)
+	check(str(monsters.call("state_of", id)) != "repelled", "亮度降为 0 后不再被挡")
+	for i: int in range(3):
+		game.call("step", 0.1)
+	check(float(monsters.call("hp_of", id)) < 20.0, "进圈开始灼烧")
+
+	print("=== 诡物：高级诡物要高级诡火才挡得住 ===")
+	var fire2 := FakeFire.new()
+	fire2.add_fire("f1", Vector3.ZERO, 5.0, true, 1.0)
+	var game2 := make_game([MonstersModule.new()], {"fire": fire2, "economy": FakeEconomy.new()})
+	var m2: Object = game2.call("service", Services.MONSTERS)
+	var high := str(m2.call("spawn", "fake_person_ghost", Vector3(8, 0, 0)))
+	check(is_equal_approx(float(m2.call("tier_of", high)), 3.0), "伪人鬼是 3 阶")
+	for i: int in range(10):
+		game2.call("step", 0.1)
+	check(str(m2.call("state_of", high)) != "repelled", "1 级亮度挡不住 3 阶")
+	check((m2.call("pos_of", high) as Vector3).x < 8.0, "3 阶诡物照常趋光")
+	fire2.set_brightness("f1", 3.0)
+	for i: int in range(20):
+		game2.call("step", 0.1)
+	check(str(m2.call("state_of", high)) == "repelled", "亮度升到 3 才挡住 3 阶")
+	check((m2.call("pos_of", high) as Vector3).x >= 5.3, "高阶也被挡在圈外")
+
+	print("=== 诡物：玩家靠够亮的火免疫对应品级 ===")
+	var fire3 := FakeFire.new()
+	fire3.add_fire("f1", Vector3.ZERO, 5.0, true, 1.0)
+	var player := FakePlayer.new()
+	player.place(Vector3(4, 0, 0))
+	player.set_safe(true)
+	var game3 := make_game([MonstersModule.new()], {
+		"fire": fire3, "economy": FakeEconomy.new(), "player": player,
+	})
+	var m3: Object = game3.call("service", Services.MONSTERS)
+	var low := str(m3.call("spawn", "monkey_ghost", Vector3(6, 0, 0)))
+	game3.call("step", 0.1)
+	check(str(m3.call("state_of", low)) != "chase", "玩家有够亮的火护着，不追")
+	fire3.set_brightness("f1", 0.0)
+	game3.call("step", 0.1)
+	check(str(m3.call("state_of", low)) == "chase", "亮度不足后玩家不再免疫")
+
+
 func _test_fire_choice() -> void:
 	print("=== 诡物：选最近的亮着的诡火 ===")
 	var fire := FakeFire.new()
@@ -171,3 +309,149 @@ func _test_fire_choice() -> void:
 	game.call("step", 0.1)
 	entry = mm.monsters[id]
 	check(str(entry["targetFire"]) == "near", "近的灭了改选另一座")
+
+
+func _test_pounce() -> void:
+	print("=== 诡物：高阶怪扑火（P1） ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0, true, 0.0)  # 亮度 0，怪能进圈贴火
+	# 假火燃料给足，确保是"扑灭"而不是先被抽干
+	(fire.fires["f1"] as Dictionary)["fuel"] = 100.0
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(),
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	# 1 阶猴头鬼贴火不会扑灭
+	var low := str(monsters.call("spawn", "monkey_ghost", Vector3(2, 0, 0)))
+	for i: int in range(80):
+		game.call("step", 0.1)
+	check(bool(fire.call("is_alive", "f1")), "1 阶怪贴火不会扑灭诡火")
+	check(fire.extinguished.is_empty(), "没有扑火记录")
+
+	# 3 阶伪人鬼贴火，累积扑火值到阈值后扑灭
+	var high := str(monsters.call("spawn", "fake_person_ghost", Vector3(2, 0, 0)))
+	for i: int in range(120):  # 12 秒：净累积 0.25/s × 12 ≈ 3.0 > 2.0 阈值
+		game.call("step", 0.1)
+	check(not bool(fire.call("is_alive", "f1")), "3 阶怪贴火把诡火扑灭")
+	var pounced := false
+	for rec: Array in fire.extinguished:
+		if str(rec[0]) == "f1" and str(rec[1]) == "pounced":
+			pounced = true
+	check(pounced, "熄灭原因是 pounced")
+
+	print("=== 诡物：扑火进度衰减 ===")
+	var fire2 := FakeFire.new()
+	fire2.add_fire("f2", Vector3.ZERO, 5.0, true, 0.0)
+	var game2 := make_game([MonstersModule.new()], {
+		"fire": fire2, "economy": FakeEconomy.new(),
+	})
+	var m2: Object = game2.call("service", Services.MONSTERS)
+	m2.call("spawn", "fake_person_ghost", Vector3(2, 0, 0))
+	for i: int in range(20):
+		game2.call("step", 0.1)  # 2 秒累积约 1.2 < 2.0 阈值
+	check(bool(fire2.call("is_alive", "f2")), "2 秒还没扑灭")
+	var progress_before := float((m2.get("pounce_progress") as Dictionary).get("f2", 0.0))
+	check(progress_before > 0.0, "扑火进度已累积（%.2f）" % progress_before)
+	m2.call("clear")
+	for i: int in range(40):
+		game2.call("step", 0.1)  # 4 秒衰减，进度归零
+	var progress_after := float((m2.get("pounce_progress") as Dictionary).get("f2", 0.0))
+	check(progress_after == 0.0, "怪清场后扑火进度衰减归零")
+	check(bool(fire2.call("is_alive", "f2")), "进度衰减后火仍亮着")
+
+
+func _test_explode_and_slime() -> void:
+	print("=== 诡物：肉虫诡自爆与绿粘液（地形互动） ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0)
+	var player := FakePlayer.new()
+	player.place(Vector3(2, 0, 0))
+	player.set_safe(false)  # 圈外：会被自爆伤到
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(), "player": player,
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var id := str(monsters.call("spawn", "flesh_worm", Vector3(2, 0, 0)))
+	check((monsters.call("slime_zones") as Array).is_empty(), "开局没有粘液区")
+	monsters.call("damage", id, 999.0)
+	check(not str(monsters.call("ids")).contains(id), "肉虫被击杀")
+	check(player.hp() < 20.0, "自爆伤到圈外玩家（HP %.1f）" % player.hp())
+	var zones: Array = monsters.call("slime_zones")
+	check(zones.size() == 1, "留下 1 片绿粘液")
+	var mul := float(monsters.call("slow_mul_at", Vector3(2, 0, 0)))
+	check(is_equal_approx(mul, 0.6), "粘液区减速倍率 0.6")
+	check(is_equal_approx(float(monsters.call("slow_mul_at", Vector3(20, 0, 0))), 1.0), "粘液区外正常速度")
+
+	print("=== 诡物：粘液区会过期 ===")
+	game.call("step", 9.0)  # slimeDuration 8 秒
+	check((monsters.call("slime_zones") as Array).is_empty(), "8 秒后粘液消失")
+
+
+func _test_breed() -> void:
+	print("=== 诡物：伪人鬼繁殖（原著设定） ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var parent := str(monsters.call("spawn", "fake_person_ghost", Vector3(20, 0, 20)))
+	check(int(monsters.call("count")) == 1, "初始只有 1 只伪人鬼")
+	for i: int in range(150):  # 15 秒，未到 breedTime 20
+		game.call("step", 0.1)
+	check(int(monsters.call("count")) == 1, "15 秒还没繁殖")
+	for i: int in range(70):  # 再 7 秒，超过 20 秒
+		game.call("step", 0.1)
+	check(int(monsters.call("count")) >= 2, "超过 20 秒后繁殖出小怪")
+	var has_child := false
+	for k: String in monsters.call("ids"):
+		if str(monsters.call("kind_of", k)) == "monkey_ghost":
+			has_child = true
+	check(has_child, "繁殖出的是猴头鬼（breedKind）")
+	# 子代猴头鬼没有 breedTime，不会无限繁殖
+	for i: int in range(250):
+		game.call("step", 0.1)
+	check(int(monsters.call("count")) < 5, "子代不再繁殖，数量受控（%d）" % int(monsters.call("count")))
+
+
+func _test_explode_safe() -> void:
+	print("=== 诡物：光圈内免疫自爆 ===")
+	var fire := FakeFire.new()
+	fire.add_fire("f1", Vector3.ZERO, 5.0)
+	var player := FakePlayer.new()
+	player.place(Vector3(2, 0, 0))
+	player.set_safe(true)
+	var game := make_game([MonstersModule.new()], {
+		"fire": fire, "economy": FakeEconomy.new(), "player": player,
+	})
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var worm := str(monsters.call("spawn", "flesh_worm", Vector3(2, 0, 0)))
+	monsters.call("damage", worm, 999.0)
+	check(is_equal_approx(player.hp(), 20.0), "光圈内玩家免疫自爆")
+
+
+func _test_lure() -> void:
+	print("=== 诡物：P2 主动熄火诱敌 ===")
+	var game := _monsters_game()
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var fake: FakeFire = game.call("service", Services.FIRE)
+	fake.set_alive("f1", false)  # 模拟火已手动熄灭
+	bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": "f1", "reason": "manual"})
+	check(is_equal_approx(float(monsters.call("lure_left")), 12.0), "手动熄火生成 12 秒诱敌点")
+	var lure: Vector3 = monsters.call("lure_pos")
+	check(lure.is_equal_approx(Vector3.ZERO), "诱敌点在旧火位置")
+
+	var id := str(monsters.call("spawn", "monkey_ghost", Vector3(10, 0, 0)))
+	game.call("step", 0.1)
+	check(str(monsters.call("state_of", id)) == "lured", "诡物进入 lured 状态")
+	check((monsters.call("pos_of", id) as Vector3).x < 10.0, "诡物朝旧火点走")
+	for i: int in 60:
+		game.call("step", 0.1)
+	var pos: Vector3 = monsters.call("pos_of", id)
+	check(Vector2(pos.x, pos.z).length() <= 2.6, "诡物聚到旧火点附近（%.2f 米）" % Vector2(pos.x, pos.z).length())
+	check(str(monsters.call("state_of", id)) == "lured", "到达后停在诱敌点等待")
+
+	for i: int in 70:
+		game.call("step", 0.1)
+	check(is_equal_approx(float(monsters.call("lure_left")), 0.0), "诱敌时间到期")
+	check(str(monsters.call("state_of", id)) == "walk", "诱敌结束后恢复趋光")
+
+	print("=== 诡物：敌对熄火不制造诱敌点 ===")
+	bus().call("emit", Events.FIRE_EXTINGUISHED, {"fireId": "f1", "reason": "pounced"})
+	check(is_equal_approx(float(monsters.call("lure_left")), 0.0), "敌对熄灭不诱敌")

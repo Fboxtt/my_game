@@ -46,3 +46,16 @@ func chance(p: float) -> bool:
 func reseed(new_seed: int) -> void:
 	_rng.seed = new_seed
 	seed_value = new_seed
+
+
+## 存档：种子 + 发生器内部状态，读档后能继续同一串随机数。
+## state 用字符串存，避免 JSON 对 64 位整数的精度丢失。
+func save_state() -> Dictionary:
+	return {"seed": seed_value, "state": str(_rng.state)}
+
+
+## 读档：先播种再恢复内部状态。
+func load_state(data: Dictionary) -> void:
+	var s := int(data.get("seed", seed_value))
+	reseed(s)
+	_rng.state = int(str(data.get("state", str(s))))

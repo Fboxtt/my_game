@@ -1,0 +1,28 @@
+{
+  "id": "spike",
+  "name": "地刺",
+  "footprint": { "w": 1, "d": 1 },
+  "height": 0.3,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "stats": { "triggerRadius": 1.5, "damage": 6, "cooldown": 1.0 }
+    },
+    {
+      "level": 2,
+      "cost": 0,
+      "stats": { "triggerRadius": 2.0, "damage": 10, "cooldown": 0.8 }
+    }
+  ],
+  "upgradeOptions": [
+    {
+      "id": "spike_sharp",
+      "name": "锋锐",
+      "description": "地刺伤害提升",
+      "quality": "normal",
+      "effects": { "damageMul": 1.25 }
+    }
+  ],
+  "tags": ["defense", "trap", "melee"]
+}

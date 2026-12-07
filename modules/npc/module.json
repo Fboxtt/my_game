@@ -1,0 +1,12 @@
+{
+  "id": "npc",
+  "name": "站点同伴",
+  "entry": "npc.gd",
+  "order": 61,
+  "contract": "1.10",
+  "provides": ["npc"],
+  "requires": ["economy", "items"],
+  "emits": ["npc.affinityChanged", "npc.recruited"],
+  "subscribes": ["monster.killed"],
+  "data": ["data/config/npc.json"]
+}

@@ -13,6 +13,7 @@ func _run() -> void:
 	_test_night_wave()
 	_test_player_integration()
 	_test_module_loader()
+	_test_save_all_modules()
 
 
 ## 只装老三个模块，避免新模块的夜间行为改动已有断言。
@@ -66,6 +67,12 @@ func _test_data() -> void:
 		if str(row).contains("F"):
 			has_fire = true
 	check(has_fire, "地图里有诡火位置 F")
+	# 地图要装得下 3 级火（半径 25）+ 落点余量：半宽至少 27 米
+	var cell_size := float(map_def.get("cellSize", 2.0))
+	var half_x := (str(rows[0]).length() - 1) * cell_size * 0.5
+	var half_z := (rows.size() - 1) * cell_size * 0.5
+	check(half_x >= 27.0 and half_z >= 27.0,
+		"地图半宽 %.1f×%.1f 米能容纳 3 级火半径 25" % [half_x, half_z])
 	var pos: Variant = SceneBuilder.find_cell(map_def, "F")
 	check(pos != null, "能定位到 F 的世界坐标")
 
@@ -117,6 +124,17 @@ func _test_assets() -> void:
 			bad.append(asset_id)
 	check(bad.is_empty(), "每个资产都有 size/proxy/color（缺：%s）" % str(bad))
 
+	print("=== 真实模型登记 ===")
+	for asset_id: String in ["building_fire", "building_arrow_tower"]:
+		var entry: Dictionary = ProxyFactory.manifest()[asset_id]
+		var path := str(entry.get("file", ""))
+		check(not path.is_empty(), "%s 已登记模型文件" % asset_id)
+		check(FileAccess.file_exists(path), "%s 模型文件存在：%s" % [asset_id, path])
+		var model := ProxyFactory.create(asset_id)
+		check(model != null, "%s 能生成节点" % asset_id)
+		check(model.get_child_count() > 0, "%s 真模型有场景子节点" % asset_id)
+		model.free()
+
 	print("=== 占位体能生成 ===")
 	var node := ProxyFactory.create("building_fire")
 	check(node != null, "能生成诡火占位体")
@@ -151,12 +169,14 @@ func _test_playthrough() -> void:
 	})
 	check(is_equal_approx(float(eco.call("get_guishi")), before + 1.0), "击杀得诡石")
 
-	# 花诡石续命
-	var spent := bool(eco.call("spend", 1.0))
-	check(spent, "花 1 诡石成功")
+	# 熄灭即损坏：加燃料只存着，必须花诡石修复才重燃
 	var added := float(fire.call("add_fuel", "f1", 10.0))
-	check(is_equal_approx(added, 10.0), "加 10 燃料")
-	check(bool(fire.call("is_alive", "f1")), "重新亮起")
+	check(is_equal_approx(added, 10.0), "加 10 燃料（存着）")
+	check(not bool(fire.call("is_alive", "f1")), "损坏后加燃料不重燃")
+	var guishi_pre_repair := float(eco.call("get_guishi"))
+	check(bool(fire.call("repair_fire", "f1")), "修复诡火")
+	check(is_equal_approx(float(eco.call("get_guishi")), guishi_pre_repair - 3.0), "修复扣 3 诡石")
+	check(bool(fire.call("is_alive", "f1")), "修复后重新亮起")
 
 	print("=== 事件链路：诡火熄灭被订阅者收到 ===")
 	var game2 := make_game_basic()
@@ -193,9 +213,9 @@ func _test_survival_loop() -> void:
 		"id": "f1", "defId": "fire", "pos": Vector3.ZERO, "level": 1,
 	})
 	var start_guishi := float(eco.call("get_guishi"))
-	var cost := 3.0
+	var cost := 0.0
 	var cycles := 0
-	# 抛夹 3 次：每次花 3 赚 1，净亏 2 —— 验证"单靠捕兽夹入不敷出"这个数值事实
+	# 抛夹 3 次：免费工具每次赚 1 —— 验证"免费捕获是正收益"这个数值事实
 	for i: int in 3:
 		var thrown := bool(eco.call("throw_trap", Vector3.ZERO, Vector3(7, 0, 0)))
 		if not thrown:
@@ -213,15 +233,18 @@ func _test_survival_loop() -> void:
 	var end_guishi := float(eco.call("get_guishi"))
 	var net := end_guishi - start_guishi
 	print("    起始 %.0f 诡石，结束 %.0f，净变化 %.0f" % [start_guishi, end_guishi, net])
-	check(is_equal_approx(net, -6.0), "3 次循环净亏 6（每次 -3 +1）")
+	check(is_equal_approx(net, 3.0), "3 次循环净赚 3（免费抛夹，每次 +1）")
 	check(int(eco.call("durability")) == 2, "耐久 5→2")
 
-	print("=== 数值事实：捕兽夹单靠自身入不敷出 ===")
-	# 猴头鬼 1 诡石，夹子造价 3 —— 捕兽夹不是赚钱手段，只是"以小博大"的机会。
-	# 真正的收入要靠箭塔击杀和更高阶诡物。这条记录下来避免以后误调数值。
+	print("=== 数值事实：捕兽夹是免费的普通人力机械 ===")
+	# 小说设定：捕兽夹与地刺是人力机械，不消耗诡石；箭塔等高级设备才要供能。
+	# 免费工具收益低（猴头鬼 1），高级诡物才是主要收入来源。记录下来避免误调。
 	var monkey: Dictionary = data().call("monster", "monkey_ghost")
 	var reward := float(monkey.get("guishi", 0.0))
-	check(reward < cost, "猴头鬼收益（%.0f）低于夹子造价（%.0f）" % [reward, cost])
+	check(is_equal_approx(cost, 0.0), "捕兽夹造价为 0")
+	check(reward > 0.0, "免费捕获仍有正收益（猴头鬼 %.0f）" % reward)
+	var trap_cfg: Dictionary = data().call("cfg", "economy").get("trap", {})
+	check(is_equal_approx(float(trap_cfg.get("cost", -1.0)), 0.0), "配置里 trap.cost 为 0")
 
 	print("=== 诡火长期运行：烧完不会崩 ===")
 	var game2 := make_game_basic()
@@ -307,17 +330,19 @@ func _test_player_integration() -> void:
 	player.call("place", Vector3(2, 0, 0))
 	check(bool(player.call("is_safe")), "站在火旁算安全")
 
-	player.call("move_to", Vector3(3, 0, 0))
+	player.call("move_to", Vector3(4, 0, 0))
 	game.call("step", 1.0)
 	var p: Vector3 = player.call("position")
-	check(is_equal_approx(p.x, 3.0), "角色走到目标点")
+	check(is_equal_approx(p.x, 4.0), "角色走到目标点")
 
 	print("=== 角色：走出光圈就不安全 ===")
-	player.call("move_to", Vector3(20, 0, 0))
+	# 目标留在地图内：接入寻路后地图外的点不可达，角色会停在原地
+	# 目标落在格中心（新地图格中心是偶数），避免寻路吸附到相邻格
+	player.call("move_to", Vector3(14, 0, 0))
 	game.call("step", 10.0)
 	check(not bool(player.call("is_safe")), "走出光圈后不安全")
 	var outside: Vector3 = player.call("position")
-	check(is_equal_approx(outside.x, 20.0), "走到了圈外目标点")
+	check(is_equal_approx(outside.x, 14.0), "走到了圈外目标点（实际 x=%.1f）" % outside.x)
 
 	print("=== 角色：圈外不能抛夹，回到圈内可以 ===")
 	var eco: Object = game.call("service", Services.ECONOMY)
@@ -369,3 +394,27 @@ func _test_module_loader() -> void:
 			if not bool(game.call("has_service", str(svc))):
 				missing.append("%s→%s" % [str(m.get("id", "")), str(svc)])
 	check(missing.is_empty(), "所有 requires 都被满足（缺：%s）" % str(missing))
+
+
+## 全模块存档往返：确保每个模块的快照都能 JSON 序列化并恢复，且不丢字段。
+func _test_save_all_modules() -> void:
+	print("=== 存档：全模块快照往返 ===")
+	var game := make_game_full()
+	game.init_runtime(2026)
+	game.call("step", 0.5)
+	var state: Dictionary = game.call("save_state")
+	var modules: Dictionary = state.get("modules", {})
+	check(modules.size() == game.modules.size(), "每个模块都有快照（%d）" % modules.size())
+
+	var text := str(game.call("save_json"))
+	check(text.length() > 100, "整局存档 JSON 有内容")
+	var restored: Dictionary = SaveGame.from_json(text)
+	check(not restored.is_empty(), "整局存档能解析回来")
+	check((restored.get("modules", {}) as Dictionary).size() == modules.size(), "模块快照数量一致")
+
+	# 恢复不崩，且时钟/随机数保持
+	var progress_before := float(game.clock.progress)
+	var rng_before: String = str(game.rng.save_state()["state"])
+	check(bool(game.call("load_json", text)), "整局读档成功")
+	check(is_equal_approx(float(game.clock.progress), progress_before), "时钟保持一致")
+	check(str(game.rng.save_state()["state"]) == rng_before, "随机数状态一致")

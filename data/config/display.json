@@ -1,0 +1,11 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "presets": [
+    { "label": "960×540", "width": 960, "height": 540 },
+    { "label": "1280×720", "width": 1280, "height": 720 },
+    { "label": "1600×900", "width": 1600, "height": 900 },
+    { "label": "1920×1080", "width": 1920, "height": 1080 },
+    { "label": "全屏", "width": 0, "height": 0 }
+  ]
+}

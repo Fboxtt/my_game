@@ -17,14 +17,48 @@ const BUILDING_REMOVED := "building.removed"
 const FIRE_FUEL_CHANGED := "fire.fuelChanged"
 const FIRE_RADIUS_CHANGED := "fire.radiusChanged"
 const FIRE_EXTINGUISHED := "fire.extinguished"
+## 熄灭的后果：进入损坏态 / 修复完成（P1 敌对熄灭）
+const FIRE_DAMAGED := "fire.damaged"
+const FIRE_REPAIRED := "fire.repaired"
 
 ## 昼夜与天气
 const PHASE_CHANGED := "phase.changed"
 const DAY_STARTED := "day.started"
 const NIGHT_STARTED := "night.started"
+const WEATHER_CHANGED := "weather.changed"
 
 ## 资源
 const RESOURCE_CHANGED := "resource.changed"
+
+## 农田作物
+const CROP_READY := "crop.ready"
+const CROP_HARVESTED := "crop.harvested"
+
+## 战利品
+const LOOT_DROPPED := "loot.dropped"
+
+## 物品与装备
+const ITEM_EQUIPPED := "item.equipped"
+const ITEM_UNEQUIPPED := "item.unequipped"
+const ITEM_CONSUMED := "item.consumed"
+
+## Boss 与天灾
+const BOSS_SPAWNED := "boss.spawned"
+const BOSS_BOLT := "boss.bolt"
+const BOSS_SPLIT := "boss.split"
+const PLAYER_CHARMED := "player.charmed"
+const WAVE_LANDING := "wave.landing"
+
+## 坊市、NPC、祭塔、任务（完整版阶段）
+const MARKET_PURCHASED := "market.purchased"
+const MARKET_SOLD := "market.sold"
+const ITEM_APPRAISED := "item.appraised"
+const NPC_AFFINITY := "npc.affinityChanged"
+const NPC_RECRUITED := "npc.recruited"
+const RITUAL_SACRIFICED := "ritual.sacrificed"
+const RITUAL_REPAIRED := "ritual.repaired"
+const QUEST_STARTED := "quest.started"
+const QUEST_COMPLETED := "quest.completed"
 
 ## 捕兽夹
 const TRAP_THROWN := "trap.thrown"
@@ -32,6 +66,17 @@ const TRAP_SPRUNG := "trap.sprung"
 const TRAP_REELED := "trap.reeled"
 const TRAP_CLEARED := "trap.cleared"
 const TRAP_EXPIRED := "trap.expired"
+
+## 建筑防御（箭塔/地刺开火）
+const TOWER_FIRED := "tower.fired"
+
+## 升级三选一词条
+const PERK_OFFERED := "perk.offered"
+const PERK_CHOSEN := "perk.chosen"
+
+## 玩家
+const PLAYER_HURT := "player.hurt"
+const PLAYER_DIED := "player.died"
 
 ## 诡物
 const MONSTER_SPAWNED := "monster.spawned"
@@ -53,16 +98,47 @@ const DEFS: Dictionary = {
 	BUILDING_PLACED: ["id", "defId", "pos", "level"],
 	BUILDING_UPGRADED: ["id", "defId", "level"],
 	BUILDING_REMOVED: ["id"],
+	TOWER_FIRED: ["id", "defId", "pos", "targetId"],
+	PERK_OFFERED: ["buildingId", "options"],
+	PERK_CHOSEN: ["buildingId", "perkId", "effects"],
+	PLAYER_HURT: ["hp", "maxHp", "amount", "source"],
+	PLAYER_DIED: ["reason"],
 
 	FIRE_FUEL_CHANGED: ["fireId", "fuel", "capacity"],
 	FIRE_RADIUS_CHANGED: ["fireId", "radius"],
-	FIRE_EXTINGUISHED: ["fireId"],
+	FIRE_EXTINGUISHED: ["fireId", "reason"],
+	FIRE_DAMAGED: ["fireId", "reason"],
+	FIRE_REPAIRED: ["fireId", "cost"],
 
 	PHASE_CHANGED: ["phase", "day"],
 	DAY_STARTED: ["day"],
 	NIGHT_STARTED: ["day"],
+	WEATHER_CHANGED: ["kind", "windX", "windZ"],
 
 	RESOURCE_CHANGED: ["key", "value", "delta"],
+	CROP_READY: ["buildingId", "cropId"],
+	CROP_HARVESTED: ["buildingId", "cropId", "yield"],
+	LOOT_DROPPED: ["id", "itemId", "name", "grade", "monsterKind", "pos"],
+
+	ITEM_EQUIPPED: ["itemId", "slot", "ownerId"],
+	ITEM_UNEQUIPPED: ["itemId", "slot"],
+	ITEM_CONSUMED: ["itemId", "effect"],
+
+	BOSS_SPAWNED: ["id", "kind", "pos", "night"],
+	BOSS_BOLT: ["id", "targetId", "pos", "damage"],
+	BOSS_SPLIT: ["id", "childIds", "pos"],
+	PLAYER_CHARMED: ["duration", "source"],
+	WAVE_LANDING: ["pos", "wave"],
+
+	MARKET_PURCHASED: ["itemId", "cost"],
+	MARKET_SOLD: ["itemId", "earning"],
+	ITEM_APPRAISED: ["itemId", "grade"],
+	NPC_AFFINITY: ["npcId", "affinity"],
+	NPC_RECRUITED: ["npcId"],
+	RITUAL_SACRIFICED: ["kind", "reward", "amount"],
+	RITUAL_REPAIRED: ["fireId"],
+	QUEST_STARTED: ["questId"],
+	QUEST_COMPLETED: ["questId", "reward"],
 
 	TRAP_THROWN: ["id", "from", "to"],
 	TRAP_SPRUNG: ["id", "monsterKind"],

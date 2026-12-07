@@ -1,0 +1,25 @@
+{
+  "id": "farm",
+  "name": "农田",
+  "assetId": "building_farm",
+  "footprint": { "w": 3, "d": 3 },
+  "height": 0.3,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 2,
+      "stats": { "plots": 4, "growthMul": 1.0, "yieldMul": 1.0 }
+    },
+    {
+      "level": 2,
+      "cost": 8,
+      "stats": { "plots": 9, "growthMul": 0.8, "yieldMul": 1.2 }
+    },
+    {
+      "level": 3,
+      "cost": 20,
+      "stats": { "plots": 16, "growthMul": 0.6, "yieldMul": 1.5 }
+    }
+  ],
+  "tags": ["food", "economy"]
+}

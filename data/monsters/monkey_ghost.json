@@ -7,5 +7,7 @@
   "flying": false,
   "altitude": 0,
   "guishi": 1,
+  "attack": 2,
+  "tier": 1,
   "tags": ["low", "trappable", "beast"]
 }

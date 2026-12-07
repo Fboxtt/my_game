@@ -6,5 +6,10 @@
   "spawnInterval": 4.0,
   "spawnDistance": 12,
   "spawnMargin": 2,
-  "kinds": ["monkey_ghost", "flesh_worm"]
+  "wavesPerNight": 3,
+  "waveInterval": 20.0,
+  "landingEnabled": true,
+  "landingPoints": [[-30, 0, 0], [30, 0, 0], [0, 0, -30], [0, 0, 30]],
+  "landingJitter": 3.0,
+  "kinds": ["monkey_ghost", "flesh_worm", "fake_person_ghost"]
 }

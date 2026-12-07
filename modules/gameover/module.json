@@ -1,0 +1,18 @@
+{
+  "id": "gameover",
+  "name": "失败结算",
+  "entry": "gameover.gd",
+  "order": 70,
+  "contract": "1.3",
+  "provides": ["gameover"],
+  "requires": ["fire", "economy"],
+  "emits": ["game.over"],
+  "subscribes": [
+    "fire.extinguished",
+    "phase.changed",
+    "player.died",
+    "monster.killed",
+    "day.started"
+  ],
+  "data": ["data/config/gameover.json"]
+}

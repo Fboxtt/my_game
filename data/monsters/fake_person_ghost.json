@@ -1,0 +1,17 @@
+{
+  "id": "fake_person_ghost",
+  "name": "伪人鬼",
+  "assetId": "monster_fake_person_ghost",
+  "hp": 60,
+  "speed": 1.8,
+  "flying": false,
+  "altitude": 0,
+  "guishi": 5,
+  "attack": 5,
+  "tier": 3,
+  "unlockDay": 3,
+  "breedTime": 20.0,
+  "breedKind": "monkey_ghost",
+  "breedCount": 1,
+  "tags": ["mid", "deceptive"]
+}

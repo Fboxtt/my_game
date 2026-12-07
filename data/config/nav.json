@@ -1,0 +1,6 @@
+{
+  "mapId": "site37",
+  "allowDiagonal": true,
+  "maxSearchSteps": 4096,
+  "smoothPath": true
+}

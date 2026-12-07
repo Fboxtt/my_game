@@ -4,17 +4,28 @@
   "entry": "fire.gd",
   "order": 20,
   "contract": "1.2",
-  "provides": ["fire"],
-  "requires": [],
+  "provides": [
+    "fire"
+  ],
+  "requires": [
+    "build",
+    "weather",
+    "economy"
+  ],
   "emits": [
     "fire.fuelChanged",
     "fire.radiusChanged",
     "fire.extinguished",
+    "fire.damaged",
+    "fire.repaired",
     "building.upgraded"
   ],
   "subscribes": [
     "building.placed",
-    "building.upgraded"
+    "building.upgraded",
+    "building.removed"
   ],
-  "data": ["data/buildings/fire.json"]
+  "data": [
+    "data/buildings/fire.json"
+  ]
 }

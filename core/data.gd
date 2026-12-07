@@ -174,13 +174,21 @@ func _validate_cross_refs() -> void:
 			prev_level = n
 			if not lv.has("stats"):
 				errors.append("buildings/%s 等级 %d 缺少 stats" % [id, n])
+			elif (lv["stats"] as Dictionary).has("brightness"):
+				var b: Variant = (lv["stats"] as Dictionary)["brightness"]
+				if not _is_number(b) or float(b) <= 0.0:
+					errors.append("buildings/%s 等级 %d 的 brightness 必须是正数" % [id, n])
 
-	# 诡物：guishi 必须是数值
+	# 诡物：guishi 必须是数值；tier 决定能不能闯进光圈，必须是正数
 	for id: String in monsters.keys():
 		var def: Dictionary = monsters[id]
 		_require_fields(def, ["id", "name"], "monsters/" + id)
 		if def.has("guishi") and not _is_number(def["guishi"]):
 			errors.append("monsters/%s 的 guishi 必须是数值" % id)
+		if def.has("tier") and (not _is_number(def["tier"]) or float(def["tier"]) <= 0.0):
+			errors.append("monsters/%s 的 tier 必须是正数" % id)
+		if def.has("unlockDay") and (not _is_number(def["unlockDay"]) or float(def["unlockDay"]) < 1.0):
+			errors.append("monsters/%s 的 unlockDay 必须 >= 1" % id)
 
 	# 地图：每行等长，字符都在 legend 里登记
 	for id: String in maps.keys():

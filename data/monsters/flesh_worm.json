@@ -7,5 +7,11 @@
   "flying": true,
   "altitude": 6,
   "guishi": 2,
+  "attack": 3,
+  "tier": 2,
+  "explodeDamage": 6,
+  "explodeRadius": 3.0,
+  "slimeSlowMul": 0.6,
+  "slimeDuration": 8.0,
   "tags": ["swarm", "explosive", "wind"]
 }

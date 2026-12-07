@@ -1,4 +1,8 @@
 {
   "assetId": "player_survivor",
-  "speed": 4.0
+  "speed": 4.0,
+  "maxHp": 20,
+  "attackDamage": 8.0,
+  "attackRange": 2.0,
+  "attackCooldown": 0.8
 }

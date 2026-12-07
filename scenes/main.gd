@@ -10,9 +10,13 @@ extends Node3D
 ## `_process` 每帧只更新表现（光源半径、HUD、角色位置插值）。
 ##
 ## 操作：
+##   - 方向键 / WASD：按住持续移动角色，松开停下（走 nav 路径）
 ##   - 鼠标左键点地面：角色走过去
 ##   - 鼠标右键点地面：朝那一点抛捕兽夹（要求人在光圈内、落点在圈外、距离 1~8 米）
 ##   - 左上面板按钮：投入诡石续命、抛夹、拉回、补刀
+##   - 左上面板"建造"按钮：进入放置模式，左键点地面落建筑，右键/Esc 取消；
+##     下方建筑列表可对每座建筑升级（弹三选一）或拆除；
+##     农田行另有"种植/收获/施肥"，尸体来自击杀
 
 const MAP_ID := "site37"
 
@@ -22,9 +26,13 @@ var map_def: Dictionary
 ## 渲染对象
 var sun: DirectionalLight3D
 var world_env: WorldEnvironment
+## 基础雾浓度（来自美术配置）；主动熄火期间临时加浓，做黑雾侵袭表现
+var _fog_base: float = 0.01
 var cam: Camera3D
 var actors: ActorView
 var fire_nodes: Dictionary = {}  # 诡火 id -> { "light": OmniLight3D, "ring": MeshInstance3D }
+var building_nodes: Dictionary = {}  # 建筑 id -> Node3D
+var fire_id: String = "fire_main"
 
 ## 地图半宽（世界坐标），用来把点击位置夹回地图内
 var _half_x: float = 15.0
@@ -32,8 +40,42 @@ var _half_z: float = 15.0
 
 ## HUD 元素
 var hud: Dictionary = {}
+## 结算界面
+var settlement: Dictionary = {}
 ## 面板底部的一行提示（操作结果）
 var _hint: Label
+## HUD 滚动容器：内容超出视口时滚动，按钮不会被挤出屏幕
+var _hud_scroll: ScrollContainer
+## 分辨率下拉
+var _resolution_option: OptionButton
+var _resolution_index: int = 3
+var _display_cfg: Dictionary = {}
+## 重启二次确认：首次点击进入确认态， deadline 为到期毫秒时间戳（0 表示未确认）
+var _restart_confirm_deadline: int = 0
+const RESTART_CONFIRM_MS: int = 5000
+
+## 相机：角度固定（pitch/yaw 不变），缩放只沿视线推拉距离
+var _cam_target: Vector3 = Vector3.ZERO
+var _cam_pitch: float = 0.0
+var _cam_yaw: float = 0.0
+var _cam_dist: float = 66.0
+var _cam_base_dist: float = 66.0
+var _zoom_min: float = 24.0
+var _zoom_max: float = 132.0
+var _zoom_step: float = 0.88
+
+## 建造交互状态
+## 当前放置的建筑 defId（arrow_tower / spike），为空表示普通操作模式
+var _place_def: String = ""
+## 放置预览：地面光圈（绿=可放，红=不可放）
+var _place_preview: MeshInstance3D = null
+## 建筑列表签名，避免每帧重建按钮导致点击丢失
+var _buildings_signature: String = ""
+var building_rows: Dictionary = {}  # 建筑 id -> 行控件
+
+## 方向键 / WASD 持续移动
+var _held_move_keys: Dictionary = {}
+var _keyboard_moving: bool = false
 
 
 func _ready() -> void:
@@ -57,9 +99,29 @@ func _ready() -> void:
 
 	# 2. 先订阅事件，再放初始诡火——否则放置时的表现回调收不到，
 	#    诡火的模型和光圈就不会被创建。
+	_bind_events()
+
+	# 3. 走 build 服务放初始诡火（免费），角色站在火旁边
+	_place_initial_fire()
+
+	# 4. 构建场景（地形、光照、相机、角色与诡物）
+	_build_scene()
+
+	# 5. HUD 与结算界面
+	_build_hud()
+	_build_settlement()
+	_refresh_hud()
+
+
+## 集中订阅全部事件；重开时 bus.reset() 后会重新调用这里。
+func _bind_events() -> void:
+	var bus: Node = get_node("/root/Bus")
 	bus.call("on", Events.BUILDING_PLACED, _on_building_placed)
+	bus.call("on", Events.BUILDING_REMOVED, _on_building_removed)
 	bus.call("on", Events.FIRE_RADIUS_CHANGED, _on_fire_radius_changed)
 	bus.call("on", Events.FIRE_EXTINGUISHED, _on_fire_extinguished)
+	bus.call("on", Events.FIRE_DAMAGED, _on_fire_damaged)
+	bus.call("on", Events.FIRE_REPAIRED, _on_fire_repaired)
 	bus.call("on", Events.TRAP_THROWN, _on_trap_thrown)
 	bus.call("on", Events.TRAP_REELED, _on_trap_reeled)
 	bus.call("on", Events.TRAP_CLEARED, _on_trap_cleared)
@@ -67,35 +129,51 @@ func _ready() -> void:
 	bus.call("on", Events.MONSTER_SPAWNED, _on_monster_spawned)
 	bus.call("on", Events.MONSTER_KILLED, _on_monster_killed)
 	bus.call("on", Events.MONSTER_REMOVED, _on_monster_removed)
+	bus.call("on", Events.LOOT_DROPPED, _on_loot_dropped)
+	bus.call("on", Events.CROP_READY, _on_crop_ready)
+	bus.call("on", Events.CROP_HARVESTED, _on_crop_harvested)
+	bus.call("on", Events.WEATHER_CHANGED, _on_weather_changed)
 	bus.call("on", Events.WAVE_STARTED, _on_wave_started)
 	bus.call("on", Events.WAVE_ENDED, _on_wave_ended)
+	bus.call("on", Events.PERK_OFFERED, _on_perk_offered)
+	bus.call("on", Events.PERK_CHOSEN, _on_perk_chosen)
+	bus.call("on", Events.GAME_OVER, _on_game_over)
 
-	# 3. 放一座初始诡火（地图里的 F 位置），角色站在火旁边
+
+## 初始诡火走统一的 build 服务；失败时退回直接发事件，保证场景仍能起来。
+func _place_initial_fire() -> void:
 	var fire_pos: Variant = SceneBuilder.find_cell(map_def, "F")
-	if fire_pos != null:
-		var pos: Vector3 = fire_pos
-		bus.call("emit", Events.BUILDING_PLACED, {
-			"id": "fire_main", "defId": "fire", "pos": pos, "level": 1,
+	if fire_pos == null:
+		return
+	var pos: Vector3 = fire_pos
+	var build: Object = game.call("service", Services.BUILD)
+	if build != null and bool(build.call("place_with_id", "fire_main", "fire", pos, 1, false)):
+		fire_id = "fire_main"
+	else:
+		fire_id = "fire_main"
+		get_node("/root/Bus").call("emit", Events.BUILDING_PLACED, {
+			"id": fire_id, "defId": "fire", "pos": pos, "level": 1,
 		})
-		var player: Object = game.call("service", Services.PLAYER)
-		if player != null:
-			player.call("place", pos + Vector3(1.5, 0, 0))
-
-	# 4. 构建场景（地形、光照、相机、角色与诡物）
-	_build_scene()
-
-	# 5. HUD
-	_build_hud()
-	_refresh_hud()
+	var player: Object = game.call("service", Services.PLAYER)
+	if player != null:
+		# 开局站在火心：亮度够时先撑住，燃料见底才会被诡物扑到
+		player.call("place", pos)
 
 
 func _physics_process(delta: float) -> void:
+	_apply_keyboard_move()
 	game.call("step", delta)
 
 
 func _process(delta: float) -> void:
+	if _restart_confirm_deadline > 0 and Time.get_ticks_msec() > _restart_confirm_deadline:
+		_restart_confirm_deadline = 0
+		var btn: Button = hud.get("btn_restart") as Button
+		if btn != null:
+			btn.text = "重启游戏"
 	_update_lighting()
 	_refresh_hud()
+	_update_place_preview()
 	actors.sync(
 		game.call("service", Services.MONSTERS),
 		game.call("service", Services.PLAYER),
@@ -104,10 +182,52 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key: InputEventKey = event
+		if key.pressed and key.keycode == KEY_ESCAPE and not _place_def.is_empty():
+			_cancel_place()
+			return
+		if key.pressed and (key.keycode == KEY_EQUAL or key.keycode == KEY_KP_ADD):
+			_zoom_by(_zoom_step)
+			get_viewport().set_input_as_handled()
+			return
+		if key.pressed and (key.keycode == KEY_MINUS or key.keycode == KEY_KP_SUBTRACT):
+			_zoom_by(1.0 / _zoom_step)
+			get_viewport().set_input_as_handled()
+			return
+		if key.pressed and key.keycode == KEY_SPACE:
+			_on_player_attack()
+			get_viewport().set_input_as_handled()
+			return
+		if _is_move_key(key.keycode):
+			if key.pressed:
+				_held_move_keys[key.keycode] = true
+			else:
+				_held_move_keys.erase(key.keycode)
+			get_viewport().set_input_as_handled()
+			return
 	if not (event is InputEventMouseButton):
 		return
 	var mb: InputEventMouseButton = event
+	# 滚轮只缩放视野，不当作地面点击（放置模式也不消费）
+	if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+		_zoom_by(_zoom_step)
+		get_viewport().set_input_as_handled()
+		return
+	if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		_zoom_by(1.0 / _zoom_step)
+		get_viewport().set_input_as_handled()
+		return
 	if not mb.pressed:
+		return
+	# 放置模式优先消费左右键：左键落地，右键取消（不抛夹）
+	if not _place_def.is_empty():
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			_cancel_place()
+			return
+		var place_hit: Variant = _pick_ground(mb.position)
+		if place_hit != null and mb.button_index == MOUSE_BUTTON_LEFT:
+			_try_place(place_hit)
 		return
 	var hit: Variant = _pick_ground(mb.position)
 	if hit == null:
@@ -132,11 +252,23 @@ func _build_scene() -> void:
 	var lighting := SceneBuilder.create_lighting(style)
 	sun = lighting["sun"]
 	world_env = lighting["env"]
+	if world_env != null and world_env.environment != null:
+		_fog_base = world_env.environment.fog_density
 	add_child(sun)
 	add_child(world_env)
 
-	# 相机
+	# 相机：角度固定，只记下参数供缩放时重算位置
 	cam = SceneBuilder.create_camera(style)
+	var cam_cfg: Dictionary = style.get("camera", {})
+	var target: Array = cam_cfg.get("target", [0, 0, 0])
+	_cam_target = Vector3(float(target[0]), float(target[1]), float(target[2]))
+	_cam_pitch = deg_to_rad(float(cam_cfg.get("pitchDeg", 52.0)))
+	_cam_yaw = deg_to_rad(float(cam_cfg.get("yawDeg", 0.0)))
+	_cam_base_dist = float(cam_cfg.get("distance", 66.0))
+	_cam_dist = _cam_base_dist
+	_zoom_min = maxf(4.0, float(cam_cfg.get("zoomMin", _cam_base_dist * 0.4)))
+	_zoom_max = maxf(_zoom_min + 1.0, float(cam_cfg.get("zoomMax", _cam_base_dist * 2.0)))
+	_zoom_step = clampf(float(cam_cfg.get("zoomStep", 0.88)), 0.5, 0.99)
 	add_child(cam)
 	cam.make_current()
 
@@ -150,6 +282,29 @@ func _build_scene() -> void:
 		var asset_id := str(player.call("get_asset_id"))
 		var p: Vector3 = player.call("position")
 		actors.setup_player(asset_id, p)
+
+
+## 固定视角缩放：只改沿视线的距离，pitch/yaw 与目标点保持不变。
+func _apply_camera_zoom() -> void:
+	if cam == null:
+		return
+	var offset := Vector3(
+		sin(_cam_yaw) * cos(_cam_pitch) * _cam_dist,
+		sin(_cam_pitch) * _cam_dist,
+		cos(_cam_yaw) * cos(_cam_pitch) * _cam_dist
+	)
+	cam.look_at_from_position(_cam_target + offset, _cam_target, Vector3.UP)
+
+
+## factor < 1 放大（相机靠近），> 1 缩小。范围来自 style.json。
+func _zoom_by(factor: float) -> void:
+	var next := clampf(_cam_dist * factor, _zoom_min, _zoom_max)
+	if is_equal_approx(next, _cam_dist):
+		return
+	_cam_dist = next
+	_apply_camera_zoom()
+	var pct := int(round(100.0 * _cam_base_dist / maxf(_cam_dist, 0.01)))
+	_set_hint("视野 %d%%（滚轮 / +/- 缩放）" % pct)
 
 
 func _load_style() -> Dictionary:
@@ -206,6 +361,7 @@ func _on_building_placed(payload: Dictionary) -> void:
 	var node := ProxyFactory.create(asset_id)
 	node.position = pos
 	add_child(node)
+	building_nodes[id] = node
 
 	if def_id == "fire":
 		var light := SceneBuilder.create_fire_light(Color(1.0, 0.7, 0.28))
@@ -214,7 +370,137 @@ func _on_building_placed(payload: Dictionary) -> void:
 		var ring := SceneBuilder.create_fire_ring(Color(1.0, 0.7, 0.28))
 		ring.position = pos + Vector3(0, 0.15, 0)
 		add_child(ring)
-		fire_nodes[id] = {"light": light, "ring": ring, "pos": pos}
+		fire_nodes[id] = {
+			"light": light, "ring": ring, "pos": pos,
+			"radius": 0.0, "fade": 1.0, "fadeTarget": 1.0,
+		}
+
+
+func _on_building_removed(payload: Dictionary) -> void:
+	var id := str(payload.get("id", ""))
+	if building_nodes.has(id):
+		var node: Variant = building_nodes[id]
+		building_nodes.erase(id)
+		if node != null and is_instance_valid(node):
+			(node as Node).queue_free()
+	if fire_nodes.has(id):
+		var entry: Dictionary = fire_nodes[id]
+		for obj: Variant in [entry.get("light"), entry.get("ring")]:
+			if obj != null and is_instance_valid(obj):
+				(obj as Node).queue_free()
+		fire_nodes.erase(id)
+
+
+func _on_perk_offered(payload: Dictionary) -> void:
+	if not hud.has("perk_box"):
+		return
+	var box: VBoxContainer = hud["perk_box"]
+	for child: Node in box.get_children():
+		child.queue_free()
+	var title := Label.new()
+	title.text = "升级三选一："
+	box.add_child(title)
+	var options: Array = payload.get("options", [])
+	for option: Variant in options:
+		var entry: Dictionary = option
+		var perk_id := str(entry.get("id", ""))
+		var text := "%s（%s）" % [str(entry.get("name", perk_id)), str(entry.get("rarity", "common"))]
+		var btn := Button.new()
+		btn.text = text
+		var pick := func() -> void: _choose_perk(perk_id)
+		btn.pressed.connect(pick)
+		box.add_child(btn)
+	box.visible = not options.is_empty()
+
+
+func _on_perk_chosen(_payload: Dictionary) -> void:
+	if not hud.has("perk_box"):
+		return
+	var box: VBoxContainer = hud["perk_box"]
+	for child: Node in box.get_children():
+		child.queue_free()
+	box.visible = false
+
+
+func _choose_perk(perk_id: String) -> void:
+	var build: Object = game.call("service", Services.BUILD)
+	if build != null:
+		build.call("choose_perk", perk_id)
+
+
+func _on_game_over(payload: Dictionary) -> void:
+	if settlement.is_empty():
+		return
+	var go: Object = game.call("service", Services.GAMEOVER)
+	var data_report: Dictionary = go.call("summary") if go != null else {}
+	var reason := str(payload.get("reason", data_report.get("reason", "")))
+	var won := reason == "victory"
+	var reason_text := "胜利：撑过永夜" if won else (
+		"诡火熄灭" if reason == "fire_out" else "角色死亡"
+	)
+	var label: Label = settlement["label"]
+	label.text = "%s\n存活天数：%d\n击杀：%d\n诡石：%.0f" % [
+		reason_text,
+		int(data_report.get("day", 1)),
+		int(data_report.get("kills", 0)),
+		float(data_report.get("guishi", 0.0)),
+	]
+	var layer: CanvasLayer = settlement["layer"]
+	layer.visible = true
+	_set_hint("游戏结束，可点击重新开始")
+
+
+func _restart_game() -> void:
+	var bus: Node = get_node("/root/Bus")
+	var data_node: Node = get_node("/root/Data")
+	_restart_confirm_deadline = 0
+	var restart_btn: Button = hud.get("btn_restart") as Button
+	if restart_btn != null:
+		restart_btn.text = "重启游戏"
+	var layer: CanvasLayer = settlement.get("layer")
+	if layer != null:
+		layer.visible = false
+	game.call("shutdown")
+	bus.call("reset")
+	_clear_presentation()
+	game.call("bind", bus, data_node)
+	game.call("init_runtime", 20261206)
+	game.call("install", ModuleLoader.instantiate_all())
+	_bind_events()
+	_place_initial_fire()
+	var player: Object = game.call("service", Services.PLAYER)
+	if player != null and actors != null:
+		var asset_id := str(player.call("get_asset_id"))
+		var p: Vector3 = player.call("position")
+		actors.setup_player(asset_id, p)
+	_refresh_hud()
+	_set_hint("新的一局开始")
+
+
+func _clear_presentation() -> void:
+	for id: String in building_nodes.keys():
+		var node: Variant = building_nodes[id]
+		if node != null and is_instance_valid(node):
+			(node as Node).queue_free()
+	building_nodes.clear()
+	for id: String in fire_nodes.keys():
+		var entry: Dictionary = fire_nodes[id]
+		for obj: Variant in [entry.get("light"), entry.get("ring")]:
+			if obj != null and is_instance_valid(obj):
+				(obj as Node).queue_free()
+	fire_nodes.clear()
+	# 建造交互状态也随重开复位，否则会残留放置模式/旧按钮
+	_place_def = ""
+	_clear_preview()
+	_buildings_signature = ""
+	building_rows.clear()
+	_held_move_keys.clear()
+	_keyboard_moving = false
+	if actors != null:
+		actors.call("clear")
+	var trap_node := get_node_or_null("TrapPrey")
+	if trap_node != null:
+		trap_node.queue_free()
 
 
 func _on_fire_radius_changed(payload: Dictionary) -> void:
@@ -225,9 +511,11 @@ func _on_fire_radius_changed(payload: Dictionary) -> void:
 	var entry: Dictionary = fire_nodes[id]
 	var light: OmniLight3D = entry["light"]
 	var ring: MeshInstance3D = entry["ring"]
-	# 光源范围与光环半径直接读逻辑层数值：燃料不足时光圈自动收缩
+	# 光源范围与光环半径直接读逻辑层数值：燃料不足时光圈自动收缩。
+	# 亮度用 fade 逐帧趋近目标，熄灭不是"啪"地一下黑，而是 0.5 秒左右渐灭。
+	entry["radius"] = radius
+	entry["fadeTarget"] = 1.0 if radius > 0.01 else 0.0
 	light.omni_range = maxf(radius * 1.6, 0.01)
-	light.light_energy = 3.0 if radius > 0.01 else 0.0
 	ring.scale = Vector3(maxf(radius, 0.01), 0.05, maxf(radius, 0.01))
 	ring.visible = radius > 0.01
 
@@ -237,11 +525,24 @@ func _on_fire_extinguished(payload: Dictionary) -> void:
 	if not fire_nodes.has(id):
 		return
 	var entry: Dictionary = fire_nodes[id]
-	var light: OmniLight3D = entry["light"]
-	var ring: MeshInstance3D = entry["ring"]
-	light.light_energy = 0.0
-	ring.visible = false
-	_set_hint("诡火熄灭了！投入诡石重新点燃")
+	entry["fadeTarget"] = 0.0
+	# 具体渐灭由 _update_lighting 逐帧做完；事故熄灭的提示由 fire.damaged 发
+	if str(payload.get("reason", "")) == "manual":
+		_set_hint("诡火已主动熄灭，诡物正聚向旧火位置；布好地刺/箭塔后点“重燃”")
+
+
+func _on_fire_damaged(payload: Dictionary) -> void:
+	var id := str(payload.get("fireId", ""))
+	var reason := str(payload.get("reason", ""))
+	var fire_svc: Object = game.call("service", Services.FIRE)
+	var cost := float(fire_svc.call("repair_cost_of", id)) if fire_svc != null else 0.0
+	_set_hint("诡火熄灭（%s），已损坏！花 %d 诡石修复" % [
+		_extinguish_reason_label(reason), int(cost),
+	])
+
+
+func _on_fire_repaired(_payload: Dictionary) -> void:
+	_set_hint("诡火修复完成，重新亮起")
 
 
 func _on_trap_thrown(payload: Dictionary) -> void:
@@ -289,6 +590,12 @@ func _on_monster_removed(payload: Dictionary) -> void:
 	actors.on_monster_removed(payload)
 
 
+func _on_loot_dropped(payload: Dictionary) -> void:
+	_set_hint("掉落 %s（%s 品级）" % [
+		str(payload.get("name", "异宝")), str(payload.get("grade", "")),
+	])
+
+
 func _on_wave_started(payload: Dictionary) -> void:
 	_set_hint("第 %d 夜：诡潮来袭，%d 只" % [
 		int(payload.get("wave", 0)), int(payload.get("count", 0)),
@@ -319,12 +626,53 @@ func _update_lighting() -> void:
 		Clock.PHASE_NIGHT:
 			target_energy = 0.05
 			target_ambient = 0.08
+	# 雨天可见度下降：光照与环境光一起按比例压暗
+	var weather: Object = game.call("service", Services.WEATHER)
+	if weather != null:
+		var vis := clampf(float(weather.call("visibility_mul")), 0.1, 1.0)
+		target_energy *= vis
+		target_ambient *= vis
+	# 主动熄火 / 诱敌期间黑雾侵袭：环境压暗 + 雾变浓
+	var dark_strength := _darkness_strength()
+	target_energy *= 1.0 - 0.35 * dark_strength
+	target_ambient *= 1.0 - 0.45 * dark_strength
 	# 平滑过渡，避免阶段切换时跳变
 	sun.light_energy = lerpf(sun.light_energy, target_energy, 0.05)
 	if world_env != null and world_env.environment != null:
-		world_env.environment.ambient_light_energy = lerpf(
-			world_env.environment.ambient_light_energy, target_ambient, 0.05
-		)
+		var env: Environment = world_env.environment
+		env.ambient_light_energy = lerpf(env.ambient_light_energy, target_ambient, 0.05)
+		env.fog_density = lerpf(env.fog_density, _fog_base + 0.035 * dark_strength, 0.05)
+
+	# 每团火的光源/光圈独立渐灭，避免瞬时黑屏
+	for id: String in fire_nodes.keys():
+		var entry: Dictionary = fire_nodes[id]
+		var target_fade := clampf(float(entry.get("fadeTarget", 1.0)), 0.0, 1.0)
+		var fade := lerpf(float(entry.get("fade", 1.0)), target_fade, 0.08)
+		if absf(fade - target_fade) < 0.01:
+			fade = target_fade
+		entry["fade"] = fade
+		var light: OmniLight3D = entry["light"]
+		var ring: MeshInstance3D = entry["ring"]
+		if light != null and is_instance_valid(light):
+			light.light_energy = 3.0 * fade
+		if ring != null and is_instance_valid(ring):
+			var r := maxf(float(entry.get("radius", 0.0)) * fade, 0.01)
+			ring.scale = Vector3(r, 0.05, r)
+			ring.visible = fade > 0.05 and r > 0.01
+
+
+## 黑雾强度：主火被主动熄火或诱敌点仍生效时，画面压暗、雾加浓。
+func _darkness_strength() -> float:
+	var strength := 0.0
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire != null and bool(fire.call("is_quenched", fire_id)):
+		strength = 1.0
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	if monsters != null:
+		var combat: Dictionary = game.data().call("cfg", "combat")
+		var duration := maxf(float(combat.get("lureDuration", 12.0)), 0.01)
+		strength = maxf(strength, clampf(float(monsters.call("lure_left")) / duration, 0.0, 1.0))
+	return strength
 
 
 # ---------- HUD ----------
@@ -335,41 +683,174 @@ func _build_hud() -> void:
 	add_child(layer)
 
 	var panel := PanelContainer.new()
-	panel.position = Vector2(16, 16)
+	panel.name = "HudPanel"
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	panel.offset_left = 16
+	panel.offset_top = 16
 	layer.add_child(panel)
 
+	# 内容比屏幕高时滚动，保证底部操作按钮永远够得着
+	var scroll := ScrollContainer.new()
+	scroll.name = "HudScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = true
+	panel.add_child(scroll)
+	_hud_scroll = scroll
+	hud["hud_scroll"] = scroll
+
 	var vbox := VBoxContainer.new()
+	vbox.name = "HudRows"
 	vbox.custom_minimum_size = Vector2(260, 0)
-	panel.add_child(vbox)
+	scroll.add_child(vbox)
 
 	hud["day"] = _add_row(vbox, "天数")
 	hud["phase"] = _add_row(vbox, "时段")
 	hud["fuel"] = _add_row(vbox, "燃料")
 	hud["radius"] = _add_row(vbox, "安全半径")
+	hud["brightness"] = _add_row(vbox, "亮度/威慑")
 	hud["guishi"] = _add_row(vbox, "诡石")
 	hud["trap"] = _add_row(vbox, "捕兽夹")
 	hud["wave"] = _add_row(vbox, "诡潮")
 	hud["monsters"] = _add_row(vbox, "诡物")
+	hud["boss"] = _add_row(vbox, "诡王")
 	hud["player"] = _add_row(vbox, "角色")
+	hud["hp"] = _add_row(vbox, "生命")
+	hud["loot"] = _add_row(vbox, "异宝")
+	hud["equipped"] = _add_row(vbox, "装备")
+	hud["farm"] = _add_row(vbox, "农田")
+	hud["weather"] = _add_row(vbox, "天气")
+	hud["lure"] = _add_row(vbox, "诱敌")
+	hud["market"] = _add_row(vbox, "坊市")
+	hud["npc"] = _add_row(vbox, "同伴")
+	hud["ritual"] = _add_row(vbox, "祭塔")
+	hud["quest"] = _add_row(vbox, "任务")
+	hud["charm"] = _add_row(vbox, "魅惑")
 
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
 
 	hud["btn_fuel"] = _add_button(vbox, "投入诡石 +10", _on_add_fuel)
-	hud["btn_throw"] = _add_button(vbox, "抛捕兽夹", _on_throw_trap)
+	hud["btn_repair"] = _add_button(vbox, "修复诡火", _on_repair_fire)
+	hud["btn_quench"] = _add_button(vbox, "熄火诱敌（免费）", _on_quench_fire)
+	hud["btn_relight"] = _add_button(vbox, "重燃诡火（免费）", _on_relight_fire)
+	hud["btn_attack"] = _add_button(vbox, "近战攻击（空格）", _on_player_attack)
+	hud["btn_throw"] = _add_button(vbox, "抛捕兽夹（免费）", _on_throw_trap)
+	hud["btn_replace_trap"] = _add_button(vbox, "换新夹子（免费）", _on_replace_trap)
 	hud["btn_reel"] = _add_button(vbox, "拉回", _on_reel)
 	hud["btn_finish"] = _add_button(vbox, "补刀刨尸", _on_finish)
+	hud["btn_item"] = _add_button(vbox, "装备/使用异宝", _on_use_item)
 
 	var sep2 := HSeparator.new()
 	vbox.add_child(sep2)
 
+	# 建造：按钮进入放置模式，下面的列表逐座管理升级/拆除
+	hud["btn_build_tower"] = _add_button(
+		vbox, "建造箭塔（%d）" % int(_def_cost("arrow_tower")),
+		func() -> void: _start_place("arrow_tower")
+	)
+	hud["btn_build_spike"] = _add_button(
+		vbox, "建造地刺（%d）" % int(_def_cost("spike")),
+		func() -> void: _start_place("spike")
+	)
+	hud["btn_build_farm"] = _add_button(
+		vbox, "建造农田（%d）" % int(_def_cost("farm")),
+		func() -> void: _start_place("farm")
+	)
+	hud["buildings_box"] = VBoxContainer.new()
+	vbox.add_child(hud["buildings_box"])
+
+	# 完整版系统：坊市 / 同伴 / 祭塔 / 任务
+	var sep_full := HSeparator.new()
+	vbox.add_child(sep_full)
+	hud["btn_buy_seed"] = _add_button(vbox, "坊市买猴头菇种子", _on_buy_seed)
+	hud["btn_sell_item"] = _add_button(vbox, "卖一件异宝", _on_sell_item)
+	hud["btn_appraise"] = _add_button(vbox, "鉴定异宝（1 诡石）", _on_appraise)
+	hud["btn_gift"] = _add_button(vbox, "给瘸猴赠礼", _on_gift_npc)
+	hud["btn_recruit"] = _add_button(vbox, "招募瘸猴", _on_recruit_npc)
+	hud["btn_sacrifice"] = _add_button(vbox, "献祭尸体", _on_sacrifice)
+	hud["btn_claim_quest"] = _add_button(vbox, "领取任务奖励", _on_claim_quest)
+
+	var sep3 := HSeparator.new()
+	vbox.add_child(sep3)
+
+	hud["perk_box"] = VBoxContainer.new()
+	var perk_box: VBoxContainer = hud["perk_box"]
+	perk_box.visible = false
+	vbox.add_child(perk_box)
+
 	_hint = Label.new()
-	_hint.text = "左键点地面移动，右键点地面抛夹"
+	_hint.text = "亮度够高诡物进不了光圈；方向键/WASD 移动，右键抛夹"
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.custom_minimum_size = Vector2(240, 0)
 	_hint.add_theme_font_size_override("font_size", 12)
 	_hint.modulate = Color(1, 1, 1, 0.75)
 	vbox.add_child(_hint)
+
+	# 视野与分辨率：固定角度，只缩放；分辨率预设来自 data/config/display.json
+	var sep4 := HSeparator.new()
+	vbox.add_child(sep4)
+	var view_row := HBoxContainer.new()
+	vbox.add_child(view_row)
+	var zoom_out := _add_button(view_row, "-", func() -> void: _zoom_by(1.0 / _zoom_step))
+	zoom_out.custom_minimum_size = Vector2(34, 0)
+	var zoom_in := _add_button(view_row, "+", func() -> void: _zoom_by(_zoom_step))
+	zoom_in.custom_minimum_size = Vector2(34, 0)
+	var restart_btn := _add_button(view_row, "重启游戏", _on_restart_game)
+	restart_btn.custom_minimum_size = Vector2(72, 0)
+	hud["btn_restart"] = restart_btn
+	_display_cfg = game.data().call("cfg", "display")
+	var presets: Array = _display_cfg.get("presets", [])
+	_resolution_option = OptionButton.new()
+	_resolution_option.custom_minimum_size = Vector2(150, 0)
+	for entry: Dictionary in presets:
+		_resolution_option.add_item(str(entry.get("label", "?")))
+	if not presets.is_empty() and DisplayServer.get_name() != "headless":
+		var saved_cfg := ConfigFile.new()
+		if saved_cfg.load("user://display.cfg") == OK:
+			var saved := int(saved_cfg.get_value("display", "preset", _resolution_index))
+			if saved >= 0 and saved < presets.size():
+				_resolution_index = saved
+	_resolution_option.selected = _resolution_index
+	_resolution_option.item_selected.connect(_on_resolution_selected)
+	view_row.add_child(_resolution_option)
+	hud["resolution"] = _resolution_option
+	hud["btn_zoom_in"] = zoom_in
+	hud["btn_zoom_out"] = zoom_out
+
+	get_viewport().size_changed.connect(_layout_hud)
+	_layout_hud()
+	if not presets.is_empty() and DisplayServer.get_name() != "headless":
+		apply_resolution(_resolution_index)
+
+
+func _build_settlement() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "Settlement"
+	layer.visible = false
+	add_child(layer)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+
+	var panel := PanelContainer.new()
+	center.add_child(panel)
+	var vbox := VBoxContainer.new()
+	panel.add_child(vbox)
+
+	var label := Label.new()
+	label.text = "游戏结束"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.custom_minimum_size = Vector2(280, 0)
+	vbox.add_child(label)
+
+	var btn := Button.new()
+	btn.text = "重新开始"
+	btn.pressed.connect(_restart_game)
+	vbox.add_child(btn)
+
+	settlement = {"layer": layer, "label": label, "button": btn}
 
 
 func _add_row(parent: Control, title: String) -> Label:
@@ -398,6 +879,74 @@ func _set_hint(text: String) -> void:
 		_hint.text = text
 
 
+## 视口变化时重排：滚动区高度 = 视口高度 - 上下留白，底部按钮不会被挤出去。
+func _layout_hud() -> void:
+	if _hud_scroll == null:
+		return
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var h := maxf(220.0, vp.y - 32.0)
+	_hud_scroll.custom_minimum_size = Vector2(292, h)
+
+
+## 重启游戏：两步确认，避免误触丢进度。
+## 首次点击进入确认态（按钮变"确认重启？"），RESTART_CONFIRM_MS 内再点一次才真正重开；
+## 超时或在确认态外点击都会复位。结算界面的"重新开始"按钮仍直接调用 _restart_game()。
+func _on_restart_game() -> void:
+	var btn: Button = hud.get("btn_restart") as Button
+	var now: int = Time.get_ticks_msec()
+	if _restart_confirm_deadline == 0 or now > _restart_confirm_deadline:
+		_restart_confirm_deadline = now + RESTART_CONFIRM_MS
+		if btn != null:
+			btn.text = "确认重启？"
+		_set_hint("再点一次“确认重启？”重开本局，当前进度会丢失")
+		return
+	# 确认态内二次点击：真正重开
+	_restart_confirm_deadline = 0
+	if btn != null:
+		btn.text = "重启游戏"
+	_restart_game()
+
+
+func _on_resolution_selected(index: int) -> void:
+	apply_resolution(index)
+
+
+## 运行时切换分辨率；全屏预设的 width/height 为 0。
+## headless 下不碰真实窗口，只更新状态，方便自动化断言。
+func apply_resolution(index: int) -> void:
+	var presets: Array = _display_cfg.get("presets", [])
+	if index < 0 or index >= presets.size():
+		return
+	_resolution_index = index
+	var preset: Dictionary = presets[index]
+	var w := int(preset.get("width", 0))
+	var h := int(preset.get("height", 0))
+	if DisplayServer.get_name() != "headless":
+		var win := get_window()
+		if w <= 0 or h <= 0:
+			var screen: Vector2i = DisplayServer.screen_get_size()
+			w = maxi(screen.x, 640)
+			h = maxi(screen.y, 360)
+			win.mode = Window.MODE_FULLSCREEN
+		else:
+			win.mode = Window.MODE_WINDOWED
+			# 编辑器内嵌的 Game 演示窗尺寸由 Godot 面板控制，
+			# 强行改 Window.size 只会把面板撑出滚动条；独立运行才改真实窗口。
+			if not OS.has_feature("editor"):
+				win.size = Vector2i(w, h)
+		# 关键：同步内容缩放基准。只改窗口尺寸的话，project.godot 里
+		# 写死的 1280×720 会让 canvas_items 把整个 UI 等比放大，
+		# 看起来只是"变大"，渲染分辨率其实没换。
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		win.content_scale_size = Vector2i(w, h)
+		var saved_cfg := ConfigFile.new()
+		saved_cfg.set_value("display", "preset", index)
+		saved_cfg.save("user://display.cfg")
+	_layout_hud()
+	_set_hint(("分辨率 %dx%d" % [w, h]) if int(preset.get("width", 0)) > 0 else "分辨率：全屏")
+
+
 func _refresh_hud() -> void:
 	var clock: Clock = game.get("clock")
 	if clock == null or hud.is_empty():
@@ -408,16 +957,37 @@ func _refresh_hud() -> void:
 
 	var fire: Object = game.call("service", Services.FIRE)
 	if fire != null:
-		(hud["fuel"] as Label).text = "%.1f / %.0f" % [
-			float(fire.call("fuel_of", "fire_main")),
-			float(fire.call("capacity_of", "fire_main")),
+		var damaged := bool(fire.call("is_damaged", fire_id))
+		var quenched := bool(fire.call("is_quenched", fire_id))
+		var alive := bool(fire.call("is_alive", fire_id))
+		var reason := str(fire.call("damage_reason_of", fire_id))
+		var fuel_text := "%.1f / %.0f" % [
+			float(fire.call("fuel_of", fire_id)), float(fire.call("capacity_of", fire_id)),
 		]
-		(hud["radius"] as Label).text = "%.1f 米" % float(fire.call("radius_of", "fire_main"))
+		if damaged:
+			fuel_text = "已损坏（%s）· %s" % [_extinguish_reason_label(reason), fuel_text]
+		elif quenched:
+			fuel_text = "已熄火（燃料保留）· %s" % fuel_text
+		(hud["fuel"] as Label).text = fuel_text
+		(hud["radius"] as Label).text = "%.1f 米%s" % [
+			float(fire.call("radius_of", fire_id)),
+			"（损坏）" if damaged else ("（熄火）" if quenched else ""),
+		]
+		var bright := float(fire.call("brightness_of", fire_id))
+		(hud["brightness"] as Label).text = "%.1f（挡 %d 阶）" % [bright, int(floorf(bright))]
+		# 修复按钮：只在事故损坏时亮起；熄火是战术，走免费的"重燃"
+		var repair_btn := hud["btn_repair"] as Button
+		var repair_cost := int(fire.call("repair_cost_of", fire_id))
+		repair_btn.text = "修复诡火（%d 诡石）" % repair_cost
+		repair_btn.disabled = not damaged
+		(hud["btn_fuel"] as Button).disabled = damaged
+		(hud["btn_quench"] as Button).disabled = not alive
+		(hud["btn_relight"] as Button).disabled = not quenched
 
 	var eco: Object = game.call("service", Services.ECONOMY)
 	if eco != null:
 		(hud["guishi"] as Label).text = "%.0f" % float(eco.call("get_guishi"))
-		(hud["trap"] as Label).text = "%s（耐久 %d）" % [
+		(hud["trap"] as Label).text = "%s（免费·耐久 %d）" % [
 			_state_label(str(eco.call("state"))),
 			int(eco.call("durability")),
 		]
@@ -429,23 +999,145 @@ func _refresh_hud() -> void:
 	var waves: Object = game.call("service", Services.WAVES)
 	if waves != null:
 		if bool(waves.call("is_active")):
-			(hud["wave"] as Label).text = "第 %d 夜（待出 %d/%d）" % [
+			var extra := "波间休整" if bool(waves.call("resting")) else ""
+			(hud["wave"] as Label).text = "第 %d 夜 %d/%d 波（待出 %d/%d）%s" % [
 				int(waves.call("current_wave")),
+				int(waves.call("sub_wave")),
+				int(waves.call("sub_wave_count")),
 				int(waves.call("pending_count")),
 				int(waves.call("total_count")),
+				extra,
 			]
 		else:
 			(hud["wave"] as Label).text = "平静"
 
 	var monsters: Object = game.call("service", Services.MONSTERS)
 	if monsters != null:
-		(hud["monsters"] as Label).text = "%d 只" % int(monsters.call("count"))
+		var repelled := int(monsters.call("repelled_count"))
+		(hud["monsters"] as Label).text = "%d 只（挡在圈外 %d）" % [
+			int(monsters.call("count")), repelled,
+		]
+
+	var boss: Object = game.call("service", Services.BOSS)
+	if boss != null:
+		(hud["boss"] as Label).text = "%d 只（第 %d 夜）" % [
+			int(boss.call("alive_count")), int(boss.call("current_night")),
+		]
 
 	var player: Object = game.call("service", Services.PLAYER)
 	if player != null:
 		var safe := bool(player.call("is_safe"))
 		(hud["player"] as Label).text = "在光圈内" if safe else "在圈外！"
 		(hud["player"] as Label).modulate = Color(1, 1, 1) if safe else Color(1.0, 0.45, 0.4)
+		(hud["hp"] as Label).text = "%.0f / %.0f" % [
+			float(player.call("hp")), float(player.call("max_hp")),
+		]
+
+	var loot: Object = game.call("service", Services.LOOT)
+	if loot != null:
+		var best := str(loot.call("best_grade"))
+		(hud["loot"] as Label).text = "%d 件%s" % [
+			int(loot.call("count")),
+			"（最高 %s）" % best if not best.is_empty() else "",
+		]
+
+	var items: Object = game.call("service", Services.ITEMS)
+	if items != null:
+		var parts: Array[String] = []
+		for slot: String in items.call("slots"):
+			var item_id := str(items.call("equipped", slot))
+			if not item_id.is_empty():
+				parts.append("%s:%s" % [slot, item_id])
+		var text := ""
+		for part: String in parts:
+			if not text.is_empty():
+				text += " "
+			text += part
+		(hud["equipped"] as Label).text = text if not text.is_empty() else "无"
+		(hud["btn_item"] as Button).disabled = (items.call("inventory") as Array).is_empty()
+
+	var weather: Object = game.call("service", Services.WEATHER)
+	if weather != null:
+		var w: Vector2 = weather.call("wind")
+		(hud["weather"] as Label).text = "%s（风 %.1f,%.1f）" % [
+			"雨" if str(weather.call("kind_of")) == "rain" else "晴", w.x, w.y,
+		]
+
+	if monsters != null:
+		var left := float(monsters.call("lure_left"))
+		(hud["lure"] as Label).text = ("%.1f 秒（诡物聚向旧火）" % left) if left > 0.0 else "无"
+
+	# 完整版系统：坊市 / 同伴 / 祭塔 / 任务 / 魅惑
+	var market_svc: Object = game.call("service", Services.MARKET)
+	if market_svc != null:
+		(hud["market"] as Label).text = "声望 %d" % int(market_svc.call("reputation"))
+		var seed_price := float(market_svc.call("price_of", "mushroom_seed"))
+		var seed_count := 0
+		for entry: Dictionary in market_svc.call("stock"):
+			if str(entry.get("itemId", "")) == "mushroom_seed":
+				seed_count = int(entry.get("count", 0))
+		(hud["btn_buy_seed"] as Button).disabled = seed_count <= 0 or seed_price <= 0.0 \
+			 or eco == null or float(eco.call("get_guishi")) < seed_price
+		var inv: Array = items.call("inventory") if items != null else []
+		(hud["btn_sell_item"] as Button).disabled = inv.is_empty()
+		(hud["btn_appraise"] as Button).disabled = inv.is_empty() or eco == null \
+			or float(eco.call("get_guishi")) < 1.0
+
+	var npc_svc: Object = game.call("service", Services.NPC)
+	if npc_svc != null:
+		var comps: Array = npc_svc.call("companions")
+		var aff := int(npc_svc.call("affinity_of", "hou"))
+		(hud["npc"] as Label).text = "同伴 %d（瘸猴好感 %d）" % [comps.size(), aff]
+		(hud["btn_gift"] as Button).disabled = items == null \
+			or int(items.call("count_of", "mushroom_seed")) <= 0
+		(hud["btn_recruit"] as Button).disabled = bool(npc_svc.call("recruited", "hou")) \
+			or aff < 3
+
+	var ritual_svc: Object = game.call("service", Services.RITUAL)
+	if ritual_svc != null:
+		(hud["ritual"] as Label).text = "尸体 %d · 铜管 %d" % [
+			int(ritual_svc.call("corpses")), int(ritual_svc.call("copper_pipe_count")),
+		]
+		(hud["btn_sacrifice"] as Button).disabled = int(ritual_svc.call("corpses")) <= 0
+
+	var quest_svc: Object = game.call("service", Services.QUEST)
+	if quest_svc != null:
+		var active: Array = quest_svc.call("active")
+		if active.is_empty():
+			(hud["quest"] as Label).text = "全部完成"
+			(hud["btn_claim_quest"] as Button).disabled = true
+		else:
+			var q: Dictionary = active[0]
+			(hud["quest"] as Label).text = "%s %d/%d" % [
+				str(q.get("title", "")), int(q.get("count", 0)), int(q.get("target", 0)),
+			]
+			(hud["btn_claim_quest"] as Button).disabled = not bool(
+				quest_svc.call("is_complete", str(q.get("id", "")))
+			)
+
+	if player != null:
+		(hud["charm"] as Label).text = ("魅惑 %.1f 秒" % float(player.call("charm_left"))) \
+			if bool(player.call("is_charmed")) else "无"
+
+	var farm: Object = game.call("service", Services.FARM)
+	if farm != null:
+		var farms_ready := 0
+		var build_obj: Object = game.call("service", Services.BUILD)
+		if build_obj != null:
+			for bid: Variant in build_obj.call("ids"):
+				if str(build_obj.call("def_of", str(bid))) == "farm":
+					farms_ready += int(farm.call("ready_count", str(bid)))
+		(hud["farm"] as Label).text = "熟 %d，尸体 %d" % [
+			farms_ready, int(farm.call("corpse_count")),
+		]
+
+	# 建造按钮：放置模式中锁住，游戏结束后也不能再建
+	var can_build := bool(game.get("running")) and _place_def.is_empty()
+	(hud["btn_build_tower"] as Button).disabled = not can_build
+	(hud["btn_build_spike"] as Button).disabled = not can_build
+	(hud["btn_build_farm"] as Button).disabled = not can_build
+	_refresh_building_list()
+	_refresh_building_labels()
 
 
 func _phase_label(phase: String) -> String:
@@ -457,6 +1149,23 @@ func _phase_label(phase: String) -> String:
 		Clock.PHASE_NIGHT:
 			return "永夜"
 	return phase
+
+
+func _extinguish_reason_label(reason: String) -> String:
+	match reason:
+		"burnt_out":
+			return "燃料烧尽"
+		"drained":
+			return "被诡物抽干"
+		"pounced":
+			return "被诡物扑灭"
+		"drowned":
+			return "被暴雨浇灭"
+		"bolted":
+			return "被诡王击灭"
+		"manual":
+			return "主动熄火（诱敌）"
+	return reason if not reason.is_empty() else "原因不明"
 
 
 func _state_label(state: String) -> String:
@@ -472,7 +1181,304 @@ func _state_label(state: String) -> String:
 	return state
 
 
+# ---------- 建造交互 ----------
+
+func _def_of_building(def_id: String) -> Dictionary:
+	return game.data().call("building", def_id)
+
+
+func _def_name(def_id: String) -> String:
+	return str(_def_of_building(def_id).get("name", def_id))
+
+
+func _def_cost(def_id: String) -> float:
+	var levels: Array = _def_of_building(def_id).get("levels", [])
+	if levels.is_empty():
+		return 0.0
+	return float((levels[0] as Dictionary).get("cost", 0.0))
+
+
+func _def_max_level(def_id: String) -> int:
+	return maxi(1, (_def_of_building(def_id).get("levels", []) as Array).size())
+
+
+## 点"建造"按钮：进入放置模式并创建地面预览光圈。
+func _start_place(def_id: String) -> void:
+	if not bool(game.get("running")):
+		return
+	if _def_of_building(def_id).is_empty():
+		return
+	_place_def = def_id
+	_clear_preview()
+	_place_preview = SceneBuilder.create_fire_ring(Color(0.3, 1.0, 0.45))
+	_place_preview.name = "PlacePreview"
+	_place_preview.scale = Vector3(1.2, 0.05, 1.2)
+	add_child(_place_preview)
+	_set_hint("放置%s：左键点地面确认，右键/Esc 取消" % _def_name(def_id))
+	_update_place_preview()
+
+
+func _cancel_place() -> void:
+	if _place_def.is_empty():
+		return
+	_place_def = ""
+	_clear_preview()
+	_set_hint("左键点地面移动，右键点地面抛夹")
+
+
+func _clear_preview() -> void:
+	if _place_preview != null and is_instance_valid(_place_preview):
+		_place_preview.queue_free()
+	_place_preview = null
+
+
+## 预览跟着鼠标走，绿=可放，红=不可放。
+func _update_place_preview() -> void:
+	if _place_preview == null or _place_def.is_empty():
+		return
+	var hit: Variant = _pick_ground(get_viewport().get_mouse_position())
+	if hit == null:
+		return
+	var pos := _clamp_to_map(hit)
+	_place_preview.position = pos + Vector3(0, 0.12, 0)
+	var build: Object = game.call("service", Services.BUILD)
+	var ok := build != null and bool(build.call("can_place", _place_def, pos, 1))
+	var color := Color(0.3, 1.0, 0.45) if ok else Color(1.0, 0.3, 0.3)
+	var mat: StandardMaterial3D = _place_preview.material_override as StandardMaterial3D
+	if mat != null:
+		mat.albedo_color = color
+		mat.emission = color
+
+
+## 放置模式下左键落点：服务端校验通过后建造，成功即退出放置模式。
+func _try_place(raw_pos: Vector3) -> void:
+	if _place_def.is_empty():
+		return
+	var build: Object = game.call("service", Services.BUILD)
+	if build == null:
+		return
+	var pos := _clamp_to_map(raw_pos)
+	if not bool(build.call("can_place", _place_def, pos, 1)):
+		_set_hint("这里放不下：格子被占/不可通行，或诡石不够")
+		return
+	var id := str(build.call("place", _place_def, pos, 1))
+	if id.is_empty():
+		_set_hint("建造失败")
+		return
+	var name := _def_name(_place_def)
+	_cancel_place()
+	_set_hint("建好%s（%s）" % [name, id])
+	_refresh_building_list()
+
+
+func _on_upgrade_building(building_id: String) -> void:
+	var build: Object = game.call("service", Services.BUILD)
+	if build == null:
+		return
+	var next := int(build.call("level_of", building_id)) + 1
+	if bool(build.call("upgrade", building_id, next)):
+		_set_hint("%s 升级：选一个词条" % _def_name(str(build.call("def_of", building_id))))
+	else:
+		_set_hint("升不了：诡石不够或已是满级")
+
+
+func _on_refuel_building(building_id: String) -> void:
+	var build: Object = game.call("service", Services.BUILD)
+	if build != null and bool(build.call("refuel", building_id)):
+		_set_hint("箭塔供能补满")
+	else:
+		_set_hint("诡石不够，补不了供能")
+
+
+func _on_plant_building(building_id: String) -> void:
+	var farm: Object = game.call("service", Services.FARM)
+	if farm == null:
+		return
+	if bool(farm.call("plant", building_id)):
+		_set_hint("种下作物，等它长大")
+	else:
+		_set_hint("种不了：没有空地或诡石不够")
+
+
+func _on_harvest_building(building_id: String) -> void:
+	var farm: Object = game.call("service", Services.FARM)
+	if farm == null:
+		return
+	var result: Dictionary = farm.call("harvest", building_id)
+	if result.is_empty():
+		_set_hint("还没有成熟的作物")
+	else:
+		_set_hint("收获 +%.0f 诡石" % float(result.get("yield", 0.0)))
+
+
+func _on_fertilize_building(building_id: String) -> void:
+	var farm: Object = game.call("service", Services.FARM)
+	if farm != null and bool(farm.call("fertilize", building_id)):
+		_set_hint("尸体施肥，作物长得更快了")
+	else:
+		_set_hint("没有尸体，或这块地没有生长中的作物")
+
+
+func _on_weather_changed(payload: Dictionary) -> void:
+	var rain := str(payload.get("kind", "")) == "rain"
+	_set_hint("今天是%s天，诡物%s" % [
+		"雨" if rain else "晴", "更躁动，火也烧得更快" if rain else "安分些",
+	])
+
+
+func _on_crop_ready(payload: Dictionary) -> void:
+	_set_hint("农田熟了：%s" % str(payload.get("cropId", "")))
+
+
+func _on_crop_harvested(_payload: Dictionary) -> void:
+	_refresh_building_labels()
+
+
+func _on_remove_building(building_id: String) -> void:
+	var build: Object = game.call("service", Services.BUILD)
+	if build != null and bool(build.call("remove", building_id)):
+		_set_hint("已拆除 %s" % building_id)
+		_refresh_building_list()
+
+
+## 只在建筑集合/等级/升级等待状态变化时重建列表。
+func _refresh_building_list() -> void:
+	if not hud.has("buildings_box"):
+		return
+	var build: Object = game.call("service", Services.BUILD)
+	if build == null:
+		return
+	var ids: Array = build.call("ids")
+	var pending: Dictionary = build.call("pending_perks")
+	var sig := ""
+	for id: Variant in ids:
+		var bid := str(id)
+		sig += "%s:%s:%d:%s," % [
+			bid, str(build.call("def_of", bid)), int(build.call("level_of", bid)),
+			"p" if pending.has(bid) else "-",
+		]
+	if sig == _buildings_signature:
+		return
+	_buildings_signature = sig
+	var box: VBoxContainer = hud["buildings_box"]
+	for child: Node in box.get_children():
+		child.queue_free()
+	building_rows.clear()
+	for id: Variant in ids:
+		var bid := str(id)
+		var def_id := str(build.call("def_of", bid))
+		var level := int(build.call("level_of", bid))
+		var row := HBoxContainer.new()
+
+		var label := Label.new()
+		label.text = "%s Lv%d" % [_def_name(def_id), level]
+		label.custom_minimum_size = Vector2(96, 0)
+		row.add_child(label)
+
+		if def_id == "arrow_tower":
+			var fuel := Button.new()
+			fuel.text = "供能"
+			fuel.pressed.connect(func() -> void: _on_refuel_building(bid))
+			row.add_child(fuel)
+		elif def_id == "farm":
+			var plant_btn := Button.new()
+			plant_btn.text = "种植"
+			plant_btn.pressed.connect(func() -> void: _on_plant_building(bid))
+			row.add_child(plant_btn)
+			var harvest_btn := Button.new()
+			harvest_btn.text = "收获"
+			harvest_btn.pressed.connect(func() -> void: _on_harvest_building(bid))
+			row.add_child(harvest_btn)
+			var fertilize_btn := Button.new()
+			fertilize_btn.text = "施肥"
+			fertilize_btn.pressed.connect(func() -> void: _on_fertilize_building(bid))
+			row.add_child(fertilize_btn)
+
+		var up := Button.new()
+		var full := level >= _def_max_level(def_id)
+		up.text = "满级" if full else "升级"
+		up.disabled = full or pending.has(bid) or not bool(game.get("running"))
+		up.pressed.connect(func() -> void: _on_upgrade_building(bid))
+		row.add_child(up)
+
+		var rm := Button.new()
+		rm.text = "拆除"
+		rm.pressed.connect(func() -> void: _on_remove_building(bid))
+		row.add_child(rm)
+
+		box.add_child(row)
+		var entry: Dictionary = {
+			"row": row, "label": label, "upgrade": up, "remove": rm,
+			"defId": def_id, "level": level,
+		}
+		if def_id == "farm":
+			entry["plant"] = row.get_child(1)
+			entry["harvest"] = row.get_child(2)
+			entry["fertilize"] = row.get_child(3)
+		building_rows[bid] = entry
+	_refresh_building_labels()
+
+
+## 供能数字每帧跟着弹药变，但不重建按钮（避免吃掉点击）。
+func _refresh_building_labels() -> void:
+	var build: Object = game.call("service", Services.BUILD)
+	if build == null:
+		return
+	for bid: String in building_rows.keys():
+		var entry: Dictionary = building_rows[bid]
+		var label: Label = entry["label"]
+		var def_id := str(entry["defId"])
+		var text := "%s Lv%d" % [_def_name(def_id), int(entry["level"])]
+		if def_id == "arrow_tower":
+			text += " 供能%d" % int(build.call("ammo_of", bid))
+		elif def_id == "farm":
+			var farm: Object = game.call("service", Services.FARM)
+			if farm != null:
+				text += " 熟%d" % int(farm.call("ready_count", bid))
+		label.text = text
+
+
 # ---------- 输入与按钮 ----------
+
+func _is_move_key(code: int) -> bool:
+	return (
+		code == KEY_UP or code == KEY_DOWN or code == KEY_LEFT or code == KEY_RIGHT
+		or code == KEY_W or code == KEY_A or code == KEY_S or code == KEY_D
+	)
+
+
+## 屏幕方向 → 世界方向：相机在 +Z 侧俯视，屏幕上方是 -Z。
+func _keyboard_direction() -> Vector3:
+	var x := 0.0
+	var z := 0.0
+	if _held_move_keys.has(KEY_LEFT) or _held_move_keys.has(KEY_A):
+		x -= 1.0
+	if _held_move_keys.has(KEY_RIGHT) or _held_move_keys.has(KEY_D):
+		x += 1.0
+	if _held_move_keys.has(KEY_UP) or _held_move_keys.has(KEY_W):
+		z -= 1.0
+	if _held_move_keys.has(KEY_DOWN) or _held_move_keys.has(KEY_S):
+		z += 1.0
+	return Vector3(x, 0.0, z).normalized()
+
+
+## 每个物理步刷新一次目标点：按住就一直往前走，松开立刻停。
+func _apply_keyboard_move() -> void:
+	if not bool(game.get("running")):
+		return
+	var player: Object = game.call("service", Services.PLAYER)
+	if player == null:
+		return
+	var dir := _keyboard_direction()
+	if dir == Vector3.ZERO:
+		if _keyboard_moving:
+			player.call("stop")
+			_keyboard_moving = false
+		return
+	var from: Vector3 = player.call("position")
+	player.call("move_to", _clamp_to_map(from + dir * 2.5))
+	_keyboard_moving = true
+
 
 func _on_click_move(p: Vector3) -> void:
 	var player: Object = game.call("service", Services.PLAYER)
@@ -495,10 +1501,164 @@ func _on_add_fuel() -> void:
 	if eco == null or fire == null:
 		return
 	if bool(eco.call("spend", 1.0)):
-		fire.call("add_fuel", "fire_main", 10.0)
+		fire.call("add_fuel", fire_id, 10.0)
 		_set_hint("投入 1 诡石，燃料 +10")
 	else:
 		_set_hint("诡石不够了")
+
+
+## 近战自卫：空格或按钮，打贴身最近的诡物。
+func _on_player_attack() -> void:
+	var player: Object = game.call("service", Services.PLAYER)
+	if player == null:
+		return
+	if not bool(player.call("attack")):
+		_set_hint("攻击落空（冷却中或附近没诡物）")
+	else:
+		_set_hint("挥出一击")
+
+
+## 修复损坏的诡火：fire 模块内部走 economy.spend 扣费，这里只反馈结果。
+func _on_repair_fire() -> void:
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire == null:
+		return
+	if not bool(fire.call("is_damaged", fire_id)):
+		_set_hint("诡火没坏，不用修")
+		return
+	var cost := int(fire.call("repair_cost_of", fire_id))
+	if not bool(fire.call("repair_fire", fire_id)):
+		_set_hint("诡石不足，修复要 %d 诡石" % cost)
+		return
+	_set_hint("花 %d 诡石修复了诡火，重新亮起" % cost)
+
+
+## 主动熄火：不花钱、不损坏，但会失去安全圈。诡物会暂时聚向旧火位置，
+## 在地刺/箭塔射程里布好防线再重燃，是这个按钮的战术价值。
+func _on_quench_fire() -> void:
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire == null:
+		return
+	if not bool(fire.call("quench", fire_id)):
+		_set_hint("这团火已经灭了，没法再熄")
+		return
+	_set_hint("已熄火诱敌：光圈消失，诡物正聚向旧火；布防后点“重燃”")
+
+
+## 免费重燃：只对主动熄火有效；事故损坏的火仍必须花钱修。
+func _on_relight_fire() -> void:
+	var fire: Object = game.call("service", Services.FIRE)
+	if fire == null:
+		return
+	if not bool(fire.call("relight", fire_id)):
+		_set_hint("重燃失败：只有主动熄的火能免费重燃，损坏的要修")
+		return
+	_set_hint("诡火重新亮起，安全圈恢复")
+
+
+## 坊市：买种子（农田与赠礼都要用）。
+func _on_buy_seed() -> void:
+	var market_svc: Object = game.call("service", Services.MARKET)
+	if market_svc == null:
+		return
+	if bool(market_svc.call("buy", "mushroom_seed")):
+		_set_hint("坊市买到猴头菇种子（声望 %d）" % int(market_svc.call("reputation")))
+	else:
+		_set_hint("买不了：钱不够或今天卖完了")
+
+
+## 坊市：卖掉背包里第一件东西换诡石。
+func _on_sell_item() -> void:
+	var market_svc: Object = game.call("service", Services.MARKET)
+	var items_svc: Object = game.call("service", Services.ITEMS)
+	if market_svc == null or items_svc == null:
+		return
+	var inv: Array = items_svc.call("inventory")
+	if inv.is_empty():
+		_set_hint("背包是空的，卖不了")
+		return
+	var item_id := str((inv[0] as Dictionary).get("itemId", ""))
+	if bool(market_svc.call("sell", item_id)):
+		_set_hint("卖掉 %s，换回诡石" % item_id)
+	else:
+		_set_hint("这件东西卖不掉")
+
+
+## 坊市鉴定师：揭示第一件物品品级。
+func _on_appraise() -> void:
+	var market_svc: Object = game.call("service", Services.MARKET)
+	var items_svc: Object = game.call("service", Services.ITEMS)
+	if market_svc == null or items_svc == null:
+		return
+	var inv: Array = items_svc.call("inventory")
+	if inv.is_empty():
+		_set_hint("背包是空的，鉴定不了")
+		return
+	var item_id := str((inv[0] as Dictionary).get("itemId", ""))
+	var grade := str(market_svc.call("appraise", item_id))
+	_set_hint(("鉴定 %s：%s 品级" % [item_id, grade]) if not grade.is_empty() else "诡石不够，鉴定要 1 诡石")
+
+
+## 站点 NPC：给瘸猴送猴头菇种子，攒好感才能招募。
+func _on_gift_npc() -> void:
+	var npc_svc: Object = game.call("service", Services.NPC)
+	var items_svc: Object = game.call("service", Services.ITEMS)
+	if npc_svc == null or items_svc == null:
+		return
+	if bool(npc_svc.call("gift", "hou", "mushroom_seed")):
+		_set_hint("瘸猴收下种子，好感 %d" % int(npc_svc.call("affinity_of", "hou")))
+	else:
+		_set_hint("没有猴头菇种子，瘸猴不搭理你")
+
+
+func _on_recruit_npc() -> void:
+	var npc_svc: Object = game.call("service", Services.NPC)
+	if npc_svc == null:
+		return
+	if bool(npc_svc.call("recruit", "hou")):
+		_set_hint("瘸猴入队：击杀额外获得诡石")
+	else:
+		_set_hint("好感不够（需要 3），先送种子")
+
+
+## 祭塔：把尸体换成诡石 / 异宝 / 蓝图。
+func _on_sacrifice() -> void:
+	var ritual_svc: Object = game.call("service", Services.RITUAL)
+	if ritual_svc == null:
+		return
+	var reward: Dictionary = ritual_svc.call("sacrifice")
+	if reward.is_empty():
+		_set_hint("没有尸体可献祭，先去杀诡物")
+		return
+	_set_hint("献祭得到 %s ×%d" % [
+		str(reward.get("reward", "东西")), int(reward.get("amount", 1)),
+	])
+
+
+## 任务节点：完成后手动领奖，链式开启下一节点。
+func _on_claim_quest() -> void:
+	var quest_svc: Object = game.call("service", Services.QUEST)
+	if quest_svc == null:
+		return
+	var active: Array = quest_svc.call("active")
+	if active.is_empty():
+		_set_hint("没有待办任务")
+		return
+	var id := str((active[0] as Dictionary).get("id", ""))
+	if bool(quest_svc.call("claim", id)):
+		_set_hint("任务完成，奖励已入账")
+	else:
+		_set_hint("任务还没完成，继续推进")
+
+
+## 免费换新捕兽夹：只在 idle 时能换（用完的夹子本来就会自动换，这里给玩家主动权）
+func _on_replace_trap() -> void:
+	var eco: Object = game.call("service", Services.ECONOMY)
+	if eco == null or str(eco.call("state")) != "idle":
+		_set_hint("先收好当前夹子再换新")
+		return
+	eco.call("replace")
+	_set_hint("换好了新夹子（免费）")
 
 
 ## 按钮抛夹：从角色位置朝"远离诡火"的方向抛到圈外。
@@ -508,8 +1668,8 @@ func _on_throw_trap() -> void:
 	if player == null or fire == null:
 		return
 	var from: Vector3 = player.call("position")
-	var center: Vector3 = fire.call("pos_of", "fire_main")
-	var radius := float(fire.call("radius_of", "fire_main"))
+	var center: Vector3 = fire.call("pos_of", fire_id)
+	var radius := float(fire.call("radius_of", fire_id))
 	var offset := Vector3(from.x - center.x, 0.0, from.z - center.z)
 	var d := offset.length()
 	var out := Vector3(1, 0, 0)
@@ -541,4 +1701,27 @@ func _on_reel() -> void:
 func _on_finish() -> void:
 	var eco: Object = game.call("service", Services.ECONOMY)
 	if eco != null and not bool(eco.call("finish")):
-		_set_hint("还没拖进光圈，补不了刀")
+		_set_hint("还没拉回手边，补不了刀")
+
+
+## 库存第一件：装备就装上，消耗品就使用，材料/蓝图只提示。
+func _on_use_item() -> void:
+	var items: Object = game.call("service", Services.ITEMS)
+	if items == null:
+		return
+	var inv: Array = items.call("inventory")
+	if inv.is_empty():
+		_set_hint("背包是空的")
+		return
+	var item_id := str((inv[0] as Dictionary).get("itemId", ""))
+	var def: Dictionary = items.call("def_of", item_id)
+	var kind := str(def.get("kind", ""))
+	var ok := false
+	if kind == "equipment":
+		ok = bool(items.call("equip", item_id))
+		_set_hint(("已装备 %s" % item_id) if ok else "这件装备已在身上")
+	elif kind == "consumable":
+		ok = bool(items.call("use", item_id))
+		_set_hint(("已使用 %s" % item_id) if ok else "用不了")
+	else:
+		_set_hint("%s 是%s，暂不能直接使用" % [item_id, kind])

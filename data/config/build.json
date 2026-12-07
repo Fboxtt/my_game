@@ -1,0 +1,8 @@
+{
+  "mapId": "site37",
+  "idPrefix": "b",
+  "maxBuildings": 64,
+  "freeFirstFire": true,
+  "towerAmmo": 24,
+  "towerRefuelCost": 5.0
+}

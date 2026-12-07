@@ -8,17 +8,17 @@
     {
       "level": 1,
       "cost": 10,
-      "stats": { "damage": 8, "range": 14, "cooldown": 1.2, "sight": 16 }
+      "stats": { "damage": 8, "range": 14, "cooldown": 1.2, "sight": 16, "energyPerSec": 0.02 }
     },
     {
       "level": 2,
       "cost": 20,
-      "stats": { "damage": 14, "range": 18, "cooldown": 1.0, "sight": 20 }
+      "stats": { "damage": 14, "range": 18, "cooldown": 1.0, "sight": 20, "energyPerSec": 0.04 }
     },
     {
       "level": 3,
       "cost": 50,
-      "stats": { "damage": 26, "range": 24, "cooldown": 0.8, "sight": 26 }
+      "stats": { "damage": 26, "range": 24, "cooldown": 0.8, "sight": 26, "energyPerSec": 0.08 }
     }
   ],
   "upgradeOptions": [

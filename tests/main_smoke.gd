@@ -27,7 +27,13 @@ var _reeled := false
 var _trap_finished := false
 var _guishi_before_trap := 0.0
 var _net_trap := 0.0
+## 本轮招募的同伴带来的击杀加成，捕兽夹净收益要算进去
+var _companion_guishi_bonus: float = 0.0
 var _refueled := false
+## 重开后的第二轮：不续命，验证失败结算
+var _over_reason: String = ""
+var _cycle2_ticks: int = 0
+var _restart_checked := false
 
 
 func check(cond: bool, label: String) -> void:
@@ -55,13 +61,19 @@ func _ready() -> void:
 		_wave_started += 1
 	var wave_end := func(_payload: Dictionary) -> void:
 		_wave_ended += 1
+	var over_record := func(payload: Dictionary) -> void:
+		_over_reason = str(payload.get("reason", ""))
 	bus.call("on", Events.MONSTER_KILLED, counter)
 	bus.call("on", Events.WAVE_STARTED, wave_start)
 	bus.call("on", Events.WAVE_ENDED, wave_end)
+	bus.call("on", Events.GAME_OVER, over_record)
 
 	check(bool(game.call("has_service", Services.PLAYER)), "装上了角色模块")
 	check(bool(game.call("has_service", Services.MONSTERS)), "装上了诡物模块")
 	check(bool(game.call("has_service", Services.WAVES)), "装上了诡潮模块")
+	check(bool(game.call("has_service", Services.LOOT)), "装上了异宝模块")
+	check(bool(game.call("has_service", Services.FARM)), "装上了农田模块")
+	check(bool(game.call("has_service", Services.WEATHER)), "装上了天气模块")
 
 	var actors: Node = main.get("actors")
 	check(actors != null, "表现层已创建")
@@ -94,24 +106,378 @@ func _physics_process(_delta: float) -> void:
 		_refuel_checks()
 	_trap_flow()
 
-	if _ticks >= TOTAL_TICKS:
+	if _ticks >= TOTAL_TICKS and not _restart_checked:
 		_final_checks()
-		get_tree().quit(1 if fails > 0 else 0)
+		_start_failure_cycle()
+		_restart_checked = true
+		return
+	if _restart_checked:
+		_cycle2_ticks += 1
+		if _cycle2_ticks >= TOTAL_TICKS:
+			_failure_cycle_checks()
+			get_tree().quit(1 if fails > 0 else 0)
+
+
+func _view_checks() -> void:
+	print("=== 主场景：视野与分辨率 ===")
+	var scroll: Variant = hud_label("hud_scroll")
+	check(scroll is ScrollContainer, "HUD 有滚动容器")
+	check((scroll as ScrollContainer).custom_minimum_size.y > 0, "滚动区高度跟随视口")
+	var cam: Camera3D = main.get("cam")
+	check(cam != null, "相机存在")
+	var dist_before: float = float(main.get("_cam_dist"))
+	var pitch: float = float(main.get("_cam_pitch"))
+	var pos_before: Vector3 = cam.global_position
+
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	main.call("_unhandled_input", wheel)
+	check(float(main.get("_cam_dist")) < dist_before, "滚轮向上拉近视野")
+	check(not cam.global_position.is_equal_approx(pos_before), "相机位置随缩放改变")
+	var dir: Vector3 = (main.get("_cam_target") as Vector3) - cam.global_position
+	check(is_equal_approx(asin(clampf(dir.normalized().y, -1.0, 1.0)), -pitch),
+		"缩放后俯仰角不变（固定视角）")
+
+	var key := InputEventKey.new()
+	key.keycode = KEY_MINUS
+	key.pressed = true
+	main.call("_unhandled_input", key)
+	check(is_equal_approx(float(main.get("_cam_dist")), dist_before), "减号键还原视野距离")
+
+	var option: OptionButton = hud_label("resolution")
+	check(option != null and option.item_count == 5, "分辨率下拉有 5 个预设")
+	main.call("apply_resolution", 2)
+	check(int(main.get("_resolution_index")) == 2, "切换分辨率后状态更新")
+	main.call("apply_resolution", 1)
+
+	# 重启按钮：首次点击进入确认态，不立刻重开；超时自动复位
+	var restart_btn: Button = hud_label("btn_restart") as Button
+	check(restart_btn != null, "HUD 有重启游戏按钮")
+	var clock_before: Clock = game.get("clock")
+	var day_before: int = int(clock_before.day)
+	main.call("_on_restart_game")
+	check(int(main.get("_restart_confirm_deadline")) > 0, "首次点击重启进入确认态")
+	check(restart_btn != null and restart_btn.text == "确认重启？", "确认态按钮文字变化")
+	check(int(clock_before.day) == day_before, "首次点击不立刻重开")
+	# 模拟确认超时：把 deadline 拨到过去，跑一帧 _process 应复位
+	main.set("_restart_confirm_deadline", 1)
+	main.call("_process", 0.0)
+	check(int(main.get("_restart_confirm_deadline")) == 0, "确认超时后状态复位")
+	check(restart_btn != null and restart_btn.text == "重启游戏", "确认超时后按钮文字还原")
+
+	# 修复按钮：诡火完好时禁用，文字带修复价
+	var repair_btn: Button = hud_label("btn_repair") as Button
+	check(repair_btn != null, "HUD 有修复诡火按钮")
+	check(repair_btn != null and repair_btn.disabled, "诡火完好时修复按钮禁用")
+	check(repair_btn != null and repair_btn.text.contains("诡石"), "修复按钮显示花费")
+	main.call("_on_repair_fire")
+	var hint: Label = main.get("_hint") as Label
+	check(hint != null and hint.text.contains("没坏"), "完好的火点修复给出提示")
+
+	# P2 主动熄火：按钮状态、渐灭、诱敌黑雾、免费重燃
+	_quench_checks()
+	# 完整版系统：坊市 / 同伴 / 祭塔 / 任务
+	_full_version_checks()
+
+	# 近战按钮与空格键
+	var attack_btn: Button = hud_label("btn_attack") as Button
+	check(attack_btn != null, "HUD 有近战攻击按钮")
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	space.pressed = true
+	main.call("_unhandled_input", space)
+	check((main.get("_hint") as Label).text.contains("落空"), "空格攻击无目标时提示落空")
+	main.call("_on_player_attack")
+	check((main.get("_hint") as Label).text.contains("落空"), "攻击按钮无目标时同样提示")
+
+
+## P2：主动熄火→渐灭/黑雾/诱敌→免费重燃的完整 UI 链路。
+func _quench_checks() -> void:
+	print("=== 主场景：主动熄火与重燃 ===")
+	var fire: Object = game.call("service", Services.FIRE)
+	var quench_btn: Button = hud_label("btn_quench") as Button
+	var relight_btn: Button = hud_label("btn_relight") as Button
+	check(quench_btn != null and relight_btn != null, "HUD 有熄火与重燃按钮")
+	check(quench_btn != null and not quench_btn.disabled, "火亮着时熄火按钮可用")
+	check(relight_btn != null and relight_btn.disabled, "火亮着时重燃按钮禁用")
+
+	var world: WorldEnvironment = main.get("world_env")
+	var fog_before := 0.0
+	if world != null and world.environment != null:
+		fog_before = world.environment.fog_density
+	main.call("_on_quench_fire")
+	check(not bool(fire.call("is_alive", "fire_main")), "熄火按钮让主火熄灭")
+	check(bool(fire.call("is_quenched", "fire_main")), "主火进入主动熄火态")
+	check(not bool(fire.call("is_damaged", "fire_main")), "主动熄火不损坏，无需花诡石")
+	check((main.get("_hint") as Label).text.contains("诱敌"), "熄火后提示诱敌用途")
+	main.call("_refresh_hud")
+	check((hud_label("lure") as Label).text.contains("秒"), "诱敌行显示倒计时")
+	check(relight_btn != null and not relight_btn.disabled, "熄火后重燃按钮可用")
+
+	var nodes: Dictionary = main.get("fire_nodes")
+	var entry: Dictionary = nodes.get("fire_main", {})
+	check(not entry.is_empty(), "主火视觉节点存在")
+	if entry.is_empty():
+		return
+	var fade_before := float(entry.get("fade", 1.0))
+	for i: int in 10:
+		main.call("_process", 0.0)
+	check(float(entry.get("fade", 1.0)) < fade_before, "光源逐帧渐灭，不是瞬间黑")
+	check(is_equal_approx(float(entry.get("fadeTarget", -1.0)), 0.0), "渐灭目标为全暗")
+	var light: OmniLight3D = entry["light"] as OmniLight3D
+	check(light != null and light.light_energy < 3.0, "光源能量随渐灭下降")
+	if world != null and world.environment != null:
+		check(world.environment.fog_density > fog_before, "黑雾侵袭：雾浓度上升")
+
+	main.call("_on_relight_fire")
+	check(bool(fire.call("is_alive", "fire_main")), "重燃按钮让火重新亮起")
+	check(float(entry.get("fadeTarget", 0.0)) == 1.0, "重燃后渐亮目标恢复")
+	main.call("_refresh_hud")
+	check(relight_btn != null and relight_btn.disabled, "重燃后按钮再次禁用")
+	check(quench_btn != null and not quench_btn.disabled, "重燃后熄火按钮恢复可用")
+
+
+## 完整版批次：坊市买卖鉴定、NPC 赠礼招募、祭塔献祭、任务领奖的 UI 链路。
+func _full_version_checks() -> void:
+	print("=== 主场景：坊市 / 同伴 / 祭塔 / 任务 ===")
+	var eco: Object = game.call("service", Services.ECONOMY)
+	var market_svc: Object = game.call("service", Services.MARKET)
+	var npc_svc: Object = game.call("service", Services.NPC)
+	var ritual_svc: Object = game.call("service", Services.RITUAL)
+	var quest_svc: Object = game.call("service", Services.QUEST)
+	var items_svc: Object = game.call("service", Services.ITEMS)
+	check(market_svc != null and npc_svc != null, "装上了坊市与 NPC 模块")
+	check(ritual_svc != null and quest_svc != null, "装上了祭塔与任务模块")
+
+	var baseline := float(eco.call("get_guishi"))
+	for key: String in ["market", "npc", "ritual", "quest", "charm"]:
+		check(hud_label(key) != null, "HUD 有 %s 行" % key)
+	for key: String in ["btn_buy_seed", "btn_sell_item", "btn_appraise",
+			"btn_gift", "btn_recruit", "btn_sacrifice", "btn_claim_quest"]:
+		check(hud_label(key) != null, "HUD 有 %s 按钮" % key)
+	main.call("_refresh_hud")
+	check((hud_label("market") as Label).text.contains("声望 0"), "坊市行显示声望")
+	check((hud_label("quest") as Label).text.contains("第一桶金"), "任务行显示当前节点")
+	check((hud_label("charm") as Label).text == "无", "未被魅惑时显示无")
+	check((hud_label("btn_claim_quest") as Button).disabled, "任务未完成不能领奖")
+	check((hud_label("btn_recruit") as Button).disabled, "好感不足不能招募")
+	check((hud_label("btn_sacrifice") as Button).disabled, "没有尸体不能献祭")
+
+	# 坊市买种子 → 赠礼三次 → 招募瘸猴
+	main.call("_on_buy_seed")
+	check(int(items_svc.call("count_of", "mushroom_seed")) >= 1, "坊市买种子进背包")
+	main.call("_refresh_hud")
+	check((hud_label("market") as Label).text.contains("声望 1"), "交易提升坊市声望")
+	main.call("_on_gift_npc")
+	check(int(npc_svc.call("affinity_of", "hou")) == 1, "赠礼提升瘸猴好感")
+	for i: int in 2:
+		market_svc.call("buy", "mushroom_seed")
+		main.call("_on_gift_npc")
+	check(int(npc_svc.call("affinity_of", "hou")) == 3, "凑够 3 点好感")
+	main.call("_refresh_hud")
+	check(not (hud_label("btn_recruit") as Button).disabled, "好感够了招募按钮可用")
+	main.call("_on_recruit_npc")
+	check((npc_svc.call("companions") as Array).has("hou"), "瘸猴成功入队")
+	_companion_guishi_bonus = float(npc_svc.call("bonus_of", "guishiMul"))
+	check(_companion_guishi_bonus > 0.0, "同伴提供击杀加成")
+
+	# 鉴定与出售（赠礼把种子送完了，先补一件）
+	market_svc.call("buy", "mushroom_seed")
+	main.call("_on_appraise")
+	check((main.get("_hint") as Label).text.contains("品级"), "鉴定给出品级提示")
+	main.call("_on_sell_item")
+	check(float(eco.call("get_guishi")) > 0.0, "出售异宝有诡石入账")
+
+	# 击杀留尸 → 献祭
+	bus.call("emit", Events.MONSTER_KILLED, {
+		"id": "test_kill", "kind": "monkey_ghost", "guishi": 0.0, "pos": Vector3.ZERO,
+	})
+	check(int(ritual_svc.call("corpses")) >= 1, "击杀留下尸体")
+	main.call("_refresh_hud")
+	check(not (hud_label("btn_sacrifice") as Button).disabled, "有尸体后献祭按钮可用")
+	main.call("_on_sacrifice")
+	check(int(ritual_svc.call("corpses")) == 0, "献祭消耗尸体")
+
+	# 任务推进 → 领奖 → 链式开启下一节点
+	for i: int in 3:
+		bus.call("emit", Events.MONSTER_KILLED, {
+			"id": "quest_kill%d" % i, "kind": "monkey_ghost", "guishi": 0.0,
+			"pos": Vector3.ZERO,
+		})
+	check(bool(quest_svc.call("is_complete", "first_gold")), "击杀推进第一桶金任务")
+	main.call("_refresh_hud")
+	check(not (hud_label("btn_claim_quest") as Button).disabled, "完成后领奖按钮可用")
+	main.call("_on_claim_quest")
+	var active: Array = quest_svc.call("active")
+	check(not active.is_empty(), "领奖后开启下一任务")
+	if not active.is_empty():
+		check(str((active[0] as Dictionary).get("id", "")) == "mimic_expose", "链式进入伪装者节点")
+
+	# 账目复原：新系统的钱不能影响后面捕兽夹净收益基线
+	var current := float(eco.call("get_guishi"))
+	if current > baseline:
+		eco.call("spend", current - baseline)
+	elif current < baseline:
+		eco.call("add", baseline - current)
+	check(is_equal_approx(float(eco.call("get_guishi")), baseline), "完整版系统测试账目复原")
 
 
 func _input_checks() -> void:
+	_view_checks()
 	print("=== 主场景：输入 ===")
 	var hit: Variant = main.call("_pick_ground", Vector2(640, 360))
 	check(hit != null and hit is Vector3, "屏幕点能投到地面")
 
 	var player: Object = game.call("service", Services.PLAYER)
-	main.call("_on_click_move", Vector3(2, 0, 0))
+	# 目标点仍留在光圈内：角色圈外会被诡物追击，这里只验证输入链路
+	main.call("_on_click_move", Vector3(-0.5, 0, -3))
 	check(bool(player.call("is_moving")), "左键点地后角色开始走")
 
 	# 角色在火旁（圈内），落点在圈外、距离 5.5 米——满足抛夹规则
 	main.call("_on_click_throw", Vector3(6, 0, -3))
 	var eco: Object = game.call("service", Services.ECONOMY)
 	check(str(eco.call("state")) == "waiting", "右键抛夹成功")
+	# 地图扩大后等待咬钩更久，期间的击杀收入不能算进捕兽夹净收益
+	_guishi_before_trap = float(eco.call("get_guishi"))
+
+	# 方向键：按下持续朝屏幕方向走，松开停下
+	_keyboard_checks()
+	_build_ui_checks()
+	_farm_ui_checks()
+
+
+## 方向键走的是输入链路 + player.move_to，不靠真的按住键盘。
+func _keyboard_checks() -> void:
+	print("=== 主场景：方向键移动 ===")
+	var player: Object = game.call("service", Services.PLAYER)
+	var before: Vector3 = player.call("position")
+	var down := InputEventKey.new()
+	down.keycode = KEY_RIGHT
+	down.pressed = true
+	main.call("_unhandled_input", down)
+	main.call("_apply_keyboard_move")
+	var target: Vector3 = player.call("target_pos")
+	check(target.x > before.x, "按右键后目标朝 +X")
+	check(str(main.get("_place_def")).is_empty(), "方向键不会误进放置模式")
+
+	var up := InputEventKey.new()
+	up.keycode = KEY_RIGHT
+	up.pressed = false
+	main.call("_unhandled_input", up)
+	main.call("_apply_keyboard_move")
+	check(not bool(player.call("is_moving")), "松开方向键后停下")
+
+
+## 走一遍主场景的建造交互：按钮 → 放置模式 → 落点 → 升级/拆除。
+func _build_ui_checks() -> void:
+	print("=== 主场景：建造交互 ===")
+	var build: Object = game.call("service", Services.BUILD)
+	var eco: Object = game.call("service", Services.ECONOMY)
+	# 建造测试要花诡石，先补足预算；结束时回到入口余额，
+	# 否则后面捕兽夹净收益的基线（_guishi_before_trap）会被带偏。
+	var baseline := float(eco.call("get_guishi"))
+	eco.call("add", 100.0)
+	var guishi_before := float(eco.call("get_guishi"))
+	var count_before: int = (build.call("ids") as Array).size()
+
+	main.call("_start_place", "arrow_tower")
+	check(str(main.get("_place_def")) == "arrow_tower", "建造按钮进入放置模式")
+	check(main.get("_place_preview") != null, "放置模式有地面预览圈")
+
+	main.call("_try_place", Vector3(3, 0, -3))
+	var tid := ""
+	for id: Variant in build.call("ids"):
+		if str(build.call("def_of", str(id))) == "arrow_tower":
+			tid = str(id)
+	check(not tid.is_empty(), "左键落点后箭塔出现")
+	check((build.call("ids") as Array).size() == count_before + 1, "建筑数量 +1")
+	check(is_equal_approx(float(eco.call("get_guishi")), guishi_before - 10.0), "建造扣 10 诡石")
+	check((main.get("building_nodes") as Dictionary).has(tid), "箭塔模型已创建")
+	check(str(main.get("_place_def")).is_empty(), "建完自动退出放置模式")
+	check(main.get("_place_preview") == null, "退出放置模式后预览圈清掉")
+	var rows: Dictionary = main.get("building_rows")
+	check(rows.has(tid), "建筑列表出现该塔")
+
+	# 同位置再放：校验失败、不扣钱、仍留在放置模式
+	main.call("_start_place", "arrow_tower")
+	var g2 := float(eco.call("get_guishi"))
+	main.call("_try_place", Vector3(3, 0, -3))
+	check((build.call("ids") as Array).size() == count_before + 1, "重叠位置建不了")
+	check(is_equal_approx(float(eco.call("get_guishi")), g2), "建造失败不扣钱")
+	check(str(main.get("_place_def")) == "arrow_tower", "失败后仍在放置模式可重试")
+	main.call("_cancel_place")
+	check(str(main.get("_place_def")).is_empty(), "右键/Esc 能取消放置")
+
+	# 升级：真的按列表里的"升级"按钮 → 弹三选一 → 选完才升级
+	(rows[tid]["upgrade"] as Button).pressed.emit()
+	check(int(build.call("level_of", tid)) == 1, "选词条前等级不变")
+	var pending: Dictionary = build.call("pending_perks")
+	check(pending.has(tid), "升级弹出三选一")
+	if pending.has(tid):
+		var options: Array = pending[tid]["options"]
+		build.call("choose_perk", str((options[0] as Dictionary).get("id", "")))
+	check(int(build.call("level_of", tid)) == 2, "选完词条后升到 2 级")
+
+	# 拆除：按列表里的"拆除"按钮，服务与表现层一起移除
+	rows = main.get("building_rows")
+	(rows[tid]["remove"] as Button).pressed.emit()
+	check(not (build.call("ids") as Array).has(tid), "拆除后建筑移除")
+	check(not (main.get("building_nodes") as Dictionary).has(tid), "拆除后模型移除")
+
+	# 账目复原到入口余额，别影响后面捕兽夹的净收益断言
+	var current := float(eco.call("get_guishi"))
+	if current > baseline:
+		eco.call("spend", current - baseline)
+	elif current < baseline:
+		eco.call("add", baseline - current)
+	check(is_equal_approx(float(eco.call("get_guishi")), baseline), "建造测试账目复原")
+
+
+## 农田交互：按钮 → 放置 3×3 农田 → 列表里的种植按钮真按下 → 拆除。
+func _farm_ui_checks() -> void:
+	print("=== 主场景：农田交互 ===")
+	var build: Object = game.call("service", Services.BUILD)
+	var farm: Object = game.call("service", Services.FARM)
+	var eco: Object = game.call("service", Services.ECONOMY)
+	check(farm != null, "装上了农田模块")
+	check((hud_label("btn_build_farm") as Button) != null, "有建造农田按钮")
+	var baseline := float(eco.call("get_guishi"))
+	eco.call("add", 100.0)
+
+	main.call("_start_place", "farm")
+	main.call("_try_place", Vector3(0, 0, 9))
+	var fid := ""
+	for id: Variant in build.call("ids"):
+		if str(build.call("def_of", str(id))) == "farm":
+			fid = str(id)
+	check(not fid.is_empty(), "农田放置成功")
+	if fid.is_empty():
+		return
+	check((farm.call("plots", fid) as Array).size() == 4, "1 级农田 4 块地")
+	var rows: Dictionary = main.get("building_rows")
+	check(rows.has(fid), "建筑列表出现农田")
+
+	var before := float(eco.call("get_guishi"))
+	(rows[fid]["plant"] as Button).pressed.emit()
+	var states: Array = farm.call("plots", fid)
+	check(str((states[0] as Dictionary).get("cropId", "")) == "mushroom", "列表种植按钮真的种下作物")
+	check(is_equal_approx(float(eco.call("get_guishi")), before - 2.0), "种植扣 2 诡石")
+
+	rows = main.get("building_rows")
+	(rows[fid]["remove"] as Button).pressed.emit()
+	check((farm.call("plots", fid) as Array).is_empty(), "拆除后农田地块清空")
+	var current := float(eco.call("get_guishi"))
+	if current > baseline:
+		eco.call("spend", current - baseline)
+	elif current < baseline:
+		eco.call("add", baseline - current)
+	check(is_equal_approx(float(eco.call("get_guishi")), baseline), "农田测试账目复原")
+
+
+func hud_label(key: String) -> Variant:
+	var hud: Dictionary = main.get("hud")
+	return hud.get(key, null)
 
 
 ## 入夜前续命：点两次"投入诡石"。
@@ -130,19 +496,17 @@ func _refuel_checks() -> void:
 	check(is_equal_approx(fuel_after, 30.0), "加满到容量上限 30")
 
 
-## 捕兽夹流程：咬钩后拉回，拖进光圈后补刀。
+## 捕兽夹流程：咬钩后拉回，拉回完成即补刀（与光圈无关）。
 func _trap_flow() -> void:
 	if _trap_finished:
 		return
 	var eco: Object = game.call("service", Services.ECONOMY)
-	var fire: Object = game.call("service", Services.FIRE)
 	var state := str(eco.call("state"))
 	if state == "sprung" and not _reeled:
 		main.call("_on_reel")
 		_reeled = true
 	elif state == "reeled" and _reeled:
-		var pos: Vector3 = eco.get("trap_monster_pos")
-		if bool(fire.call("is_safe", pos)):
+		if float(eco.get("_reel_progress")) >= 1.0:
 			main.call("_on_finish")
 			_trap_finished = str(eco.call("state")) == "idle"
 			# 补刀一结束就记账：之后的续命和击杀收入不算在这一轮里
@@ -152,7 +516,10 @@ func _trap_flow() -> void:
 func _final_checks() -> void:
 	print("=== 主场景：捕兽夹走完一轮 ===")
 	check(_trap_finished, "抛夹 → 咬钩 → 拉回 → 补刀 全部完成")
-	check(is_equal_approx(_net_trap, -2.0), "一轮捕兽夹净亏 2（造价 3，收益 1，实际 %.0f）" % _net_trap)
+	# 基线在抛夹之后记；抛夹免费，所以这里算的就是补刀净收益 +1
+	var expected_net := 1.0 * (1.0 + _companion_guishi_bonus)
+	check(is_equal_approx(_net_trap, expected_net),
+		"免费抛夹后补刀净赚 %.2f 诡石（含同伴加成，实际 %.2f）" % [expected_net, _net_trap])
 
 	print("=== 主场景：整夜诡潮 ===")
 	check(_wave_started >= 1, "入夜开了波（%d 次）" % _wave_started)
@@ -167,6 +534,62 @@ func _final_checks() -> void:
 
 	var fire: Object = game.call("service", Services.FIRE)
 	check(bool(fire.call("is_alive", "fire_main")), "续命两次后诡火撑过了整夜")
+
+
+## 第一轮结束后重开：干净状态检查，然后第二轮不续命跑到失败。
+func _start_failure_cycle() -> void:
+	print("=== 主场景：第一轮未失败 ===")
+	check(_over_reason.is_empty(), "续命两轮撑过整夜，不触发失败")
+
+	print("=== 主场景：重开（走按钮两步确认） ===")
+	main.call("_on_restart_game")  # 第一次：进确认态
+	check(int(main.get("_restart_confirm_deadline")) > 0, "重开按钮首次点击进入确认态")
+	main.call("_on_restart_game")  # 第二次：真重开
+	check(int(main.get("_restart_confirm_deadline")) == 0, "二次点击后确认态清空")
+	var restart_btn: Button = hud_label("btn_restart") as Button
+	check(restart_btn != null and restart_btn.text == "重启游戏", "真重开后按钮文字复位")
+	var eco: Object = game.call("service", Services.ECONOMY)
+	var fire: Object = game.call("service", Services.FIRE)
+	var player: Object = game.call("service", Services.PLAYER)
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	var go: Object = game.call("service", Services.GAMEOVER)
+	check(is_equal_approx(float(eco.call("get_guishi")), 10.0), "重开后诡石回到 10")
+	check(is_equal_approx(float(eco.call("durability")), 5.0), "重开后捕兽夹耐久回到 5")
+	var clock: Clock = game.get("clock")
+	check(int(clock.day) == 1, "重开后回到第 1 天")
+	check(int(monsters.call("count")) == 0, "重开后场上无诡物")
+	check(bool(fire.call("is_alive", "fire_main")), "重开后诡火重新点亮")
+	check(is_equal_approx(float(player.call("hp")), float(player.call("max_hp"))), "重开后玩家满血")
+	check(not bool(go.call("is_over")), "重开后失败状态清空")
+	var actors: Node = main.get("actors")
+	check(int(actors.call("monster_node_count")) == 0, "重开后诡物表现节点清空")
+
+	# bus.reset() 清掉了测试自己的订阅，重新挂上
+	var over_record := func(payload: Dictionary) -> void:
+		_over_reason = str(payload.get("reason", ""))
+	bus.call("on", Events.GAME_OVER, over_record)
+	_over_reason = ""
+	_cycle2_ticks = 0
+
+
+func _failure_cycle_checks() -> void:
+	print("=== 主场景：不续命 → 失败结算 ===")
+	# 亮度不足后高阶诡物能进圈扑人：火灭与角色死亡都可能先发生
+	check(_over_reason == "fire_out" or _over_reason == "player_dead",
+		"入夜不续命触发失败结算（实际 %s）" % _over_reason)
+	var go: Object = game.call("service", Services.GAMEOVER)
+	check(bool(go.call("is_over")), "失败状态可查询")
+	var s: Dictionary = go.call("summary")
+	check(s.has("day") and s.has("kills") and s.has("guishi"), "结算数据齐全")
+	var settlement: Dictionary = main.get("settlement")
+	var layer: CanvasLayer = settlement["layer"]
+	var label: Label = settlement["label"]
+	check(layer.visible, "结算画面显示")
+	var text := label.text
+	check(text.contains("存活天数") and text.contains("击杀") and text.contains("诡石"), "结算画面显示天数/击杀/诡石/原因")
+	var reason_text := "诡火熄灭" if _over_reason == "fire_out" else "角色死亡"
+	check(text.contains(reason_text), "失败原因被翻译成人话（%s）" % reason_text)
+	check(not bool(game.get("running")), "失败后逻辑停止")
 
 	print("")
 	print("通过 %d 项，失败 %d 项" % [passes, fails])

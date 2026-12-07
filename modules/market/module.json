@@ -1,0 +1,12 @@
+{
+  "id": "market",
+  "name": "坊市",
+  "entry": "market.gd",
+  "order": 60,
+  "contract": "1.10",
+  "provides": ["market"],
+  "requires": ["economy", "items"],
+  "emits": ["market.purchased", "market.sold", "item.appraised"],
+  "subscribes": ["day.started"],
+  "data": ["data/config/market.json"]
+}

@@ -7,12 +7,13 @@ extends Module
 ##
 ## 规则要点：
 ##   - 抛夹要求人站在光圈内、落点在光圈外（往圈里抛没意义）
-##   - 补刀必须等诡物被拖进光圈（诡物怕光）
+##   - 补刀必须等拉回完成（拖到手边），与光圈无关
 ##   - 落空不损耐久，咬钩后补刀才损耐久，耐久耗尽夹子损坏
+##   - 捕兽夹是免费的人力机械（小说设定）：抛夹不花诡石，损坏后自动换新
 ##
 ## 对外服务：
 ##   - economy: get / add / spend / can_afford
-##   - trap: state / durability / throw_trap / reel / finish
+##   - trap: state / durability / throw_trap / reel / finish / replace
 ##
 ## 数值来自 `data/config/economy.json` 与 `data/monsters/*.json` 的 guishi。
 
@@ -123,9 +124,6 @@ func throw_trap(from: Vector3, to: Vector3) -> bool:
 
 	var eco: Dictionary = game.data().call("cfg", "economy")
 	var trap_cfg: Dictionary = eco.get("trap", {})
-	var cost := float(trap_cfg.get("cost", 3.0))
-	if not can_afford(cost):
-		return false
 
 	# 规则：人必须在光圈内
 	var fire: Object = game.service(Services.FIRE)
@@ -144,9 +142,7 @@ func throw_trap(from: Vector3, to: Vector3) -> bool:
 	if dist < min_d or dist > max_d:
 		return false
 
-	if not spend(cost):
-		return false
-
+	# 捕兽夹是免费工具，不花诡石
 	trap_from = from
 	trap_to = to
 	trap_state = STATE_WAITING
@@ -168,15 +164,12 @@ func reel() -> bool:
 	return true
 
 
-## 补刀刨尸。只能在诡物被拖进光圈后调用。获得诡石。
+## 补刀刨尸。只能在拉回完成后调用。获得诡石。
 func finish() -> bool:
 	if trap_state != STATE_REELED:
 		return false
-	var fire: Object = game.service(Services.FIRE)
-	if fire == null:
-		return false
-	# 规则：必须已拖进光圈
-	if not bool(fire.call("is_safe", trap_monster_pos)):
+	# 规则：必须已拉回到手边。补刀与光圈无关，只看拉回进度。
+	if _reel_progress < 1.0:
 		return false
 
 	var monster_def: Dictionary = game.data().call("monster", trap_monster_kind)
@@ -193,13 +186,18 @@ func finish() -> bool:
 	})
 	game.bus().call("emit", Events.TRAP_CLEARED, {"id": "trap", "guishi": reward})
 
-	# 咬钩后补刀才损耐久
+	# 咬钩后补刀才损耐久；夹子免费，坏了立刻换新，不让玩家卡死
 	trap_durability -= 1
 	if trap_durability <= 0:
-		trap_durability = 0
 		game.bus().call("emit", Events.TRAP_EXPIRED, {"id": "trap", "reason": "worn"})
+		replace()
 	_reset_trap()
 	return true
+
+
+## 换新捕兽夹（免费）。损坏或手动点击时补满耐久。
+func replace() -> void:
+	trap_durability = trap_max_durability
 
 
 # ---------- 内部 ----------
