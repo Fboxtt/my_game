@@ -159,6 +159,14 @@
     ],
     "r2-taskboard": [
       "**"
+    ],
+    "ecology": [
+      "modules/ecology/**",
+      "data/config/ecology.json"
+    ],
+    "livestock": [
+      "modules/livestock/**",
+      "data/config/livestock.json"
     ]
   },
   "anyone": [
@@ -261,7 +269,15 @@
     "npc.left": "population",
     "satiety.low": "population",
     "tag.added": "population",
-    "lord.levelChanged": "population"
+    "lord.levelChanged": "population",
+    "corruption.changed": "ecology",
+    "creature.ghostified": "ecology",
+    "creature.mutated": "ecology",
+    "creature.died": "ecology",
+    "livestock.fed": "livestock",
+    "livestock.bred": "livestock",
+    "livestock.slaughtered": "livestock",
+    "meat.eaten": "livestock"
   },
   "serviceOwners": {
     "fire": "fire",
@@ -295,7 +311,9 @@
     "events": "events",
     "quality": "quality",
     "story": "story",
-    "population": "population"
+    "population": "population",
+    "ecology": "ecology",
+    "livestock": "livestock"
   },
   "commits": {
     "pattern": "^(module|global|fix|data|asset|plan)\\(([a-z0-9_-]+)\\): .{4,}$",
@@ -331,7 +349,8 @@
         "onlyOwners": [
           "integration",
           "stage2-3",
-          "growth-rewrite"
+          "growth-rewrite",
+          "r2-taskboard"
         ],
         "scopes": [
           "core",

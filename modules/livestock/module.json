@@ -1,0 +1,23 @@
+{
+  "id": "livestock",
+  "name": "养殖与食物链",
+  "entry": "livestock.gd",
+  "order": 101,
+  "contract": "1.17.0",
+  "provides": [
+    "livestock"
+  ],
+  "requires": [],
+  "emits": [
+    "livestock.fed",
+    "livestock.bred",
+    "livestock.slaughtered",
+    "meat.eaten"
+  ],
+  "subscribes": [
+    "day.started"
+  ],
+  "data": [
+    "data/config/livestock.json"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "penCapacity": 6,
+  "feedPerDay": 1.0,
+  "breeding": {
+    "minAge": 2,
+    "intervalDays": 3,
+    "feedThreshold": 0.6,
+    "offspring": 1
+  },
+  "production": {
+    "chicken": {"item": "egg", "amount": 1, "intervalDays": 1},
+    "rabbit": {"item": "meat", "amount": 1, "intervalDays": 2},
+    "pig": {"item": "meat", "amount": 2, "intervalDays": 3},
+    "deer": {"item": "meat", "amount": 2, "intervalDays": 3},
+    "wolf": {"item": "meat", "amount": 1, "intervalDays": 4},
+    "crow": {"item": "meat", "amount": 1, "intervalDays": 3},
+    "ox": {"item": "milk", "amount": 2, "intervalDays": 2},
+    "snake": {"item": "meat", "amount": 1, "intervalDays": 4}
+  },
+  "slaughter": {
+    "meatYield": 2,
+    "boneYield": 1,
+    "hideYield": 1
+  },
+  "meat": {
+    "normal": {"affinity": "none"},
+    "mutant": {"affinity": "effect", "usesEcologyEffect": true},
+    "ghostEater": {"affinity": "law", "bonus": 2},
+    "rawGhost": {"hp": -10, "sanity": -5}
+  },
+  "ghostifyRisk": {
+    "enabled": true,
+    "baseChance": 0.05,
+    "corruptionFactor": 0.01
+  }
+}

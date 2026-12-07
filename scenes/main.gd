@@ -36,6 +36,8 @@ var audio_view: AudioView
 var quality_view: QualityView
 ## 建筑动画表现层：驱动弩机转向/炮管后坐/城门开合/叶片旋转/火苗跳动（WP-13）
 var building_anim: AnimView = AnimView.new()
+## 生态净化节流计时（WP-16）：每 0.5 秒按光圈净化一次侵染度
+var _purify_timer: float = 0.0
 var fire_nodes: Dictionary = {}  # 诡火 id -> { "light": OmniLight3D, "ring": MeshInstance3D }
 var building_nodes: Dictionary = {}  # 建筑 id -> Node3D
 var fire_id: String = "fire_main"
@@ -294,6 +296,17 @@ func _process(delta: float) -> void:
 		alarm = fuel_ratio < 0.2
 	building_anim.tick(delta, {"fire_fuel_ratio": fuel_ratio, "fire_alarm": alarm})
 	actors.set_fire_ctx(fuel_ratio, alarm)
+	# 生态净化（WP-16/EC-02）：诡火光圈内侵染归零，扩张光圈=扩张净土
+	_purify_timer += delta
+	if _purify_timer >= 0.5:
+		_purify_timer = 0.0
+		var eco_svc: Object = game.call("service", Services.ECOLOGY)
+		if eco_svc != null:
+			var radius := float(fire_svc.call("radius_of", fire_id)) if fire_svc != null else 0.0
+			if radius > 0.0 and not fire_nodes.is_empty():
+				var entry: Dictionary = fire_nodes.get(fire_id, {})
+				var fp: Vector3 = entry.get("pos", Vector3.ZERO)
+				eco_svc.call("purify", fp, radius)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -845,6 +858,7 @@ func _build_hud() -> void:
 	hud["day"] = _add_row(vbox, "天数")
 	hud["chapter"] = _add_row(vbox, "章节目标")
 	hud["phase"] = _add_row(vbox, "时段")
+	hud["ecology"] = _add_row(vbox, "生态")
 	hud["fuel"] = _add_row(vbox, "燃料")
 	hud["radius"] = _add_row(vbox, "安全半径")
 	hud["brightness"] = _add_row(vbox, "亮度/威慑")
@@ -1336,6 +1350,19 @@ func _refresh_hud() -> void:
 		var ch_prog := float(story.call("chapter_progress"))
 		(hud["chapter"] as Label).text = "%s %d%%" % [ch_title, int(round(ch_prog * 100.0))]
 	(hud["phase"] as Label).text = _phase_label(clock.phase())
+	# 生态：玩家所在位置的侵染档位（WP-16），让玩家理解光圈=生态边界
+	if hud.has("ecology"):
+		var eco: Object = game.call("service", Services.ECOLOGY)
+		if eco != null:
+			var pos: Vector3 = Vector3.ZERO
+			var player_svc: Object = game.call("service", Services.PLAYER)
+			if player_svc != null:
+				pos = player_svc.call("position")
+			var cval := float(eco.call("corruption_at", pos))
+			var cname := str(eco.call("tier_name", cval))
+			(hud["ecology"] as Label).text = "%s %d" % [cname, int(round(cval))]
+		else:
+			(hud["ecology"] as Label).text = "—"
 
 	var fire: Object = game.call("service", Services.FIRE)
 	if fire != null:

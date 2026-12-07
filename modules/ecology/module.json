@@ -1,0 +1,24 @@
+{
+  "id": "ecology",
+  "name": "生态侵染",
+  "entry": "ecology.gd",
+  "order": 100,
+  "contract": "1.17.0",
+  "provides": [
+    "ecology"
+  ],
+  "requires": [],
+  "emits": [
+    "corruption.changed",
+    "creature.ghostified",
+    "creature.mutated",
+    "creature.died"
+  ],
+  "subscribes": [
+    "ritual.sacrificed",
+    "monster.killed"
+  ],
+  "data": [
+    "data/config/ecology.json"
+  ]
+}

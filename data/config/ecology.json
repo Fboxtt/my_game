@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "corruption": {
+    "max": 100,
+    "baseNight": 30,
+    "firePurify": true,
+    "sources": {
+      "bloodMist": 20,
+      "corpsePile": 15,
+      "sacrifice": 10,
+      "monsterActivity": 0.5
+    },
+    "tiers": [
+      {"id": "pure", "name": "净土", "min": 0, "max": 0},
+      {"id": "slight", "name": "微侵染", "min": 1, "max": 25},
+      {"id": "infected", "name": "侵染", "min": 26, "max": 60},
+      {"id": "deep", "name": "深侵染", "min": 61, "max": 85},
+      {"id": "domain", "name": "诡域", "min": 86, "max": 100}
+    ]
+  },
+  "species": {
+    "chicken": {"name": "鸡", "assetId": "animal_chicken", "corruptionTolerance": 15, "mutationChance": 0.30, "ghostifyChance": 0.20, "mutantForm": "animal_mutant_fowl", "ghostForm": "monster_ghost_fowl"},
+    "rabbit": {"name": "兔", "assetId": "animal_rabbit", "corruptionTolerance": 20, "mutationChance": 0.35, "ghostifyChance": 0.25, "mutantForm": "animal_mutant_rabbit", "ghostForm": "monster_ghost_rabbit"},
+    "pig": {"name": "猪", "assetId": "animal_pig", "corruptionTolerance": 18, "mutationChance": 0.28, "ghostifyChance": 0.22, "mutantForm": "animal_mutant_boar", "ghostForm": "monster_ghost_boar"},
+    "deer": {"name": "鹿", "assetId": "animal_deer", "corruptionTolerance": 25, "mutationChance": 0.32, "ghostifyChance": 0.18, "mutantForm": "animal_mutant_stag", "ghostForm": "monster_ghost_stag"},
+    "wolf": {"name": "狼", "assetId": "animal_wolf", "corruptionTolerance": 30, "mutationChance": 0.30, "ghostifyChance": 0.28, "mutantForm": "animal_mutant_hound", "ghostForm": "monster_ghost_hound"},
+    "crow": {"name": "鸦", "assetId": "animal_crow", "corruptionTolerance": 22, "mutationChance": 0.33, "ghostifyChance": 0.27, "mutantForm": "animal_mutant_crow", "ghostForm": "monster_ghost_crow"},
+    "ox": {"name": "牛", "assetId": "animal_ox", "corruptionTolerance": 20, "mutationChance": 0.25, "ghostifyChance": 0.30, "mutantForm": "animal_mutant_ox", "ghostForm": "monster_ghost_ox"},
+    "snake": {"name": "蛇", "assetId": "animal_snake", "corruptionTolerance": 24, "mutationChance": 0.30, "ghostifyChance": 0.30, "mutantForm": "animal_mutant_serpent", "ghostForm": "monster_ghost_serpent"}
+  },
+  "mutationDirections": {
+    "element": {"name": "元素化", "bones": 18, "desc": "元素色自发光，喷吐元素攻击"},
+    "giant": {"name": "巨型化", "bones": 16, "desc": "体型×1.5~2，驮运多"},
+    "boneArmor": {"name": "骨甲化", "bones": 20, "desc": "外骨骼，防御极高"},
+    "multiEye": {"name": "多眼多肢", "bones": 22, "desc": "感知极强，视野大"},
+    "spirit": {"name": "灵智化", "bones": 20, "desc": "可理解指令"},
+    "ghostEater": {"name": "噬诡化", "bones": 25, "desc": "主动捕食诡物"}
+  },
+  "mutants": {
+    "animal_mutant_rabbit": {"name": "灵耳兔", "from": "rabbit", "dirs": ["multiEye", "spirit"], "diet": "grass", "effect": "perception", "bonus": 2},
+    "animal_mutant_boar": {"name": "骨甲猪", "from": "pig", "dirs": ["boneArmor", "giant"], "diet": "omnivore", "effect": "constitution", "bonus": 2},
+    "animal_mutant_crow": {"name": "噬诡鸦", "from": "crow", "dirs": ["ghostEater", "element"], "diet": "huntGhost", "effect": "lightning", "bonus": 5},
+    "animal_mutant_hound": {"name": "诡猎犬", "from": "wolf", "dirs": ["ghostEater", "spirit"], "diet": "huntGhost", "effect": "law", "bonus": 2},
+    "animal_mutant_stag": {"name": "元素鹿", "from": "deer", "dirs": ["element"], "diet": "grass", "effect": "water", "bonus": 5},
+    "animal_mutant_fowl": {"name": "焰羽鸡", "from": "chicken", "dirs": ["element"], "diet": "grain", "effect": "fire", "bonus": 5},
+    "animal_mutant_ox": {"name": "驮山牛", "from": "ox", "dirs": ["giant", "boneArmor"], "diet": "grass", "effect": "constitution", "bonus": 3},
+    "animal_mutant_serpent": {"name": "蜕皮蛇", "from": "snake", "dirs": ["ghostEater"], "diet": "huntGhost", "effect": "poison", "bonus": 5}
+  },
+  "plants": {
+    "plant_mutant_mushroom": {"name": "猴头菇", "effect": "maxHp", "bonus": 5, "dailyLimit": 20},
+    "plant_mutant_snow_lotus": {"name": "雪莲花", "effect": "maxHpSpirit", "bonus": 10, "dailyLimit": 10},
+    "plant_mutant_guishi_vein": {"name": "诡石矿脉", "effect": "produceGuishi", "bonus": 1},
+    "plant_mutant_vine": {"name": "噬诡藤", "effect": "huntGhost", "bones": 0},
+    "plant_mutant_glow_grass": {"name": "荧光草", "effect": "light", "radius": 4.0},
+    "plant_mutant_blood_wheat": {"name": "血穗麦", "effect": "yieldMul", "bonus": 3, "needsCorpse": true}
+  },
+  "ghostified": {
+    "monster_ghost_rabbit": {"name": "诡兔", "from": "rabbit", "sanity": 0, "dropsCorpse": false},
+    "monster_ghost_ox": {"name": "诡牛", "from": "ox", "sanity": 0, "dropsCorpse": false}
+  },
+  "eating": {
+    "rawGhost": {"hp": -10, "sanity": -5},
+    "normalMeat": {"affinity": false},
+    "slaughterSanity": {"normal": -3, "mutant": -5, "spirit": -8},
+    "affinityDailyLimit": 3
+  },
+  "warning": {
+    "panels": {"panic": "恐慌", "bark": "吠叫", "circle": "盘旋"},
+    "corruptionThreshold": 26
+  }
+}

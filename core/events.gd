@@ -139,6 +139,16 @@ const SATIETY_LOW := "satiety.low"
 const TAG_ADDED := "tag.added"
 const LORD_LEVEL_CHANGED := "lord.levelChanged"
 
+## 生态与养殖（WP-16）：侵染 / 三条路 / 养殖 / 超凡食物链
+const CORRUPTION_CHANGED := "corruption.changed"
+const CREATURE_GHOSTIFIED := "creature.ghostified"
+const CREATURE_MUTATED := "creature.mutated"
+const CREATURE_DIED := "creature.died"
+const LIVESTOCK_FED := "livestock.fed"
+const LIVESTOCK_BRED := "livestock.bred"
+const LIVESTOCK_SLAUGHTERED := "livestock.slaughtered"
+const MEAT_EATEN := "meat.eaten"
+
 ## 剧情（WP-08）：章节 / 对话 / 进度标记 / 成就
 const CHAPTER_STARTED := "chapter.started"
 const CHAPTER_COMPLETED := "chapter.completed"
@@ -195,6 +205,15 @@ const DEFS: Dictionary = {
 	SATIETY_LOW: ["npcId", "satiety"],
 	TAG_ADDED: ["tag", "scope"],
 	LORD_LEVEL_CHANGED: ["level"],
+
+	CORRUPTION_CHANGED: ["pos", "value", "tier"],
+	CREATURE_GHOSTIFIED: ["species", "pos", "assetId"],
+	CREATURE_MUTATED: ["species", "pos", "assetId"],
+	CREATURE_DIED: ["species", "pos"],
+	LIVESTOCK_FED: ["penId", "species", "amount"],
+	LIVESTOCK_BRED: ["penId", "species", "count"],
+	LIVESTOCK_SLAUGHTERED: ["penId", "species", "kind", "sanCost"],
+	MEAT_EATEN: ["meatKind", "effect", "affinity"],
 	RITUAL_SACRIFICED: ["kind", "reward", "amount"],
 	RITUAL_REPAIRED: ["fireId"],
 	QUEST_STARTED: ["questId"],
