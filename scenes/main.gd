@@ -32,6 +32,8 @@ var cam: Camera3D
 var actors: ActorView
 ## 音频表现层：把 audio 模块的调用记录转成实际播放器
 var audio_view: AudioView
+## 画质表现层：把 quality 档位参数应用到 Viewport / 阴影 / 光源
+var quality_view: QualityView
 var fire_nodes: Dictionary = {}  # 诡火 id -> { "light": OmniLight3D, "ring": MeshInstance3D }
 var building_nodes: Dictionary = {}  # 建筑 id -> Node3D
 var fire_id: String = "fire_main"
@@ -52,6 +54,9 @@ var _hud_scroll: ScrollContainer
 var _resolution_option: OptionButton
 var _resolution_index: int = 3
 var _display_cfg: Dictionary = {}
+## 画质档位下拉
+var _quality_option: OptionButton
+var _quality_levels: Array[String] = []
 ## 重启二次确认：首次点击进入确认态， deadline 为到期毫秒时间戳（0 表示未确认）
 var _restart_confirm_deadline: int = 0
 const RESTART_CONFIRM_MS: int = 5000
@@ -116,6 +121,13 @@ func _ready() -> void:
 	audio_view.setup(game)
 	_load_saved_volumes()
 
+	# 4c. 画质表现层：应用画质档位到渲染管线，并采样性能
+	quality_view = QualityView.new()
+	quality_view.name = "QualityView"
+	add_child(quality_view)
+	quality_view.setup(game)
+	quality_view.bind_lights(sun, _collect_fire_lights())
+
 	# 5. HUD 与结算界面
 	_build_hud()
 	_build_settlement()
@@ -147,6 +159,7 @@ func _bind_events() -> void:
 	bus.call("on", Events.PERK_OFFERED, _on_perk_offered)
 	bus.call("on", Events.PERK_CHOSEN, _on_perk_chosen)
 	bus.call("on", Events.GAME_OVER, _on_game_over)
+	bus.call("on", Events.QUALITY_CHANGED, _on_quality_changed)
 	# 契约 1.11：防线 / 站点 / 成长 / 势力的表现反馈
 	bus.call("on", Events.DEFENSE_GRINDER, func(p: Dictionary) -> void:
 		var count := int(p.get("count", 0))
@@ -252,6 +265,11 @@ func _process(delta: float) -> void:
 	_update_lighting()
 	if audio_view != null:
 		audio_view.flush()
+	if quality_view != null:
+		quality_view.sample(delta)
+		var prompt := quality_view.pop_prompt()
+		if not prompt.is_empty():
+			_set_hint(prompt)
 	_refresh_hud()
 	_update_place_preview()
 	actors.sync(
@@ -454,6 +472,19 @@ func _on_building_placed(payload: Dictionary) -> void:
 			"light": light, "ring": ring, "pos": pos,
 			"radius": 0.0, "fade": 1.0, "fadeTarget": 1.0,
 		}
+		# 新诡火的点光源阴影要按当前画质档位设置
+		if quality_view != null:
+			quality_view.bind_lights(sun, _collect_fire_lights())
+
+
+func _collect_fire_lights() -> Array:
+	var lights: Array = []
+	for entry: Variant in fire_nodes.values():
+		if entry is Dictionary:
+			var l: Variant = (entry as Dictionary).get("light", null)
+			if l != null:
+				lights.append(l)
+	return lights
 
 
 func _on_building_removed(payload: Dictionary) -> void:
@@ -956,6 +987,31 @@ func _build_hud() -> void:
 			vol_row.add_child(slider)
 			hud["vol_" + bus_name] = slider
 
+	# 画质档位：四选一，切换立即生效；自动降档只降不升
+	var q: Object = game.call("service", Services.QUALITY)
+	if q != null:
+		var q_row := HBoxContainer.new()
+		vbox.add_child(q_row)
+		var q_label := Label.new()
+		q_label.text = "画质"
+		q_label.custom_minimum_size = Vector2(30, 0)
+		q_row.add_child(q_label)
+		_quality_option = OptionButton.new()
+		_quality_levels = q.call("order")
+		var q_levels: Dictionary = q.call("levels")
+		for lv: String in _quality_levels:
+			var lv_name: String = str((q_levels.get(lv, {}) as Dictionary).get("label", lv))
+			_quality_option.add_item(lv_name)
+		var cur_idx: int = _quality_levels.find(str(q.call("level")))
+		_quality_option.selected = maxi(cur_idx, 0)
+		_quality_option.item_selected.connect(_on_quality_selected)
+		_quality_option.custom_minimum_size = Vector2(120, 0)
+		q_row.add_child(_quality_option)
+		hud["quality"] = _quality_option
+		var auto_btn := _add_button(q_row, "自动降档:" + ("开" if bool(q.call("is_auto")) else "关"), _on_toggle_auto_quality)
+		auto_btn.custom_minimum_size = Vector2(96, 0)
+		hud["btn_auto_quality"] = auto_btn
+
 	get_viewport().size_changed.connect(_layout_hud)
 	_layout_hud()
 	if not presets.is_empty() and DisplayServer.get_name() != "headless":
@@ -1073,6 +1129,45 @@ func _on_volume_changed(value: float, bus_name: String) -> void:
 		cfg.set_value("volume", name, float(audio.call("volume_of", name)))
 	cfg.save("user://audio.cfg")
 	_set_hint("%s 音量 %d%%" % [bus_name, int(round(value * 100.0))])
+
+
+func _on_quality_selected(index: int) -> void:
+	var q: Object = game.call("service", Services.QUALITY)
+	if q == null or index < 0 or index >= _quality_levels.size():
+		return
+	var lv := str(_quality_levels[index])
+	if bool(q.call("set_level", lv, "manual")):
+		_set_hint("画质切换到 %s（立即生效）" % str(q.call("label")))
+		_refresh_quality_button()
+
+
+func _on_toggle_auto_quality() -> void:
+	var q: Object = game.call("service", Services.QUALITY)
+	if q == null:
+		return
+	q.call("set_auto", not bool(q.call("is_auto")))
+	_set_hint("自动降档已" + ("开启" if bool(q.call("is_auto")) else "关闭"))
+	_refresh_quality_button()
+
+
+func _refresh_quality_button() -> void:
+	var q: Object = game.call("service", Services.QUALITY)
+	if q == null or not hud.has("btn_auto_quality"):
+		return
+	var btn := hud["btn_auto_quality"] as Button
+	if btn != null:
+		btn.text = "自动降档:" + ("开" if bool(q.call("is_auto")) else "关")
+
+
+func _on_quality_changed(_payload: Dictionary) -> void:
+	# 自动降档后同步下拉显示；手动切换时值已一致，这里幂等
+	var q: Object = game.call("service", Services.QUALITY)
+	if q == null or _quality_option == null:
+		return
+	var idx: int = _quality_levels.find(str(q.call("level")))
+	if idx >= 0 and _quality_option.selected != idx:
+		_quality_option.selected = idx
+	_refresh_quality_button()
 
 
 ## 运行时切换分辨率；全屏预设的 width/height 为 0。

@@ -1,0 +1,83 @@
+{
+  "default": {
+    "desktop": "high",
+    "mobile": "low"
+  },
+  "levels": {
+    "low": {
+      "label": "低",
+      "scale3d": 0.7,
+      "scalingMode": 0,
+      "dirShadowSize": 1024,
+      "dirShadowEnabled": true,
+      "pointShadowEnabled": false,
+      "msaa": 0,
+      "useTaa": false,
+      "screenSpaceAa": 0,
+      "lodThreshold": 0.4,
+      "useMobileModels": true,
+      "maxDrawDistance": 60,
+      "debanding": false
+    },
+    "medium": {
+      "label": "中",
+      "scale3d": 0.85,
+      "scalingMode": 0,
+      "dirShadowSize": 1024,
+      "dirShadowEnabled": true,
+      "pointShadowEnabled": false,
+      "msaa": 0,
+      "useTaa": false,
+      "screenSpaceAa": 1,
+      "lodThreshold": 0.7,
+      "useMobileModels": false,
+      "maxDrawDistance": 90,
+      "debanding": true
+    },
+    "high": {
+      "label": "高",
+      "scale3d": 1.0,
+      "scalingMode": 0,
+      "dirShadowSize": 2048,
+      "dirShadowEnabled": true,
+      "pointShadowEnabled": true,
+      "msaa": 1,
+      "useTaa": false,
+      "screenSpaceAa": 0,
+      "lodThreshold": 1.0,
+      "useMobileModels": false,
+      "maxDrawDistance": 140,
+      "debanding": true
+    },
+    "ultra": {
+      "label": "极致",
+      "scale3d": 1.0,
+      "scalingMode": 1,
+      "dirShadowSize": 4096,
+      "dirShadowEnabled": true,
+      "pointShadowEnabled": true,
+      "msaa": 2,
+      "useTaa": false,
+      "screenSpaceAa": 0,
+      "lodThreshold": 1.0,
+      "useMobileModels": false,
+      "maxDrawDistance": 200,
+      "debanding": true
+    }
+  },
+  "order": ["low", "medium", "high", "ultra"],
+  "autoDownshift": {
+    "enabled": true,
+    "sampleInterval": 2.0,
+    "graceSeconds": 60.0,
+    "consecutiveMisses": 3,
+    "desktop": {"targetFps": 60, "belowFps": 50},
+    "mobile": {"targetFps": 30, "belowFps": 25}
+  },
+  "monitor": {
+    "fps": 0,
+    "drawCalls": 0,
+    "primitives": 0,
+    "videoMem": 0
+  }
+}

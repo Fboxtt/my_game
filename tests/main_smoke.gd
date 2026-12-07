@@ -362,6 +362,20 @@ func _stage23_checks() -> void:
 	check((hud_label("faction") as Label).text.contains("声望 0"), "家族行显示声望")
 	check((hud_label("btn_pay_tribute") as Button).disabled, "未到上缴日按钮禁用")
 
+	# 画质档位控件：四档下拉 + 自动降档开关存在，切档立即生效
+	var qopt := hud_label("quality") as OptionButton
+	check(qopt != null and qopt.item_count == 4, "HUD 有画质四档下拉")
+	check(hud_label("btn_auto_quality") != null, "HUD 有自动降档开关")
+	var qsvc: Object = game.call("service", Services.QUALITY)
+	check(qsvc != null, "quality 服务已装配")
+	if qsvc != null and qopt != null:
+		qopt.selected = 0  # 低档
+		main.call("_on_quality_selected", 0)
+		check(str(qsvc.call("level")) == "low", "切到低档立即生效")
+		check(not bool(qsvc.call("param", "pointShadowEnabled")), "低档关闭点光源阴影")
+		main.call("_on_quality_selected", 3)  # 极致
+		check(str(qsvc.call("level")) == "ultra", "切到极致立即生效")
+
 	# 建墙/绞肉机按钮进入放置模式，取消后恢复普通操作
 	main.call("_start_place", "wall")
 	check(str(main.get("_place_def")) == "wall", "建墙按钮进入放置模式")

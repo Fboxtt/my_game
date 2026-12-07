@@ -129,6 +129,10 @@ const MAP_EVENT_WARNED := "mapEvent.warned"
 const MAP_EVENT_STARTED := "mapEvent.started"
 const MAP_EVENT_RESOLVED := "mapEvent.resolved"
 
+## 画质（WP-06）：档位切换 / 自动降档
+const QUALITY_CHANGED := "quality.changed"
+const QUALITY_AUTO_DOWNSHIFT := "quality.autoDownshift"
+
 
 ## 事件名 -> 载荷字段名数组。校验器据此检查。
 const DEFS: Dictionary = {
@@ -224,6 +228,9 @@ const DEFS: Dictionary = {
 	MAP_EVENT_WARNED: ["id", "text", "seconds"],
 	MAP_EVENT_STARTED: ["id", "name"],
 	MAP_EVENT_RESOLVED: ["id", "choice", "name"],
+
+	QUALITY_CHANGED: ["level", "reason"],
+	QUALITY_AUTO_DOWNSHIFT: ["from", "to"],
 }
 
 
