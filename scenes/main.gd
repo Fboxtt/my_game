@@ -40,6 +40,8 @@ var ui: UIManager
 var building_anim: AnimView = AnimView.new()
 ## 地上掉落物表现节点：drop id -> Node3D（WP-15 拾取）
 var _loot_markers: Dictionary = {}
+## 世界资源节点层（WP-21）：树/矿/草/废墟，左键互动采集
+var world_resources: WorldResources
 ## 互动目标 id 前缀
 const INTERACT_LOOT_PREFIX := "loot_"
 ## 生态净化节流计时（WP-16）：每 0.5 秒按光圈净化一次侵染度
@@ -419,6 +421,15 @@ func _build_scene() -> void:
 	var terrain := SceneBuilder.build_terrain(map_def)
 	add_child(terrain)
 
+	# WP-21：世界资源点（树/矿/草/废墟）注册为互动目标
+	world_resources = WorldResources.new()
+	world_resources.name = "WorldResources"
+	add_child(world_resources)
+	world_resources.setup(game, map_def)
+	world_resources.spawn_all()
+	# 建筑/NPC 实体互动（WP-21）：farm 收获、祭塔献祭、城门、NPC 对话
+	world_resources.register_entity_targets(building_nodes)
+
 	# 光照
 	var lighting := SceneBuilder.create_lighting(style)
 	sun = lighting["sun"]
@@ -534,6 +545,9 @@ func _on_building_placed(payload: Dictionary) -> void:
 	add_child(node)
 	building_nodes[id] = node
 	building_assets[id] = asset_id
+	# WP-21：后续建造的建筑补注册互动目标（初始火由 build_scene 批量注册）
+	if world_resources != null:
+		world_resources.register_building(id, def_id, pos)
 	# 建筑运动部件驱动（AN-09）：只有声明了 parts 的资产才会真正建驱动节点
 	building_anim.attach(node, asset_id)
 	# AN-12：玩家建造动作（初始火放置时 actors 尚未创建，需保护）
@@ -685,7 +699,15 @@ func _restart_game() -> void:
 	game.call("init_runtime", 20261206)
 	game.call("install", ModuleLoader.instantiate_all())
 	_bind_events()
+	# WP-21：bus.reset 清掉了事件订阅，资源层需要重新装配并生成
+	if world_resources != null:
+		world_resources.clear()
+		world_resources.setup(game, map_def)
+		world_resources.spawn_all()
 	_place_initial_fire()
+	# 初始火放好后补注册实体目标（build_scene 时尚未放火）
+	if world_resources != null:
+		world_resources.register_entity_targets(building_nodes)
 	var player: Object = game.call("service", Services.PLAYER)
 	if player != null and actors != null:
 		var asset_id := str(player.call("get_asset_id"))
@@ -847,12 +869,28 @@ func _on_loot_dropped(payload: Dictionary) -> void:
 			"pickup", pos, "distance", {"consume": true})
 
 
-## 拾取地上的掉落物（WP-15）。返回是否命中。
+## 左键互动（WP-15 拾取 + WP-21 资源）：命中掉落物则拾取，命中资源则采集。
+## 返回是否命中并消费了互动，未命中时才应触发移动。
 func _try_pickup_at(p: Vector3) -> bool:
 	var interact_svc: Object = game.call("service", Services.INTERACT)
 	if interact_svc == null:
 		return false
 	var hit := str(interact_svc.call("hover_at", p, "distance"))
+	if hit.begins_with(WorldResources.ENT_PREFIX):
+		var info: Dictionary = world_resources.entity_of(hit) if world_resources != null else {}
+		var result: Dictionary = interact_svc.call("perform", hit)
+		if bool(result.get("ok", false)):
+			_dispatch_entity_action(str(info.get("action", "")), info)
+		return true
+	if hit.begins_with(WorldResources.RES_PREFIX):
+		var result: Dictionary = interact_svc.call("perform", hit)
+		if bool(result.get("ok", false)):
+			var msg := str(result.get("message", "互动完成"))
+			var kind := str(world_resources.info_of(hit).get("kind", ""))
+			_set_hint("%s · %s" % [kind, msg])
+			if actors != null:
+				actors.play_player_action("pickup")
+		return true
 	if not hit.begins_with(INTERACT_LOOT_PREFIX):
 		return false
 	var result: Dictionary = interact_svc.call("perform", hit)
@@ -867,6 +905,44 @@ func _try_pickup_at(p: Vector3) -> bool:
 		if actors != null:
 			actors.play_player_action("pickup")
 	return true
+
+
+## WP-21：把互动动作分派到真实服务（按 action 调不同模块）。
+func _dispatch_entity_action(action: String, info: Dictionary) -> void:
+	var target_id := str(info.get("targetId", ""))
+	var meta: Dictionary = info.get("meta", {})
+	var msg := ""
+	match action:
+		"harvest":
+			var farm: Object = game.call("service", Services.FARM)
+			if farm != null:
+				var result: Dictionary = farm.call("harvest", target_id)
+				msg = "收获 %d 份作物" % int(result.get("count", 0))
+		"plant":
+			var farm: Object = game.call("service", Services.FARM)
+			if farm != null and bool(farm.call("plant", target_id)):
+				msg = "播种完成"
+		"sacrifice":
+			var ritual: Object = game.call("service", Services.RITUAL)
+			if ritual != null:
+				var result: Dictionary = ritual.call("sacrifice")
+				msg = "献祭：%s ×%d" % [
+					str(result.get("kind", "收获")), int(result.get("amount", 0)),
+				]
+		"gate":
+			msg = "城门状态切换（需手动指令）"
+		"repair":
+			msg = "发出修理请求"
+		"talk":
+			var npc: Object = game.call("service", Services.NPC)
+			if npc != null:
+				msg = str(npc.call("talk", target_id))
+		_:
+			msg = "互动完成"
+	if not msg.is_empty():
+		_set_hint(msg)
+	if actors != null:
+		actors.play_player_action("pickup")
 
 
 func _on_wave_started(payload: Dictionary) -> void:

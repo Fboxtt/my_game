@@ -186,7 +186,12 @@ func perform(id: String, ctx: Dictionary = {}) -> Dictionary:
 	var t: Dictionary = _targets[id]
 	var action := str(t.get("action", ""))
 	var def: Dictionary = _actions.get(action, {})
-	var reward := _grant_reward(def, ctx)
+	# 目标 meta 作为默认 ctx（itemId 等奖励参数由场景资源节点提供），调用方 ctx 优先
+	var meta: Dictionary = t.get("meta", {})
+	var merged_ctx := meta.duplicate()
+	for k: Variant in ctx.keys():
+		merged_ctx[str(k)] = ctx[k]
+	var reward := _grant_reward(def, merged_ctx)
 	var sanity := _apply_sanity(action, ctx)
 	var msg := str(def.get("name", action)) + "完成"
 	var result := {
@@ -202,19 +207,39 @@ func perform(id: String, ctx: Dictionary = {}) -> Dictionary:
 	return result
 
 
-## 发放奖励，通过事件总线（不直接改其他模块数据，保持解耦）。
+## 发放奖励：按 key 路由到真实账本，并保留事件通知（WP-21）。
+## 仅发事件会导致砍树/挖矿"报了奖励但没到账"，所以这里直接落账。
 func _grant_reward(def: Dictionary, ctx: Dictionary) -> Dictionary:
 	var reward: Dictionary = def.get("reward", {})
 	if reward.is_empty():
 		return {}
 	var granted: Dictionary = {}
+	var economy: Object = game.call("service", Services.ECONOMY)
+	var vision: Object = game.call("service", Services.VISION)
+	var items: Object = game.call("service", Services.ITEMS)
 	for key: String in reward.keys():
 		var amount := float(reward[key])
 		if amount <= 0.0:
 			continue
-		granted[key] = amount
+		var actual := amount
+		match key:
+			"guishi":
+				if economy != null and economy.has_method("add"):
+					economy.call("add", amount)
+			"wood":
+				if vision != null and vision.has_method("add_wood"):
+					actual = float(vision.call("add_wood", amount))
+			"item", "crop":
+				var item_id := str(ctx.get("itemId", ""))
+				if items != null and not item_id.is_empty() and bool(items.call("grant", item_id)):
+					actual = 1.0
+				else:
+					actual = 0.0
+		if actual <= 0.0:
+			continue
+		granted[key] = actual
 		game.bus().call("emit", Events.RESOURCE_CHANGED, {
-			"key": key, "value": amount, "delta": amount,
+			"key": key, "value": actual, "delta": actual,
 		})
 	return granted
 

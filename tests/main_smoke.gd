@@ -719,6 +719,57 @@ func _building_form_checks() -> void:
 	check(is_equal_approx(float(eco.call("get_guishi")), before), "升级测试账目复原")
 
 
+## WP-21：世界资源点（树/矿/草/废墟）生成与左键采集。
+func _resource_checks() -> void:
+	print("=== 主场景：世界资源互动（WP-21） ===")
+	var wr: Object = main.get("world_resources")
+	check(wr != null, "世界资源层已装配")
+	if wr == null:
+		return
+	var total := int(wr.call("count"))
+	check(total > 0, "地图生成了资源点（实际 %d 个）" % total)
+	var interact_svc: Object = game.call("service", Services.INTERACT)
+	check(interact_svc != null, "互动服务可用")
+	if interact_svc == null or total == 0:
+		return
+	# 四类资源都应出现
+	var kinds := {}
+	for id: Variant in wr.call("ids"):
+		var info: Dictionary = wr.call("info_of", str(id))
+		kinds[str(info.get("kind", ""))] = true
+	check(kinds.size() >= 3, "至少三类资源生效（实际 %d）" % kinds.size())
+	# 找一个 item 类资源验证真实到账（采集/搜废墟）
+	var target := ""
+	for id: Variant in wr.call("ids"):
+		var info: Dictionary = wr.call("info_of", str(id))
+		if str(info.get("action", "")) == "gather" or str(info.get("action", "")) == "search_ruin":
+			target = str(id)
+			break
+	check(not target.is_empty(), "找到可采集资源")
+	if target.is_empty():
+		return
+	var items_svc: Object = game.call("service", Services.ITEMS)
+	var before_items := int(items_svc.call("inventory").size())
+	var result: Dictionary = interact_svc.call("perform", target)
+	check(bool(result.get("ok", false)), "资源互动成功")
+	check(not bool(wr.call("node_of", target) != null), "采集后资源模型已移除")
+	check(not bool(interact_svc.call("has_target", target)), "采集后互动目标已移除")
+	var after_items := int(items_svc.call("inventory").size())
+	check(after_items >= before_items, "资源奖励进入背包（不减少）")
+	# 实体互动：建筑/NPC 已注册为互动目标
+	var ent_ids: Array[String] = []
+	for id: Variant in interact_svc.call("targets"):
+		if str(id).begins_with(WorldResources.ENT_PREFIX):
+			ent_ids.append(str(id))
+	check(ent_ids.size() >= 2, "建筑/NPC 实体互动目标已注册（实际 %d）" % ent_ids.size())
+	var talk_target := ""
+	for eid: String in ent_ids:
+		if bool(interact_svc.call("probe", eid).get("ok", false)):
+			talk_target = eid
+			break
+	check(not talk_target.is_empty(), "至少一个实体互动可用")
+
+
 func hud_label(key: String) -> Variant:
 	var hud: Dictionary = main.get("hud")
 	return hud.get(key, null)
@@ -837,6 +888,8 @@ func _failure_cycle_checks() -> void:
 
 	# WP-17：玩法测试全部结束后再验证升级换模型，不影响前面的数值断言
 	_building_form_checks()
+	# WP-21：资源互动在最后验证，避免影响前面的资源/波次断言
+	_resource_checks()
 
 	print("")
 	print("通过 %d 项，失败 %d 项" % [passes, fails])

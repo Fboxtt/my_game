@@ -75,3 +75,41 @@ func _run() -> void:
 
 	# 动作总数不变
 	check(int(it.call("action_ids").size()) == 22, "动作数保持 22")
+
+	# WP-21：奖励真实到账（之前只发事件无人接收）
+	var eco_fake := RewardFake.new()
+	var vis_fake := RewardFake.new()
+	var item_fake := RewardFake.new()
+	var g2 := make_game([InteractModule.new()], {
+		Services.ECONOMY: eco_fake, Services.VISION: vis_fake, Services.ITEMS: item_fake,
+	})
+	var it2: Object = g2.call("service", Services.INTERACT)
+	it2.call("register_target", "mine1", "mine_vein", Vector3(1, 0, 0), "grid")
+	var mine: Dictionary = it2.call("perform", "mine1")
+	check(is_equal_approx(float(eco_fake.added), 3.0), "挖矿 3 诡石真实入账")
+	check(float(mine.get("reward", {}).get("guishi", 0)) == 3.0, "挖矿奖励回执正确")
+	it2.call("register_target", "tree2", "chop_tree", Vector3(2, 0, 0), "grid")
+	it2.call("perform", "tree2")
+	check(is_equal_approx(float(vis_fake.wood_added), 2.0), "砍树 2 木材真实入账")
+	it2.call("register_target", "herb1", "gather", Vector3(3, 0, 0), "screen", {"itemId": "item_wood"})
+	var gathered: Dictionary = it2.call("perform", "herb1")
+	check(item_fake.granted_id == "item_wood", "采集物品真实入包")
+	check(float(gathered.get("reward", {}).get("item", 0)) == 1.0, "采集回执正确")
+
+
+## 轻量假账本：只记录调用，验证 interact 的奖励分发。
+class RewardFake extends RefCounted:
+	var added: float = 0.0
+	var wood_added: float = 0.0
+	var granted_id: String = ""
+
+	func add(amount: float) -> void:
+		added += amount
+
+	func add_wood(amount: float) -> float:
+		wood_added += amount
+		return amount
+
+	func grant(item_id: String) -> bool:
+		granted_id = item_id
+		return true
