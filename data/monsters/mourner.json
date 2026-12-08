@@ -28,5 +28,12 @@
   "resist": {},
   "weakness": {
     "fire": 0.25
+  },
+  "attrs": {
+    "vit": 0,
+    "str": 0,
+    "agi": 0,
+    "per": 0,
+    "spi": 0
   }
 }

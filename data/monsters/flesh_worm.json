@@ -13,5 +13,19 @@
   "explodeRadius": 3.0,
   "slimeSlowMul": 0.6,
   "slimeDuration": 8.0,
-  "tags": ["swarm", "explosive", "wind"]
+  "tags": [
+    "swarm",
+    "explosive",
+    "wind"
+  ],
+  "element": "earth",
+  "resist": {},
+  "weakness": {},
+  "attrs": {
+    "vit": 0,
+    "str": 0,
+    "agi": 0,
+    "per": 0,
+    "spi": 0
+  }
 }

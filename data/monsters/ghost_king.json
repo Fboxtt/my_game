@@ -10,5 +10,18 @@
   "attack": 8,
   "tier": 5,
   "unlockDay": 4,
-  "tags": ["boss", "deceptive"]
+  "tags": [
+    "boss",
+    "deceptive"
+  ],
+  "element": "dark",
+  "resist": {},
+  "weakness": {},
+  "attrs": {
+    "vit": 0,
+    "str": 0,
+    "agi": 0,
+    "per": 0,
+    "spi": 0
+  }
 }

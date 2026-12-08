@@ -27,6 +27,7 @@ func _run() -> void:
 	_test_wp02_tags_and_attrs()
 	_test_wp02_element_damage()
 	_test_wp02_dual_form_and_activity()
+	_test_wp19_attrs_and_elements()
 
 
 ## 造一个带假诡火（半径 5、中心在原点）和假经济的 Game。
@@ -624,3 +625,45 @@ func _test_wp02_dual_form_and_activity() -> void:
 	var day := str(monsters.call("spawn", "day_ghost", Vector3(20, 0, 20)))
 	check(bool(monsters.call("activity_ok", day, "day")), "白日鬼白天可活动")
 	check(not bool(monsters.call("activity_ok", day, "night")), "白日鬼夜里不活动")
+
+
+## WP-19：属性字段接线、弱点加伤、元素字段补齐、怪物理智。
+func _test_wp19_attrs_and_elements() -> void:
+	print("=== 诡物 WP-19：属性接线 ===")
+	var game := _monsters_game()
+	var data_node: Node = data()
+	var ids: Array = data_node.call("ids_of", "monsters")
+	check(ids.size() == 18, "18 种怪都有定义")
+	var all_have_fields := true
+	var all_have_attrs := true
+	for id: Variant in ids:
+		var def: Dictionary = data_node.call("monster", str(id))
+		if str(def.get("element", "")).is_empty():
+			all_have_fields = false
+		if not def.has("resist") or not def.has("weakness"):
+			all_have_fields = false
+		if not def.has("attrs"):
+			all_have_attrs = false
+	check(all_have_fields, "每种怪都有 element/resist/weakness")
+	check(all_have_attrs, "每种怪都有 attrs 字段")
+
+	var monsters: Object = game.call("service", Services.MONSTERS)
+	# TA-03：诡王 attrs 全 0，HP 锁定 300 不因 tierBase 膨胀
+	var king := str(monsters.call("spawn", "ghost_king", Vector3(20, 0, 20)))
+	check(is_equal_approx(float(monsters.call("hp_of", king)), 300.0), "诡王 HP 锁定 300（TA-03）")
+	var king_attrs: Dictionary = monsters.call("attrs_of", king)
+	check(float(king_attrs.get("vit", 1.0)) == 0.0, "诡王 attrs.vit=0（显式锁定）")
+
+	# TA-04：弱点加伤——背人鬼弱火 0.2，物理 10 → 火 12
+	var ghost := str(monsters.call("spawn", "back_ghost", Vector3(20, 0, 20)))
+	var hp0 := float(monsters.call("hp_of", ghost))
+	monsters.call("damage_with", ghost, 10.0, "physical")
+	check(is_equal_approx(float(monsters.call("hp_of", ghost)), hp0 - 10.0), "物理伤害 10")
+	monsters.call("damage_with", ghost, 10.0, "fire")
+	check(is_equal_approx(float(monsters.call("hp_of", ghost)), hp0 - 22.0), "弱火加伤 20%（10→12）")
+
+	# TA-06/07：普通怪理智 0、伪人鬼模拟理智
+	var worm := str(monsters.call("spawn", "flesh_worm", Vector3(20, 0, 20)))
+	check(float(monsters.call("sanity_of", worm)) == 0.0, "普通怪物理智固定 0")
+	var fake := str(monsters.call("spawn", "fake_person_ghost", Vector3(20, 0, 20)))
+	check(float(monsters.call("sanity_of", fake)) == 100.0, "伪人鬼模拟理智 100")

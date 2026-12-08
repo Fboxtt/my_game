@@ -9,5 +9,19 @@
   "guishi": 1,
   "attack": 2,
   "tier": 1,
-  "tags": ["low", "trappable", "beast"]
+  "tags": [
+    "low",
+    "trappable",
+    "beast"
+  ],
+  "element": "wood",
+  "resist": {},
+  "weakness": {},
+  "attrs": {
+    "vit": 0,
+    "str": 0,
+    "agi": 0,
+    "per": 0,
+    "spi": 0
+  }
 }

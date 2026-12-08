@@ -11,7 +11,8 @@ extends Module
 ##   spawn / count / ids / pos_of / kind_of / hp_of / state_of / tier_of /
 ##   repelled_count / damage / clear / slime_zones / slow_mul_at / lure_left /
 ##   light_suppress_of / attack_mul_of / move_mul_of / attack_interval_of /
-##   tags_of / has_tag / element_of / damage_with / activity_ok / phase_of
+##   tags_of / has_tag / element_of / damage_with / activity_ok / phase_of /
+##   attrs_of / sanity_of（WP-19 属性接线）
 ##
 ## 特殊行为（数据驱动，来自原著）：
 ##   - 肉虫诡死亡自爆：范围伤害玩家 + 留下绿粘液减速区（地形互动）
@@ -481,11 +482,24 @@ func damage_with(id: String, amount: float, element: String) -> bool:
 		if str(m.get("form", "")) == "black" and element == "fire":
 			return false
 	var value := amount
+	# 灼烧专属减伤（巨鳖等 burnMul）：已有机制保留，避免与 resist.fire 双重减免
 	if element == "fire":
 		value *= clampf(float(m.get("burnMul", 1.0)), 0.0, 1.0)
+	# WP-19 TA-04：弱点加伤 / 抗性减伤，来自怪物自身 def（不经过 power 的全局抗性表）
+	var weakness: Dictionary = m.get("weakness", {})
+	if weakness.has(element):
+		value *= 1.0 + clampf(float(weakness[element]), 0.0, 1.0)
+	var resist: Dictionary = m.get("resist", {})
+	if resist.has(element) and element != "fire":
+		# fire 已由 burnMul 表达时不再减一次；其他元素走 resist
+		value *= 1.0 - clampf(float(resist[element]), 0.0, 1.0)
+	# WP-19：元素反应附着走 power.apply 的正确签名 apply(who, target, element, base)。
+	# who=攻击者 player，target=怪物实例 id；power 内部 damage_of 用玩家亲和 × 目标抗性，
+	# 怪物抗性未在 power 注册（默认 0），所以不会改变上面的弱点/抗性计算。
 	var power_svc: Object = game.call("service", Services.POWER)
 	if power_svc != null and power_svc.has_method("apply"):
-		value = float(power_svc.call("apply", m.get("element", ""), element, value))
+		var result: Dictionary = power_svc.call("apply", "player", id, element, value)
+		value = float(result.get("damage", value))
 	return damage(id, value)
 
 
@@ -498,6 +512,27 @@ func slow_mul_at(pos: Vector3) -> float:
 		if Vector2(pos.x - center.x, pos.z - center.z).length() <= radius:
 			mul = minf(mul, float(zone["mul"]))
 	return mul
+
+
+## WP-19 TA-02：怪物属性快照（attrs + 派生），UI 图鉴与调试用。
+func attrs_of(id: String) -> Dictionary:
+	if not monsters.has(id):
+		return {}
+	var m: Dictionary = monsters[id]
+	var def: Dictionary = game.data().call("monster", str(m.get("kind", "")))
+	return (def.get("attrs", {}) as Dictionary).duplicate()
+
+
+## WP-19 TA-06/07：怪物理智。普通怪固定 0（免疫精神攻击与魅惑）；
+## 带 deceptive 标签的伪人鬼模拟正常理智（识破伪装玩法的依据）。
+func sanity_of(id: String) -> float:
+	if not monsters.has(id):
+		return 0.0
+	var m: Dictionary = monsters[id]
+	var tags: Array = m.get("tags", [])
+	if tags.has("deceptive"):
+		return 100.0
+	return 0.0
 
 
 ## 造成伤害。死亡时只发一次 monster.killed，供箭塔/地刺调用。

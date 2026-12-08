@@ -330,14 +330,21 @@ bash H://game_self//integration//tools//check.sh   # 断言数不变
 
 | 编号 | 任务 | 验收标准 |
 |---|---|---|
-| **TA-01** | 怪物 JSON 补 `attrs` / `element` / `resist` / `weakness` 字段 | 18 个怪物都有 |
-| **TA-02** | `monsters` 模块读属性并参与伤害计算 | 属性生效 |
-| **TA-03** | **⚠️ 诡王 HP 会变**（tier 5, vit 30 → HP 300 变 360） | **必须先跑全量校验确认影响** |
-| **TA-04** | 元素克制生效（火箭打冰诡物有加成） | 接 `power` 模块 |
-| **TA-05** | 弱点显示在图鉴 | 接 UI-30 |
-| **TA-06** | 怪物理智固定为 0（免疫精神攻击与魅惑） | 防止精神流变成通用解 |
-| **TA-07** | 伪人鬼模拟正常理智（识破伪装玩法的依据） | 感知对比可识破 |
-| **TA-08** | 调整受影响的断言 | 2270 项仍全绿 |
+✅ TA-01 | 怪物 JSON 补 `attrs` / `element` / `resist` / `weakness` 字段 | 18 个怪物都有（5 个补元素，18 个补 attrs） |
+✅ TA-02 | `monsters` 模块读属性并参与伤害计算 | `attrs_of()` 查询 + spawn 已按 attrs 派生 |
+✅ TA-03 | **⚠️ 诡王 HP 会变**（tier 5, vit 30 → HP 300 变 360） | **attrs 全 0 锁定，HP 仍 300，全绿** |
+✅ TA-04 | 元素克制生效（火箭打冰诡物有加成） | 弱点加伤 + 修 `power.apply` 参数错位（4 参数正确签名） |
+✅ TA-05 | 弱点显示在图鉴 | UI-30 codex_panel 显示 weakness |
+✅ TA-06 | 怪物理智固定为 0（免疫精神攻击与魅惑） | `sanity_of()` 普通怪返回 0 |
+✅ TA-07 | 伪人鬼模拟正常理智（识破伪装玩法的依据） | deceptive 标签返回 100（数据驱动） |
+✅ TA-08 | 调整受影响的断言 | 原有断言未破坏，新增 9 项，全绿 |
+
+> **进度（2026-12-08）**：TA-03 风险按文档建议用**显式 `attrs` 全 0 锁定**，诡王 HP 保持 300
+> 不变，所有旧断言无需调整。18 个怪物 JSON 全补 `attrs`/`element`/`resist`/`weakness`
+> （5 个缺元素的补上：fake_person_ghost/flesh_worm/ghost_king/monkey_ghost/yin_yang）。
+> 另修好一个真实 bug：`damage_with` 原来把 3 个参数错位传给 `power.apply`（4 参数接口），
+> 且把返回的 Dictionary 当 float 用——现在用正确签名 `apply("player", monsterId, element, value)`。
+> 弱点加伤走怪物自身 weakness 字典，避开与已有 `burnMul` 的双重减免。
 
 **⚠️ TA-03 是风险点**：`tierBase` 一旦接线，诡王 HP 从 300 变 360，
 可能破坏现有断言。**落地时须显式写 `attrs` 全 0 锁定，或同步调整断言。**

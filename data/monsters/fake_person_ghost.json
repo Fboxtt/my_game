@@ -13,5 +13,18 @@
   "breedTime": 20.0,
   "breedKind": "monkey_ghost",
   "breedCount": 1,
-  "tags": ["mid", "deceptive"]
+  "tags": [
+    "mid",
+    "deceptive"
+  ],
+  "element": "dark",
+  "resist": {},
+  "weakness": {},
+  "attrs": {
+    "vit": 0,
+    "str": 0,
+    "agi": 0,
+    "per": 0,
+    "spi": 0
+  }
 }
