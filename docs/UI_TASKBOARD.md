@@ -8,10 +8,10 @@
 
 ---
 
-## 0. 现状：数据层齐了，界面层是空的
+## 0. 现状：数据层与 UI 骨架均已落地，UI-03 HUD 迁移未完成
 
 **这是本文最重要的事实。** 背包、装备、属性的**逻辑全部已实现并有测试覆盖**，
-但**没有任何界面**——玩家看不到、点不到。
+`ui/` 骨架与 5 个面板也已落地；**唯一未完成的是 UI-03（HUD 从 `main.gd` 迁出）**。
 
 | 层 | 状态 | 证据 |
 |---|---|---|
@@ -20,80 +20,40 @@
 | **属性逻辑** | ✅ 已实现 | `modules/growth/growth.gd`：五属性、派生公式、经验等级、境界、职业 |
 | **理智/士气** | ✅ 已实现 | `modules/mind/mind.gd` |
 | **元素/法则** | ✅ 已实现 | `modules/power/power.gd` |
-| **界面** | ❌ **完全没有** | 无 `ui/` 目录、无 `theme.gd`；全部塞在 `scenes/main.gd`（**2038 行**） |
+| **界面** | 🔶 骨架已建，UI-03 未完成 | `ui/` 16 文件（5 面板 + theme/tutorial/ui）；`scenes/main.gd` **2618 行**，HUD 尚未迁出 |
 
-**`scenes/main.gd` 现在装着**：HUD（`_build_hud`）、结算面板（`_build_settlement`）、
-升级三选一弹窗（`_on_perk_offered`）。**所有界面都在总控文件里，模块 AI 碰不到。**
+**`scenes/main.gd`（2618 行）仍装着**：HUD（`_build_hud`）、结算面板（`_build_settlement`）、
+升级三选一弹窗（`_on_perk_offered`）。**UI-03 完成后模块 AI 才能接手 HUD 改动。**
 
 ---
 
 ## 1. 三个阻塞点（做任务前必须先解决）
 
-### 1.1 `ui` 节点没在 `ownership.json` 登记 —— 硬阻塞
+### 1.1 `ui` 节点登记 —— ✅ 已解决
 
-`ownership.json` 的 `owners` 里**没有 `ui`**。按协作规则「默认拒绝」，
-没登记的路径只有总控能改 —— 所以**任何 AI 都无法开始面板任务**。
+`ownership.json:175` 已登记 `"ui": ["ui/**", "assets/cursors/**", "assets/icons/**"]`。
+按协作规则，`ui` 路径现可由 `ui` owner 独立修改。
 
-**总控必须先做**：
+仍待决定：`scenes/main.gd` 的 HUD 迁移归属（UI-03，当前归总控）。
 
-```json
-"ui": ["ui/**", "assets/cursors/**", "assets/icons/**"]
-```
+### 1.2 图标与光标资产 —— ✅ 已解决
 
-同时要决定 `scenes/main.gd` 的 HUD 迁移归属（现在归总控）。
+`assets/icons/` 下已有 **182 个文件**（icons 根 134 + cursor 24 + portrait 24），由 `tools/gen_icons.py` 生成并登记进 manifest（`assets/manifest.json` 共 221 资产）。面板无需等图标，可直接开工。
 
-### 1.2 图标与光标资产为 0
+（原数量表保留作需求参考，均已满足：物品图标 10 / 装备槽 3 / 属性 5+2 / 元素 5 / 状态 4 / 光标 12 种。）
 
-`assets/manifest.json` 有 102 个资产，**没有一个是 `icon` 或 `cursor`**。
-背包格子、装备槽、属性图标、光标全部缺图。
+### 1.3 装备效果键与属性体系映射 —— ✅ 已决议（UI-01）
 
-| 需要 | 数量 | 档位 |
-|---|---|---|
-| 物品图标 | 10 个（现有物品数） | D 档 2D |
-| 装备槽图标 | 3 个（head / hand / trinket） | D 档 2D |
-| 属性图标 | 5 个（vit/str/agi/per/spi）+ 2 个社交 | D 档 2D |
-| 元素图标 | 5 个 | D 档 2D |
-| 状态图标 | 4 个（HP/理智/饱食/体力） | D 档 2D |
-| 鼠标光标 | 12 种（见 UI_STANDARDS 4.3） | 2D |
+**决议见 [`ITEMS_DESIGN.md`](ITEMS_DESIGN.md) 第 11 节**：两套键**并存，不互相改名**（改名会破坏既有存档与断言）；由 UI 面板负责把装备键翻译到人物属性键。
 
-**没有图标也要能做面板** —— 任务表里所有面板都允许先用文字/色块占位，
-图标作为独立任务并行推进。**不要让图标阻塞面板开发。**
+| 装备键 | 归属 | 面板显示位置 | 映射规则 |
+|---|---|---|---|
+| `visibilityMul` | 人物派生 `vision` | 人物面板派生值「视野」 | **乘性**：最终视野 = 派生视野 × 该值 |
+| `radiusMul` | 诡火半径 | 建筑/诡火面板 | 不进人物属性面板 |
+| `damageMul` | 箭塔伤害 | 箭塔面板 | 不进人物属性面板 |
 
-### 1.3 装备效果键与属性体系不互通 —— 设计缺口
-
-**这是个真实的设计问题，不是文档问题。**
-
-现有 3 件装备的效果键：
-
-| 装备 | 槽位 | 效果键 |
-|---|---|---|
-| 诡眼 `ghost_eye` | head | `visibilityMul: 1.5` |
-| 吊丧灯笼 `mourning_lantern` | hand | `radiusMul: 1.2` |
-| 琉璃人偶 `glass_doll` | trinket | `damageMul: 1.3` |
-
-而 `attrs.json` 的 `derive` 支持的键是：
-`maxHp` / `attackDamage` / `moveSpeed` / `attackCooldown` / `crit` / `vision` / `maxSanity` / `sanityResist` / `ailmentResist`。
-
-**两套键名对不上**：`visibilityMul`（装备）≠ `vision`（属性）。
-`items.bonus_of("vision")` 会返回 0，**属性面板显示的"视野"不会包含诡眼加成**。
-
-**装备面板要显示"这件装备加了什么"，就必须先统一键名。** 建议：
-
-| 装备键 | 映射到属性键 | 说明 |
-|---|---|---|
-| `visibilityMul` | `vision`（乘性） | 诡眼：视野 ×1.5 |
-| `radiusMul` | 保持（诡火半径，非人物属性） | 不进属性面板，进建筑/诡火面板 |
-| `damageMul` | 保持（箭塔伤害，非人物属性） | 不进属性面板，进箭塔面板 |
-| 新增 `maxHpAdd` / `strAdd` / `spiAdd` 等 | 直接加属性 | **CHARACTER_STATS.md 要求装备能加属性** |
-
-**要决定**：装备是「改派生值」（如视野 ×1.5）还是「加成长属性」（如 spi +5）？
-建议**两者都支持**，JSON 里分开写：
-
-```json
-"effects": { "visionMul": 1.5, "attrs": { "spi": 5 } }
-```
-
-**这项决定影响装备面板和属性面板的显示逻辑，必须在任务 2 之前定。**
+`items` 模块已提供只读汇总接口 `bonuses()` / `inventory_detailed()` / `items_by_kind()`（WP-14 新增）；
+`bonus_of("visibilityMul")` 返回 1.5（不再返回 0），面板据此显示加成。
 
 ---
 
@@ -261,8 +221,8 @@
 | `docs/UI_STANDARDS.md` | **规范**：主题、尺寸、颜色、12 种光标、输入、面板清单 |
 | `docs/CHARACTER_STATS.md` | 属性、理智、职业、元素、法则、社交的**设计**（面板显示什么） |
 | `docs/ITEMS_DESIGN.md` | 物品、装备、鉴定、物品栏的**设计** |
-| `docs/ART_ASSET_LIST.md` | 图标与光标资产（当前为 0，见 1.2） |
+| `docs/ART_ASSET_LIST.md` | 图标与光标资产（182 个已生成，见 1.2） |
 | `docs/ART_STYLE.md` | 品质色（品级显示用） |
 
 > **数值冲突时以 `data/` 下的 JSON 为准。**
-> **UI-00（登记 `ui` 节点）和 UI-01（装备键映射）是硬阻塞**，不解决后面全部做不了。
+> **UI-00/UI-01 已完成；当前唯一硬阻塞是 UI-03（HUD 从 `main.gd` 迁出）**，不解决后续面板只能由总控改。
