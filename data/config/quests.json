@@ -5,6 +5,7 @@
     { "id": "rain_wall",      "title": "雨季守城",   "target": 2, "reward": 15,  "trigger": "wave", "count": 0 },
     { "id": "grinder_start",  "title": "绞肉机启动", "target": 4, "reward": 20,  "trigger": "day",  "count": 0 },
     { "id": "king_slayer",    "title": "诡王现世",   "target": 1, "reward": 40,  "trigger": "boss", "count": 0 },
-    { "id": "enduring_night", "title": "撑过永夜",   "target": 8, "reward": 100, "trigger": "day",  "count": 0 }
+    { "id": "enduring_night", "title": "撑过永夜",   "target": 8, "reward": 100, "trigger": "day",  "count": 0 },
+    { "id": "three_day_survive", "title": "三日倒计时", "target": 3, "reward": 10, "trigger": "day",  "count": 0 }
   ]
 }

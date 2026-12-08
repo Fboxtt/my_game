@@ -5,9 +5,9 @@
       "chapter": 0,
       "title": "流放",
       "days": [1, 1],
-      "desc": "37 号站点。诡火只剩 3 枚诡石——那也是你剩下的三天。",
+      "desc": "37 号站点。诡火底部埋着三枚诡石——最多还能烧三天。火灭之日，便是你的死期。",
       "condition": {"type": "flag", "key": "reached_fire", "value": true},
-      "nextTeaser": "火要烧起来，得先弄到诡石。",
+      "nextTeaser": "先走到火边，再想活命的办法。",
       "reward": {"guishi": 0}
     },
     {
@@ -15,7 +15,7 @@
       "chapter": 1,
       "title": "第一桶金",
       "days": [1, 2],
-      "desc": "猴头鬼的脑子里有东西。用捕兽夹抓一只回来。",
+      "desc": "荒原上只有诡物体内能挖出诡石。花 2 枚造捕兽夹，抛进黑暗，等它咬钩。",
       "condition": {"type": "event", "key": "trap.cleared", "target": 1},
       "nextTeaser": "有人在圈外徘徊，不像活人。",
       "reward": {"guishi": 5}
@@ -63,6 +63,8 @@
   ],
   "flags": {
     "reached_fire": false,
+    "hou_sworn": false,
+    "architect_awakened": false,
     "hou_prepared": false,
     "pseudo_human_resolved": false,
     "wang_kui_invested": false,
@@ -100,6 +102,8 @@
     {"id": "market_1", "title": "买卖", "trigger": "market.purchased", "target": 1, "desc": "在坊市买一件东西"},
     {"id": "law_1", "title": "顿悟", "trigger": "law.unlocked", "target": 1, "desc": "解锁第一个法则"},
     {"id": "appraise_1", "title": "鉴宝", "trigger": "item.appraised", "target": 1, "desc": "鉴定一件异宝"},
+    {"id": "hou_oath", "title": "同生共死", "trigger": "flag.hou_sworn", "target": 1, "desc": "听瘸猴立下「少爷去哪我去哪」的誓言"},
+    {"id": "architect_awaken", "title": "建筑师", "trigger": "flag.architect_awakened", "target": 1, "desc": "觉醒建筑师，看见永夜领主面板"},
     {"id": "all_chapters", "title": "活到最后", "trigger": "chapter.completed", "target": 6, "desc": "完成全部 6 章"}
   ],
   "dialogHistoryMax": 40

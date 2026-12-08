@@ -76,7 +76,7 @@ func _test_dialog() -> void:
 		s.call("advance_dialog")
 	check(bool(s.call("dialog_finished")), "播完 4 句后完成")
 	var choices: Array = s.call("dialog_choices")
-	check(choices.size() == 2, "对话有 2 个选项")
+	check(choices.size() == 5, "对话有 5 个选项（含 3 个剧情新增选项）")
 	check(not bool(s.call("start_dialog", "nonexistent")), "未知对话返回 false")
 
 
@@ -91,11 +91,18 @@ func _test_dialog_effects() -> void:
 	check(bool(s.call("choose_dialog", 0)), "选择选项 0 成功")
 	check(bool(s.call("flag", "hou_prepared")), "effects 设置 flag")
 	check(str(s.call("active_dialog")).is_empty(), "无 next 时对话结束")
-	# 选项 1 跳到 hou_wait
+	# 按选项 text 查找 hou_wait 的下标，不再硬编码 index（以后加选项不会再误报）
 	s.call("start_dialog", "hou_intro")
 	for i in range(4):
 		s.call("advance_dialog")
-	check(bool(s.call("choose_dialog", 1)), "选择带 next 的选项成功")
+	var opts: Array = s.call("dialog_choices")
+	var wait_idx: int = -1
+	for i: int in range(opts.size()):
+		if str((opts[i] as Dictionary).get("text", "")) == "先等等":
+			wait_idx = i
+			break
+	check(wait_idx >= 0, "找到跳往 hou_wait 的选项")
+	check(bool(s.call("choose_dialog", wait_idx)), "选择带 next 的选项成功")
 	check(str(s.call("active_dialog")) == "hou_wait", "跳到 next 对话")
 	# 未播完不能选
 	s.call("start_dialog", "hou_intro")
@@ -107,7 +114,7 @@ func _test_achievements() -> void:
 	var game := _game()
 	var s := _s(game)
 	var achs: Array = s.call("achievements")
-	check(achs.size() == 30, "约 30 个成就已配置")
+	check(achs.size() == 32, "32 个成就已配置（含 2 个剧情新增成就）")
 	check(int(s.call("unlock_count")) == 0, "初始无成就")
 	# 击杀 1 只 → first_blood
 	bus().call("emit", Events.MONSTER_KILLED, {"id": "m1", "kind": "monkey_ghost", "pos": Vector3.ZERO, "guishi": 1})

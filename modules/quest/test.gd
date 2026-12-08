@@ -44,7 +44,7 @@ func _test_initial() -> void:
 	var game := _make_game()
 	var quest: Object = game.call("service", Services.QUEST)
 	check(quest != null, "quest 服务已注册")
-	check((quest.call("all") as Array).size() == 6, "配置里共 6 个任务节点")
+	check((quest.call("all") as Array).size() == 7, "配置里共 7 个任务节点（含链尾新增任务）")
 	var active: Array = quest.call("active")
 	check(active.size() == 1, "当前只有 1 个任务")
 	check(str(active[0]["id"]) == "first_gold", "开局任务是 first_gold")
@@ -140,7 +140,10 @@ func _test_chain() -> void:
 	check(is_equal_approx(float(eco.call("get_guishi")), 200.0), "累计 +100")
 	check(completed.size() == 6, "共发出 6 次 quest.completed")
 	check(int(quest.call("completed_count")) == 6, "6 个任务全部完成")
-	check((quest.call("active") as Array).is_empty(), "全部领取后无当前任务")
+	# v3：新增任务置于链尾，领取完原 6 个后应轮到它（验证 main 链未被打断）
+	var tail_active: Array = quest.call("active")
+	check(tail_active.size() == 1, "链尾仍有 1 个当前任务")
+	check(str((tail_active[0] as Dictionary).get("id", "")) == "three_day_survive", "链尾节点为 three_day_survive")
 
 
 ## 守卫：重复领取、未知 id、全部任务的读取接口。
@@ -162,7 +165,7 @@ func _test_guards() -> void:
 	check(is_equal_approx(float(eco.call("get_guishi")), 15.0), "重复领取不发奖励")
 
 	var all_nodes: Array = quest.call("all")
-	check(all_nodes.size() == 6, "all() 返回 6 个节点")
+	check(all_nodes.size() == 7, "all() 返回 7 个节点（含链尾新增任务）")
 	check(str(all_nodes[0]["id"]) == "first_gold", "all() 保持配置顺序")
 	check(int(all_nodes[0]["count"]) == 3, "all() 的 count 是实时进度")
 	check(int(all_nodes[5]["target"]) == 8, "all() 读取末节点目标 8")

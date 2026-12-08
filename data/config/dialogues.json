@@ -23,6 +23,9 @@
       ],
       "choices": [
         {"text": "去准备吧", "next": null, "effects": {"flag": "hou_prepared", "value": true}},
+        {"text": "少爷去哪我去哪——带上你", "next": null, "effects": {"flag": "hou_sworn", "value": true}},
+        {"text": "给你看面板：永夜领主", "next": null, "effects": {"flag": "architect_awakened", "value": true}},
+        {"text": "先去看看那团诡火", "next": null, "effects": {"flag": "reached_fire", "value": true}},
         {"text": "先等等", "next": "hou_wait"}
       ]
     },
