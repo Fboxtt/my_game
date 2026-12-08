@@ -26,11 +26,79 @@ var _data: Node = null
 var anim: AnimView = AnimView.new()
 ## 动画上下文（诡火燃料比等，影响火苗抖动）。
 var _fire_ctx: Dictionary = {}
+## BUG-1 夜战可视性：诡物脚下的微弱自发光轮廓环（低侵入，不提亮全局环境光）。
+var _threat_cfg: Dictionary = {}
+var _threat_rims: Dictionary = {} ## id -> MeshInstance3D
+var _is_night: bool = false
 
 
 ## 注入数据加载器。
 func setup(data_node: Node) -> void:
 	_data = data_node
+
+
+## BUG-1：注入夜战可视性配置（来自 assets/style.json 的 nightVisibility）。
+func set_threat_visibility(cfg: Dictionary) -> void:
+	_threat_cfg = cfg
+	if not bool(cfg.get("enabled", true)):
+		return
+	# 配置可能在诡物生成后才注入，给已存在的节点补挂轮廓环。
+	for id: String in _monsters.keys():
+		if not _threat_rims.has(id):
+			_attach_threat_rim(id, _monsters[id])
+
+
+## 夜晚开关：只切换轮廓环可见性，不改环境光，保留生存恐怖的黑暗压迫感。
+func set_night(is_night: bool) -> void:
+	if is_night == _is_night:
+		return
+	_is_night = is_night
+	for id: String in _threat_rims.keys():
+		var rim: Node3D = _threat_rims[id]
+		if is_instance_valid(rim):
+			rim.visible = is_night and bool(_threat_cfg.get("nightOnly", true))
+
+
+## 给单个诡物挂一个微弱自发光轮廓环，标出其在黑暗中的方位。
+func _attach_threat_rim(id: String, node: Node3D) -> void:
+	if not bool(_threat_cfg.get("enabled", true)) or node == null or not is_instance_valid(node):
+		return
+	var torus := TorusMesh.new()
+	var r := maxf(float(_threat_cfg.get("threatRimRadius", 0.55)), 0.05)
+	torus.inner_radius = r * 0.85
+	torus.outer_radius = r
+	torus.rings = 24
+	torus.ring_segments = 6
+	var rim := MeshInstance3D.new()
+	rim.name = "ThreatRim"
+	rim.mesh = torus
+	var mat := StandardMaterial3D.new()
+	var col := Color.from_string(
+		str(_threat_cfg.get("threatRimColor", "#c0392b")), Color(0.75, 0.22, 0.17))
+	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = maxf(float(_threat_cfg.get("threatRimEnergy", 0.4)), 0.0)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rim.material_override = mat
+	rim.position = Vector3(0, 0.06, 0)
+	rim.visible = _is_night and bool(_threat_cfg.get("nightOnly", true))
+	node.add_child(rim)
+	_threat_rims[id] = rim
+
+
+## 回归自检用：轮廓环数量 / 可见性 / 节点。
+func night_rim_count() -> int:
+	return _threat_rims.size()
+
+
+func night_rim_visible(id: String) -> bool:
+	var rim: Variant = _threat_rims.get(id, null)
+	return rim != null and is_instance_valid(rim) and (rim as Node3D).visible
+
+
+func get_rim(id: String) -> Node3D:
+	return _threat_rims.get(id, null) as Node3D
 
 
 ## 创建玩家节点。
@@ -68,6 +136,7 @@ func on_monster_spawned(payload: Dictionary) -> void:
 	if kind == "fake_person_ghost" or kind == "ghost_king":
 		anim.trigger_once(node, "reveal", 1.0)
 	_monsters[id] = node
+	_attach_threat_rim(id, node)
 	_kinds[id] = kind
 	_prev_states[id] = ""
 
@@ -94,6 +163,7 @@ func clear() -> void:
 	_kinds.clear()
 	_prev_states.clear()
 	anim.clear()
+	_threat_rims.clear()
 	if _player != null and is_instance_valid(_player):
 		(_player as Node).queue_free()
 	_player = null
@@ -180,6 +250,7 @@ func _free_monster(id: String) -> void:
 		return
 	var node: Variant = _monsters[id]
 	_monsters.erase(id)
+	_threat_rims.erase(id)
 	_dying.erase(id)
 	_kinds.erase(id)
 	_prev_states.erase(id)

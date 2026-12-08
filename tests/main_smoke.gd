@@ -164,6 +164,25 @@ func _view_checks() -> void:
 			check(is_equal_approx(float(audio_svc.call("volume_of", bus_name)), 0.35),
 				"%s 滑条改值写回服务" % bus_name)
 
+	# P0-1：循环标记在运行时修正，且不污染 ResourceLoader 共享资源
+	av.call("_play_bgm", "bgm_day")
+	var bgm_stream: AudioStream = (av.get("_bgm_player") as AudioStreamPlayer).stream
+	check(bgm_stream is AudioStreamWAV, "BGM 使用 WAV 流")
+	if bgm_stream is AudioStreamWAV:
+		check((bgm_stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD,
+			"BGM 流运行时开启循环")
+	var shared: AudioStreamWAV = ResourceLoader.load("res://assets/audio/bgm/bgm_day.wav") as AudioStreamWAV
+	check(shared != null and shared.loop_mode == AudioStreamWAV.LOOP_DISABLED,
+		"共享 WAV 资源未被污染")
+	av.call("_start_loop", "rain", ResourceLoader.load("res://assets/audio/sfx/rain.wav") as AudioStream,
+		"Ambient", 1.0, 0.0)
+	var loops: Dictionary = av.get("_loops")
+	check(loops.has("rain"), "循环音播放器已登记")
+	if loops.has("rain"):
+		var lp: AudioStreamPlayer = loops["rain"]
+		check((lp.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD,
+			"循环音流运行时开启循环")
+
 	# 重启按钮：首次点击进入确认态，不立刻重开；超时自动复位
 	var restart_btn: Button = hud_label("btn_restart") as Button
 	check(restart_btn != null, "HUD 有重启游戏按钮")

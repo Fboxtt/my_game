@@ -37,6 +37,110 @@ static func build_terrain(map_def: Dictionary) -> Node3D:
 	return root
 
 
+## 批量地形：把相同 assetId 的地块合并成 MultiMeshInstance3D。
+##
+## 老 build_terrain() 为每个格子实例化一整棵 GLB 场景：site37 是 1089 格，
+## 其中 tile_wasteland 单块含 7 个 MeshInstance3D，地形 draw call 可达数千。
+## 这里每种 GLB 只解析一次，再对它的每个网格子节点建一个 MultiMesh：
+## 保留多节点细节与 surface 材质，把 draw call 压到「资产种类 × 子节点数」。
+static func build_terrain_batched(map_def: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Terrain"
+	var rows: Array = map_def.get("rows", [])
+	var legend: Dictionary = map_def.get("legend", {})
+	if rows.is_empty():
+		return root
+
+	var cell := float(map_def.get("cellSize", 2.0))
+	var row_count := rows.size()
+	var col_count := str(rows[0]).length()
+	var origin_x := -(col_count - 1) * cell * 0.5
+	var origin_z := -(row_count - 1) * cell * 0.5
+
+	# assetId -> 该资产所有格子的世界坐标
+	var groups: Dictionary = {}
+	for r: int in row_count:
+		var row := str(rows[r])
+		for c: int in row.length():
+			var ch := row[c]
+			if not legend.has(ch):
+				continue
+			var entry: Dictionary = legend[ch]
+			var asset_id := str(entry.get("assetId", "tile_wasteland"))
+			var base_y := _tile_base_y(entry, asset_id)
+			var pos := Vector3(origin_x + c * cell, base_y, origin_z + r * cell)
+			if not groups.has(asset_id):
+				groups[asset_id] = []
+			(groups[asset_id] as Array).append(pos)
+
+	for asset_id: String in groups.keys():
+		var positions: Array = groups[asset_id]
+		var asset_root := Node3D.new()
+		asset_root.name = asset_id
+		root.add_child(asset_root)
+		if not _build_asset_batch(asset_root, asset_id, positions):
+			# 没有可合批网格时退回逐块实例化，保证视觉不缺块
+			for pos: Variant in positions:
+				var node := ProxyFactory.create(asset_id)
+				node.position = pos
+				asset_root.add_child(node)
+	return root
+
+
+static func _build_asset_batch(parent: Node3D, asset_id: String, positions: Array) -> bool:
+	var template: Node3D = ProxyFactory.create(asset_id)
+	var parts: Array[MeshInstance3D] = []
+	_collect_meshes(template, parts)
+	if parts.is_empty():
+		template.free()
+		return false
+
+	var spec := ProxyFactory.spec_of(asset_id)
+	var s := float(spec.get("scale", 1.0))
+	var scale_vec := Vector3(s, s, s)
+	for i: int in parts.size():
+		var src: MeshInstance3D = parts[i]
+		var mesh: Mesh = src.mesh
+		if mesh == null:
+			continue
+		var local := _relative_transform(template, src)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = positions.size()
+		for j: int in positions.size():
+			var xform := Transform3D().translated(positions[j] as Vector3)
+			xform.basis = xform.basis.scaled(scale_vec)
+			mm.set_instance_transform(j, xform * local)
+		var inst := MultiMeshInstance3D.new()
+		inst.name = "%s_%d" % [asset_id, i]
+		inst.multimesh = mm
+		inst.set_meta("asset_id", asset_id)
+		if src.material_override != null:
+			inst.material_override = src.material_override
+		inst.cast_shadow = src.cast_shadow
+		parent.add_child(inst)
+	template.free()
+	return true
+
+
+static func _collect_meshes(node: Node, out: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		out.append(node as MeshInstance3D)
+	for child: Node in node.get_children():
+		_collect_meshes(child, out)
+
+
+## 取网格节点相对资产根节点（不含 spec.scale）的变换。
+static func _relative_transform(root: Node3D, node: Node3D) -> Transform3D:
+	var t := node.transform
+	var p: Node = node.get_parent()
+	while p != null and p != root and p is Node3D:
+		t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t
+
+
 ## 模型都以脚底为原点，地图里的 height 只是"想要的地表高度"。
 ## 直接拿它当底面 Y 会让岩石整块抬到空中、裂缝沉到地面下一米变成空洞。
 ## 这里把底面夹在 [-模型厚度, 0]：岩石贴地，裂缝只浅浅凹下去，视觉上连续。

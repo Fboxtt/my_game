@@ -33,6 +33,8 @@ PARTS: dict[str, list[dict]] = {
     "building_arrow_tower_lv2": [{"node": "turret", "kind": "turret", "axis": "y"}, {"node": "barrel", "kind": "barrel"}],
     "building_arrow_tower_lv3": [{"node": "turret", "kind": "turret", "axis": "y"}, {"node": "barrel", "kind": "barrel"}],
     "building_arrow_fort": [{"node": "turret", "kind": "turret", "axis": "y"}, {"node": "barrel", "kind": "barrel"}],
+    # POLISH-03: 养殖场内塔哨位（batch2/gen_static.py 已有 turret 节点，原表遗漏）
+    "building_ranch": [{"node": "turret", "kind": "turret", "axis": "y"}],
     # 炮塔：炮管转向 + 后坐
     "building_cannon_tower": [{"node": "turret", "kind": "turret", "axis": "y"}, {"node": "barrel", "kind": "barrel"}],
     # 风车塔：叶片旋转
@@ -40,6 +42,8 @@ PARTS: dict[str, list[dict]] = {
     # 城门：开合
     "building_wall_gate": [{"node": "gate", "kind": "gate"}],
     "building_wall_lv2_gate": [{"node": "gate", "kind": "gate"}],
+    # POLISH-03: 车辆工坊卷帘门（batch2/gen_static.py 已有 gate 节点，原表遗漏）
+    "building_vehicle_workshop": [{"node": "gate", "kind": "gate"}],
     # 祭塔 / 星塔 / 轮回塔：脉冲
     "building_altar_tower": [{"node": "core", "kind": "pulse"}],
     "building_star_tower": [{"node": "core", "kind": "pulse"}],
@@ -52,9 +56,11 @@ PARTS: dict[str, list[dict]] = {
 ANIMS: dict[str, list[str]] = {
     "building_cannon_tower": ["idle", "attack"],
     "building_arrow_fort": ["idle", "attack"],
+    "building_ranch": ["attack", "idle"],  # POLISH-03
     "building_arrow_tower_lv3": ["idle", "attack"],
     "building_wall_gate": ["idle", "open"],
     "building_wall_lv2_gate": ["idle", "open"],
+    "building_vehicle_workshop": ["idle", "open"],  # POLISH-03
     "building_wind_tower": ["idle"],
     "building_altar_tower": ["idle", "pulse"],
     "building_star_tower": ["idle", "pulse"],

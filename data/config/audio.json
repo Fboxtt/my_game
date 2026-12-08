@@ -65,7 +65,6 @@
     "building.removed": "build_remove",
     "tower.fired": "tower_fire",
     "monster.killed": "monster_die",
-    "monster.spawned": "monster_spawned",
     "player.hurt": "arrow_hit",
     "fire.extinguished": "fire_out",
     "fire.damaged": "fire_damaged",
@@ -78,9 +77,6 @@
     "wave.started": "distant_wave",
     "day.started": "day_change",
     "night.started": "night_change",
-    "weather.changed": "weather_changed",
-    "phase.changed": "phase_changed",
-    "sanity.threshold": "sanity_changed",
     "level.up": "ui_upgrade",
     "law.unlocked": "ui_upgrade",
     "game.over": "fire_out"

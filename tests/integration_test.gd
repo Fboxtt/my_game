@@ -7,13 +7,84 @@ extends "res://tests/testkit.gd"
 
 func _run() -> void:
 	_test_data()
+	_test_terrain_batching()
+	_test_proxy_template_cache()
 	_test_assets()
 	_test_playthrough()
 	_test_survival_loop()
 	_test_night_wave()
+	_test_threat_rim()
 	_test_player_integration()
 	_test_module_loader()
 	_test_save_all_modules()
+
+
+## Q-10：地形合批回归。headless 不测 draw call，这里验证结构与实例数守恒。
+func _test_terrain_batching() -> void:
+	print("=== 地形 MultiMesh 合批 ===")
+	var map_def: Dictionary = data().call("map", "site37")
+	var terrain: Node3D = SceneBuilder.build_terrain_batched(map_def)
+	var counts: Dictionary = {}
+	var legend: Dictionary = map_def.get("legend", {})
+	for row: Variant in map_def.get("rows", []):
+		for ch: String in str(row):
+			if not legend.has(ch):
+				continue
+			var id := str((legend[ch] as Dictionary).get("assetId", "tile_wasteland"))
+			counts[id] = int(counts.get(id, 0)) + 1
+
+	var mm_count := 0
+	var legacy_count := 0
+	var origin_ok := true
+	var total := 0
+	var per_asset_ok := true
+	for group: Node in terrain.get_children():
+		for inst: Node in group.get_children():
+			if inst is MultiMeshInstance3D:
+				mm_count += 1
+				var mm: MultiMesh = (inst as MultiMeshInstance3D).multimesh
+				check(mm.transform_format == MultiMesh.TRANSFORM_3D, "MultiMesh 使用 3D 变换格式")
+				total += mm.instance_count
+				var asset_id := str(inst.get_meta("asset_id", ""))
+				if int(counts.get(asset_id, -1)) != mm.instance_count:
+					per_asset_ok = false
+				for i: int in range(mini(mm.instance_count, 3)):
+					var p: Vector3 = mm.get_instance_transform(i).origin
+					if absf(p.x) > 40.0 or absf(p.z) > 40.0 or p.y > 0.001 or p.y < -0.301:
+						origin_ok = false
+			elif inst is MeshInstance3D:
+				legacy_count += 1
+	check(not counts.is_empty(), "地图有登记地块类型")
+	check(mm_count > 0, "生成 MultiMeshInstance3D（%d 个）" % mm_count)
+	check(legacy_count == 0, "地形不再逐格实例化 MeshInstance3D")
+	check(per_asset_ok, "每种资产实例数与地图格子数一致")
+	check(origin_ok, "实例变换落在地图范围内且贴地")
+	check(total > int(counts.values().max()), "MultiMesh 实例总数覆盖全部格子（%d）" % total)
+	terrain.free()
+
+
+## 低风险 CPU 优化：同一 assetId 的 GLB 只解析一次，实例之间互不影响。
+func _test_proxy_template_cache() -> void:
+	print("=== GLB 模板缓存 ===")
+	var a: Node3D = ProxyFactory.create("tile_wasteland")
+	var b: Node3D = ProxyFactory.create("tile_wasteland")
+	check(a != null and b != null, "模板缓存能产出节点")
+	check(a != b, "两次创建返回独立节点")
+	check(_mesh_count(a) == _mesh_count(b) and _mesh_count(a) > 0,
+		"缓存节点保留完整网格子树（%d）" % _mesh_count(a))
+	a.position = Vector3(99, 0, 0)
+	check(b.position == Vector3.ZERO, "实例位置互不影响")
+	a.free()
+	b.free()
+
+
+func _mesh_count(n: Node) -> int:
+	var total := 0
+	if n is MeshInstance3D:
+		total += 1
+	for c: Node in n.get_children():
+		total += _mesh_count(c)
+	return total
 
 
 ## 只装老三个模块，避免新模块的夜间行为改动已有断言。
@@ -429,3 +500,26 @@ func _test_save_all_modules() -> void:
 	check(bool(game.call("load_json", text)), "整局读档成功")
 	check(is_equal_approx(float(game.clock.progress), progress_before), "时钟保持一致")
 	check(str(game.rng.save_state()["state"]) == rng_before, "随机数状态一致")
+
+
+## BUG-1 回归：夜间威胁轮廓环——低侵入可视性提示，不提亮全局环境光。
+func _test_threat_rim() -> void:
+	print("=== BUG-1 夜战威胁轮廓环（低侵入可视性）===")
+	var av := ActorView.new()
+	av.set_threat_visibility({
+		"enabled": true, "nightOnly": true,
+		"threatRimColor": "#c0392b", "threatRimEnergy": 0.4, "threatRimRadius": 0.55,
+	})
+	av.on_monster_spawned({"id": "rim1", "kind": "monkey_ghost", "pos": Vector3(8, 0, 0)})
+	check(av.night_rim_count() == 1, "诡物生成时挂了 1 个威胁轮廓环")
+	check(not av.night_rim_visible("rim1"), "白天轮廓环默认隐藏")
+	av.set_night(true)
+	check(av.night_rim_visible("rim1"), "夜间轮廓环可见（距光源 8m 处诡物可辨识）")
+	var rim: Node3D = av.get_rim("rim1")
+	check(rim is MeshInstance3D, "轮廓环是 MeshInstance3D")
+	var mat: StandardMaterial3D = (rim as MeshInstance3D).material_override as StandardMaterial3D
+	check(mat != null and mat.emission_enabled, "轮廓环用自发光材质，不依赖环境光")
+	av.set_night(false)
+	check(not av.night_rim_visible("rim1"), "切回白天轮廓环隐藏，不破坏恐怖氛围")
+	av.on_monster_removed({"id": "rim1"})
+	check(av.night_rim_count() == 0, "诡物移除时轮廓环引用清理")

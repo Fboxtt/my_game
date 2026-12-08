@@ -111,6 +111,13 @@ func setup(game_obj: Object) -> void:
 
 
 func tick(dt: float) -> void:
+	# 开局首帧补齐 BGM：phase.changed 要到 t≈90s 才第一次到达，
+	# 不能让开局一分半静音。game.phase() 就是 clock.phase()（core/game.gd:79）。
+	if _bgm_current.is_empty() and game != null:
+		var phase := str(game.call("phase"))
+		var key := str(_phase_bgm.get(phase, ""))
+		if not key.is_empty():
+			play_bgm(key)
 	for i: int in range(_active.size() - 1, -1, -1):
 		_active[i]["left"] = float(_active[i]["left"]) - dt
 		if float(_active[i]["left"]) <= 0.0:

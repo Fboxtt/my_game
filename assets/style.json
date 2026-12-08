@@ -36,5 +36,12 @@
   "post": {
     "vignette": 0.55,
     "saturation": 0.9
+  },
+  "nightVisibility": {
+    "enabled": true,
+    "nightOnly": true,
+    "threatRimColor": "#c0392b",
+    "threatRimEnergy": 0.4,
+    "threatRimRadius": 0.55
   }
 }

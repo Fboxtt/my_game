@@ -417,8 +417,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build_scene() -> void:
 	var style := _load_style()
 
-	# 地形
-	var terrain := SceneBuilder.build_terrain(map_def)
+	# 地形（Q-10：同资产 MultiMesh 合批，保留 GLB 多子节点细节）
+	var terrain := SceneBuilder.build_terrain_batched(map_def)
 	add_child(terrain)
 
 	# WP-21：世界资源点（树/矿/草/废墟）注册为互动目标
@@ -459,6 +459,7 @@ func _build_scene() -> void:
 	actors.name = "Actors"
 	add_child(actors)
 	actors.setup(get_node("/root/Data"))
+	actors.set_threat_visibility(style.get("nightVisibility", {}))
 	var player: Object = game.call("service", Services.PLAYER)
 	if player != null:
 		var asset_id := str(player.call("get_asset_id"))
@@ -965,6 +966,9 @@ func _update_lighting() -> void:
 	if clock == null:
 		return
 	var phase := clock.phase()
+	# BUG-1：夜间诡物挂微弱自发光轮廓环（听觉提示已由音频 P0 恢复，视觉保持克制）。
+	if actors != null:
+		actors.set_night(phase == Clock.PHASE_NIGHT)
 	# 白昼亮、夜晚暗。数值集中在这里，想调氛围只改这几个数。
 	var target_energy := 1.2
 	var target_ambient := 0.6

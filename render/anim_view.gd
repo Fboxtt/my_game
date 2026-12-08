@@ -58,6 +58,7 @@ func attach(node: Node3D, asset_id: String) -> void:
 		"facing": 0.0,
 		"target_facing": 0.0,
 		"part_nodes": {},
+		"part_base": {},
 		"attack_fired": false,
 		"die_t": 0.0,
 		"once_state": "",
@@ -66,19 +67,44 @@ func attach(node: Node3D, asset_id: String) -> void:
 		"scale": node.scale,
 		"base_y": node.position.y,
 	}
-	# 为声明的部件创建驱动节点（GLB 无同名节点，表现层自建）。
+	# 优先绑定 GLB 实例里的同名节点；找不到才用空的虚拟驱动节点兜底。
+	# 直接驱动几何节点时要记下它的原始变换，动画只在此基础上叠加偏移。
 	var holder := Node3D.new()
 	holder.name = "AnimParts"
 	node.add_child(holder)
+	var part_nodes: Dictionary = _actors[node]["part_nodes"]
+	var part_base: Dictionary = _actors[node]["part_base"]
 	for p: Variant in parts:
 		var part: Dictionary = p if p is Dictionary else {}
 		var node_name := str(part.get("node", ""))
 		if node_name.is_empty():
 			continue
-		var part_node := Node3D.new()
-		part_node.name = "Part_" + node_name
-		holder.add_child(part_node)
-		(_actors[node]["part_nodes"] as Dictionary)[node_name] = part_node
+		var bound: Node3D = _find_named(node, node_name)
+		var part_node: Node3D
+		if bound != null:
+			part_node = bound
+		else:
+			part_node = Node3D.new()
+			part_node.name = "Part_" + node_name
+			holder.add_child(part_node)
+		part_nodes[node_name] = part_node
+		part_base[node_name] = {
+			"position": part_node.position,
+			"rotation": part_node.rotation,
+			"scale": part_node.scale,
+			"bound": bound != null,
+		}
+
+
+## 在节点子树里按名字找部件（深度优先）。找不到返回 null。
+static func _find_named(root: Node, target: String) -> Node3D:
+	if root.name == target and root is Node3D:
+		return root as Node3D
+	for child: Node in root.get_children():
+		var found := _find_named(child, target)
+		if found != null:
+			return found
+	return null
 
 
 ## 卸载控制器。
@@ -314,6 +340,7 @@ func _apply_pose(n: Node3D, c: Dictionary, pose: Dictionary, delta: float) -> vo
 ## 驱动运动部件。
 func _drive_parts(c: Dictionary, phase: float, delta: float, ctx: Dictionary) -> void:
 	var part_nodes: Dictionary = c["part_nodes"]
+	var part_base: Dictionary = c.get("part_base", {})
 	var parts: Array = c["parts"]
 	var state := str(c["state"])
 	for p: Variant in parts:
@@ -324,24 +351,33 @@ func _drive_parts(c: Dictionary, phase: float, delta: float, ctx: Dictionary) ->
 		var pn := part_nodes[node_name] as Node3D
 		if pn == null or not is_instance_valid(pn):
 			continue
+		# 绑定真实 GLB 节点时保留其原始变换：动画只叠加相对量。
+		var base: Dictionary = part_base.get(node_name, {
+			"position": Vector3.ZERO, "rotation": Vector3.ZERO, "scale": Vector3.ONE,
+		})
+		var base_pos: Vector3 = base.get("position", Vector3.ZERO)
+		var base_rot: Vector3 = base.get("rotation", Vector3.ZERO)
+		var base_scale: Vector3 = base.get("scale", Vector3.ONE)
 		var kind := str(part.get("kind", ""))
 		match kind:
 			"turret":
-				# 平滑转向：目标来自 face
+				# 平滑转向：目标来自 face，绕原始朝向叠加
 				var target := float(c["target_facing"])
-				pn.rotation.y = lerp_angle(pn.rotation.y, -target, clampf(6.0 * delta, 0.0, 1.0))
+				var current := pn.rotation.y - base_rot.y
+				var next := lerp_angle(current, -target, clampf(6.0 * delta, 0.0, 1.0))
+				pn.rotation.y = base_rot.y + next
 			"barrel":
 				# 后坐：attack 时沿 -X 回弹
 				var recoil := 0.0
 				if state == "attack":
 					recoil = maxf(0.0, sin(phase * TAU)) * 0.25
-				pn.position.x = -recoil
+				pn.position.x = base_pos.x - recoil
 			"gate":
-				# 开合：open 状态抬起
-				var target_y := 0.0
+				# 开合：open 状态在原始高度上抬起
+				var lift := 0.0
 				if state == "open":
-					target_y = 1.2
-				pn.position.y = lerpf(pn.position.y, target_y, clampf(4.0 * delta, 0.0, 1.0))
+					lift = 1.2
+				pn.position.y = lerpf(pn.position.y, base_pos.y + lift, clampf(4.0 * delta, 0.0, 1.0))
 			"blade":
 				var speed := float(part.get("speed", 1.0))
 				pn.rotation.z += speed * delta
@@ -352,15 +388,15 @@ func _drive_parts(c: Dictionary, phase: float, delta: float, ctx: Dictionary) ->
 				var jitter := (1.0 - clampf(fuel, 0.0, 1.0)) * 0.25
 				if alarm:
 					jitter += 0.08
-				pn.position.y = sin(_time * 9.0) * (0.05 + jitter)
-				pn.scale = Vector3(
+				pn.position.y = base_pos.y + sin(_time * 9.0) * (0.05 + jitter)
+				pn.scale = base_scale * Vector3(
 					1.0 + sin(_time * 13.0) * jitter,
 					1.0 + sin(_time * 11.0) * (0.12 + jitter),
 					1.0 + cos(_time * 7.0) * jitter
 				)
 			"pulse":
 				var pulse := 1.0 + sin(_time * 2.0) * 0.08
-				pn.scale = Vector3.ONE * pulse
+				pn.scale = base_scale * pulse
 			_:
 				pass
 

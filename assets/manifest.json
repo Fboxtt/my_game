@@ -816,8 +816,18 @@
           4.95
         ],
         "proxy": "box",
-        "anims": [],
-        "color": "#3a2a1a"
+        "anims": [
+          "attack",
+          "idle"
+        ],
+        "color": "#3a2a1a",
+        "parts": [
+          {
+            "node": "turret",
+            "kind": "turret",
+            "axis": "y"
+          }
+        ]
       },
       "tris": 232,
       "source": "batch2"
@@ -949,8 +959,17 @@
           4.0
         ],
         "proxy": "box",
-        "anims": [],
-        "color": "#22252a"
+        "anims": [
+          "idle",
+          "open"
+        ],
+        "color": "#22252a",
+        "parts": [
+          {
+            "node": "gate",
+            "kind": "gate"
+          }
+        ]
       },
       "tris": 132,
       "source": "batch2"

@@ -111,6 +111,34 @@ func _initialize() -> void:
 	check(BuildingForms.asset_id_for("farm", 2) == "building_farm_stage2", "农田 2 级换生长期")
 	check(BuildingForms.asset_id_for("wall_gate", 2) == "building_wall_lv2_gate", "城门 2 级换石门")
 	check(BuildingForms.asset_id_for("arrow_tower", 6) == "building_arrow_tower", "箭塔 4~6 级无模型回落 1 级")
+
+	# R1：parts 优先绑定 GLB 实例内的同名节点，并在原始变换上叠加动画
+	var av2 := AnimView.new()
+	var gate := Node3D.new()
+	var door := Node3D.new()
+	door.name = "gate"
+	door.position = Vector3(0, 2.0, 0)
+	door.rotation.y = 0.4
+	gate.add_child(door)
+	root.add_child(gate)
+	av2.attach(gate, "building_wall_gate")
+	var actors2: Dictionary = av2.get("_actors")
+	var bound: Dictionary = actors2[gate]["part_nodes"]
+	var bases: Dictionary = actors2[gate]["part_base"]
+	check(bound.get("gate") == door, "parts 绑定到 GLB 同名节点")
+	check(bool(bases["gate"]["bound"]), "绑定来源标记为真实几何节点")
+	check(is_equal_approx((bases["gate"]["position"] as Vector3).y, 2.0), "记录门的原始高度")
+	av2.set_state(gate, "open")
+	for i in 20:
+		av2.tick(0.05)
+	check(door.position.y > 2.5, "开门在原始高度上抬起（%.2f）" % door.position.y)
+
+	# 找不到同名节点时仍用虚拟节点兜底，旧行为不回归
+	var bare := Node3D.new()
+	root.add_child(bare)
+	av2.attach(bare, "building_wall_gate")
+	var bare_nodes: Dictionary = (av2.get("_actors") as Dictionary)[bare]["part_nodes"]
+	check(bare_nodes.has("gate") and bare_nodes["gate"] is Node3D, "无同名节点时保留虚拟部件")
 	check(BuildingForms.asset_id_for("unknown_def", 2) == "building_unknown_def", "未登记 defId 回落基础模型")
 	check(bool(BuildingForms.changes_model("fire", 1, 2)), "诡火升级会换模型")
 	check(not bool(BuildingForms.changes_model("fire", 1, 1)), "同级不换模型")

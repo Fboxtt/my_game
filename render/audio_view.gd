@@ -58,6 +58,21 @@ func _resource(path: String) -> AudioStream:
 	return ResourceLoader.load(path) as AudioStream
 
 
+## 运行时修正循环标记：ResourceLoader 返回的是共享资源（.import 的 loop_mode 全为 0），
+## 直接改会污染其他播放器，所以先 duplicate() 再改副本。兼容 Phase 7 的 OGG。
+func _set_stream_loop(stream: AudioStream, loop: bool) -> AudioStream:
+	if stream == null:
+		return null
+	var copy: AudioStream = stream.duplicate()
+	if copy is AudioStreamWAV:
+		(copy as AudioStreamWAV).loop_mode = (
+			AudioStreamWAV.LOOP_FORWARD if loop else AudioStreamWAV.LOOP_DISABLED
+		)
+	elif copy is AudioStreamOggVorbis:
+		(copy as AudioStreamOggVorbis).loop = loop
+	return copy
+
+
 func _play_one(c: Dictionary) -> void:
 	var name := str(c.get("name", ""))
 	var key := str(c.get("bus", "SFX"))
@@ -78,7 +93,7 @@ func _play_one(c: Dictionary) -> void:
 			oldest.stop()
 			oldest.queue_free()
 	var player := AudioStreamPlayer.new()
-	player.stream = stream
+	player.stream = _set_stream_loop(stream, false)
 	player.bus = key
 	player.volume_db = linear_to_db(maxf(gain * (1.0 - 0.5 * muffle), 0.0001))
 	add_child(player)
@@ -94,7 +109,7 @@ func _start_loop(name: String, stream: AudioStream, bus_name: String, gain: floa
 	if _loops.has(name) and is_instance_valid(_loops[name]):
 		return
 	var player := AudioStreamPlayer.new()
-	player.stream = stream
+	player.stream = _set_stream_loop(stream, true)
 	player.bus = bus_name
 	player.volume_db = linear_to_db(maxf(gain * (1.0 - 0.5 * muffle), 0.0001))
 	add_child(player)
@@ -117,5 +132,6 @@ func _play_bgm(name: String) -> void:
 	var stream := _resource(str((def as Dictionary).get("file", "")))
 	if stream == null or _bgm_player == null:
 		return
-	_bgm_player.stream = stream
+	# BGM 必须循环：从 audio 服务的 _bgm 定义取 loop 标记（audio.json 中为 true）。
+	_bgm_player.stream = _set_stream_loop(stream, bool((def as Dictionary).get("loop", true)))
 	_bgm_player.play()

@@ -11,6 +11,9 @@ const MANIFEST_PATH := "res://assets/manifest.json"
 
 static var _manifest: Dictionary = {}
 static var _loaded := false
+## GLB 解析结果模板缓存：怪物/建筑反复生成时不再每次重解析同一文件。
+## 缓存的模板绝不直接交出，调用方拿到的始终是 duplicate()。
+static var _templates: Dictionary = {}
 
 
 ## 读清单（只读一次）。
@@ -61,6 +64,8 @@ static func _load_model(asset_id: String) -> Node3D:
 	var path := str(entry.get("file", ""))
 	if path.is_empty():
 		return null
+	if _templates.has(asset_id):
+		return (_templates[asset_id] as Node3D).duplicate()
 	if not FileAccess.file_exists(path):
 		push_warning("模型文件不存在，回退占位体：%s" % path)
 		return null
@@ -79,7 +84,8 @@ static func _load_model(asset_id: String) -> Node3D:
 	var spec := spec_of(asset_id)
 	var s := float(spec.get("scale", 1.0))
 	scene.scale = Vector3(s, s, s)
-	return scene
+	_templates[asset_id] = scene
+	return scene.duplicate()
 
 
 ## 生成节点：清单登记了模型就加载真 GLB，否则生成占位体。

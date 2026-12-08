@@ -135,6 +135,14 @@ func _test_3d_attenuation() -> void:
 	check(is_equal_approx(float(last.get("gain", -1.0)), 0.0), "圈外诡物声音更小")
 	check(is_equal_approx(float(last.get("muffle", -1.0)), 1.0), "圈外诡物声音更闷")
 
+	# 生产参数用例：listenerDistance=42（相机基准），不能被 0 的夹具遮蔽。
+	var prod := _audio_game(1.0, {"listenerDistance": 42.0})
+	var pa := _audio(prod)
+	var near := float(pa.call("gain_at", Vector3.ZERO))
+	check(near > 0.0 and near < 1.0, "生产配置 42m 基准下近处可听见但不满音量（%.2f）" % near)
+	check(is_equal_approx(float(pa.call("gain_at", Vector3(10, 0, 0))), 0.0),
+		"生产配置 10m 处已超距")
+
 
 func _test_concurrency() -> void:
 	print("=== 音频：并发上限 ===")
@@ -164,6 +172,13 @@ func _test_bgm() -> void:
 	check((audio.call("bgm_calls") as Array).size() == 2, "同曲重复不产生新调用")
 	bus().call("emit", Events.BOSS_SPAWNED, {"id": "k1", "kind": "ghost_king", "pos": Vector3.ZERO, "night": 1})
 	check(str(audio.call("current_bgm")) == "bgm_boss", "Boss 登场切战斗曲")
+
+	# 开局首帧自动起 BGM：不依赖 90 秒后的第一次 phase.changed
+	var started := _audio_game()
+	var started_audio := _audio(started)
+	check(str(started_audio.call("current_bgm")).is_empty(), "开局 BGM 尚未指定")
+	started.call("step", 0.1)
+	check(str(started_audio.call("current_bgm")) == "bgm_day", "首帧按当前时段自动起白昼曲")
 
 
 func _test_sanity_and_fuel() -> void:
