@@ -1,0 +1,32 @@
+{
+  "id": "tutorial",
+  "name": "第一天新手引导",
+  "intervalSec": 14,
+  "steps": [
+    {
+      "id": "move",
+      "hint": "【教学 1/5】方向键 / WASD 移动角色，鼠标左键点地面也能走过去",
+      "advanceOn": "building.placed"
+    },
+    {
+      "id": "fuel",
+      "hint": "【教学 2/5】点左侧「投入诡石 +10」给诡火续命——火灭就输了",
+      "advanceOn": "fire.fuelChanged"
+    },
+    {
+      "id": "build",
+      "hint": "【教学 3/5】点「建造箭塔」后在光圈外左键落地，自动射击来犯诡物",
+      "advanceOn": "perk.offered"
+    },
+    {
+      "id": "inventory",
+      "hint": "【教学 4/5】按 I 背包 / C 人物 / H 成就 / G 图鉴；1~4 使用快捷栏物品",
+      "advanceOn": "item.equipped"
+    },
+    {
+      "id": "survive",
+      "hint": "【教学 5/5】入夜会来诡潮：光圈亮度够高诡物进不来，撑到天亮就赢了",
+      "advanceOn": ""
+    }
+  ]
+}

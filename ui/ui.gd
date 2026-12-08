@@ -17,15 +17,23 @@ signal panel_closed(id: String)
 var game: Object
 var panels: Dictionary = {}
 var _current_id: String = ""
+## PL-04：第一天新手引导（提示经信号转给主场景）
+var tutorial: TutorialGuide
 
 
 func setup(game_obj: Object) -> void:
 	game = game_obj
 	layer = 10
 
+	tutorial = TutorialGuide.new()
+	tutorial.name = "Tutorial"
+	add_child(tutorial)
+	tutorial.setup(game_obj)
+
 	_register(InventoryPanel.new(), "inventory", [KEY_I, KEY_TAB])
 	_register(CharacterPanel.new(), "character", [KEY_C])
 	_register(CodexPanel.new(), "codex", [KEY_G])
+	_register(AchievementPanel.new(), "achievement", [KEY_H])
 
 
 func _register(panel: UIPanelBase, id: String, keys: Array) -> void:
@@ -41,6 +49,7 @@ func _title_of(id: String) -> String:
 		"inventory": return "背包与装备"
 		"character": return "人物属性"
 		"codex": return "诡物图鉴"
+		"achievement": return "成就与统计"
 		_: return id
 
 
@@ -102,7 +111,9 @@ func current_id() -> String:
 	return _current_id
 
 
-func refresh() -> void:
+func refresh(delta: float = 0.0) -> void:
+	if tutorial != null:
+		tutorial.process_tick(delta)
 	if _current_id.is_empty():
 		return
 	var panel: UIPanelBase = panels[_current_id]

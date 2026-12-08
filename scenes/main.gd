@@ -150,6 +150,10 @@ func _ready() -> void:
 	ui.name = "UI"
 	add_child(ui)
 	ui.setup(game)
+	# PL-04：新手引导提示接到主场景提示条
+	if ui.tutorial != null:
+		ui.tutorial.hint.connect(_set_hint)
+		ui.tutorial.start_now()
 
 
 ## 集中订阅全部事件；重开时 bus.reset() 后会重新调用这里。
@@ -298,7 +302,7 @@ func _process(delta: float) -> void:
 			_set_hint(prompt)
 	_refresh_hud()
 	if ui != null:
-		ui.refresh()
+		ui.refresh(delta)
 	_update_place_preview()
 	actors.sync(
 		game.call("service", Services.MONSTERS),
