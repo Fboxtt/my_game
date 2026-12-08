@@ -375,7 +375,7 @@ Skeleton3D（唯一，60 根骨骼）
 
 **手机显存**：1024² 的 RGBA 贴图未压缩约 4 MB。30 个建筑各一张 1024² 就是 120 MB。
 所以手机端**贴图分辨率也要降一档**，并**必须启用 ETC2 / ASTC 压缩**
-（现在 `import_etc2_astc = false`，**没开**）。
+（已在 `project.godot:40` 设为 `import_etc2_astc = true`，**已开启**）。
 
 ---
 

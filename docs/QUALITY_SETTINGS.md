@@ -105,7 +105,7 @@ fire_light.shadow_enabled = true/false    # OmniLight3D
 |---|---|---|
 | 桌面渲染器 | `forward_plus` | 只能改 `project.godot`，**玩家不能在设置里切** |
 | 手机渲染器 | `mobile`（**默认已正确**） | **不用改**。Godot 原生支持平台覆盖 |
-| 贴图压缩 | `import_etc2_astc = false` | **手机必须开**，否则显存爆 |
+| 贴图压缩 | `import_etc2_astc = true`（已在 `project.godot:40` 开启） | 手机必须开，否则显存爆 |
 | 自动 LOD 生成 | 导入时生成 | 导入设置里可关 |
 
 **平台覆盖是 Godot 原生行为**（实测确认）：
@@ -369,7 +369,7 @@ rendering/renderer/rendering_method.web    = gl_compatibility
 ### 6.2 贴图压缩
 
 ```
-rendering/textures/vram_compression/import_etc2_astc = false   ← 现在没开
+rendering/textures/vram_compression/import_etc2_astc = true    ← 已在 project.godot:40 开启
 ```
 
 **手机必须开**。1024² 的 RGBA 未压缩约 4 MB，30 个建筑各一张就是 120 MB。
@@ -497,7 +497,7 @@ Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
 ### 平台
 
 - [ ] `project.godot` 的 `rendering_method.mobile = "gl_compatibility"`
-- [ ] `import_etc2_astc = true`
+- [x] `import_etc2_astc = true`（已在 `project.godot:40` 开启）
 - [ ] 手机端单独验证过雾和后处理表现
 
 ---
