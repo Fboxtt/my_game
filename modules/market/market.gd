@@ -81,6 +81,11 @@ func reputation() -> int:
 	return _reputation
 
 
+## 只读：物品配置里的品级（UI 鉴定面板用）；未登记返回空串。
+func grade_of(item_id: String) -> String:
+	return str(_grades.get(item_id, ""))
+
+
 ## 重置当日库存为配置的 daily 数量。setup 与 day.started 都会调用。
 func refresh_stock() -> void:
 	_stock.clear()

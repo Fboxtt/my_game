@@ -32,6 +32,12 @@ func _test_inventory() -> void:
 	check(int(items.call("count_of", "ghost_skin")) == 2, "同名材料堆叠计数 2")
 	check(int(items.call("count_of", "wenshanxiang")) == 1, "消耗品计数 1")
 	check((items.call("inventory") as Array).size() == 2, "库存有两种物品")
+	var detailed: Array = items.call("inventory_detailed")
+	check(detailed.size() == 2, "库存明细有两种物品")
+	check(str((detailed[0] as Dictionary).get("kind", "")) != "", "明细带 kind 字段")
+	check((items.call("items_by_kind", "material") as Array).size() == 1, "按材料筛选得 1 项")
+	check((items.call("items_by_kind", "consumable") as Array).size() == 1, "按消耗品筛选得 1 项")
+	check(str(items.call("kind_of", "ghost_eye")) == "equipment", "诡眼种类为装备")
 	check(not bool(items.call("equip", "ghost_skin")), "材料不能装备")
 	check(not bool(items.call("use", "ghost_skin")), "材料不能当消耗品用")
 
@@ -57,6 +63,9 @@ func _test_equipment() -> void:
 	_drop(game, "mourning_lantern")
 	check(bool(items.call("equip", "mourning_lantern")), "装备灯笼成功")
 	check(is_equal_approx(float(items.call("bonus_of", "radiusMul")), 1.2), "加成生效：安全圈 ×1.2")
+	var all_bonuses: Dictionary = items.call("bonuses")
+	check(float(all_bonuses.get("visibilityMul", 0.0)) == 1.5, "加成汇总含视野 ×1.5")
+	check(float(all_bonuses.get("radiusMul", 0.0)) == 1.2, "加成汇总含光圈 ×1.2")
 	check(str(items.call("equipped", "head")) == "ghost_eye", "换手槽不影响头槽")
 
 	# 同槽位换装：再造一个头槽装备

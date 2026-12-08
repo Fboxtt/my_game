@@ -7,8 +7,13 @@ extends Module
 ##
 ## 对外能力（服务名见 core/services.gd）：
 ##   inventory / grant / take / equip / unequip / equipped / use / bonus_of / slot_of
+##   inventory_detailed / bonuses / kind_of / items_by_kind（UI 面板只读）
 ## 订阅事件：loot.dropped
 ## 发出事件：item.equipped / item.unequipped / item.consumed
+##
+## UI-01 键映射（详见 docs/ITEMS_DESIGN.md）：
+##   visibilityMul -> 人物 vision（乘性）；radiusMul / damageMul 是场景键，
+##   不进人物属性面板；attrs.* 直接加成长属性。
 
 ## 库存：itemId -> 数量
 var _stock: Dictionary = {}
@@ -83,6 +88,50 @@ func def_of(item_id: String) -> Dictionary:
 ## 可用槽位列表。
 func slots() -> Array[String]:
 	return _slots
+
+
+## 库存明细（UI 面板用）：[{itemId, count, kind, name, desc, effects, stack}]。
+func inventory_detailed() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for entry: Dictionary in inventory():
+		var id := str(entry.get("itemId", ""))
+		var def: Dictionary = _defs.get(id, {})
+		result.append({
+			"itemId": id,
+			"count": int(entry.get("count", 0)),
+			"kind": str(def.get("kind", "material")),
+			"name": str(def.get("name", id)),
+			"desc": str(def.get("desc", "")),
+			"effects": def.get("effects", {}),
+			"stack": bool(def.get("stack", false)),
+		})
+	return result
+
+
+## 按种类筛选库存（material / consumable / equipment / blueprint）。
+func items_by_kind(kind: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for entry: Dictionary in inventory_detailed():
+		if str(entry.get("kind", "")) == kind:
+			result.append(entry)
+	return result
+
+
+## 某物品种类。
+func kind_of(item_id: String) -> String:
+	return str((_defs.get(item_id, {}) as Dictionary).get("kind", ""))
+
+
+## 当前装备提供的全部加成（UI-14 用）：{effectKey: total}。
+func bonuses() -> Dictionary:
+	var result: Dictionary = {}
+	for slot: String in _equipped.keys():
+		var def: Dictionary = _defs.get(str(_equipped[slot]), {})
+		for key: Variant in (def.get("effects", {}) as Dictionary).keys():
+			result[str(key)] = float(result.get(str(key), 0.0)) + float(
+				(def["effects"] as Dictionary)[key]
+			)
+	return result
 
 
 # ---------- 装备 ----------

@@ -34,6 +34,8 @@ var actors: ActorView
 var audio_view: AudioView
 ## 画质表现层：把 quality 档位参数应用到 Viewport / 阴影 / 光源
 var quality_view: QualityView
+## UI 面板管理器（WP-14）：背包 / 人物面板，快捷键 I/Tab / C
+var ui: UIManager
 ## 建筑动画表现层：驱动弩机转向/炮管后坐/城门开合/叶片旋转/火苗跳动（WP-13）
 var building_anim: AnimView = AnimView.new()
 ## 地上掉落物表现节点：drop id -> Node3D（WP-15 拾取）
@@ -141,6 +143,12 @@ func _ready() -> void:
 	_build_settlement()
 	_refresh_hud()
 
+	# 6. UI 面板层（WP-14）：背包 / 人物属性，独立于 HUD
+	ui = UIManager.new()
+	ui.name = "UI"
+	add_child(ui)
+	ui.setup(game)
+
 
 ## 集中订阅全部事件；重开时 bus.reset() 后会重新调用这里。
 func _bind_events() -> void:
@@ -219,9 +227,15 @@ func _bind_events() -> void:
 	# 契约 1.12：成长 / 理智 / 元素的表现反馈
 	bus.call("on", Events.LEVEL_UP, func(p: Dictionary) -> void:
 		if str(p.get("who", "")) == "player":
-			_set_hint("升到 %d 级！获得 %d 点属性点" % [
-				int(p.get("level", 1)), int(p.get("points", 0)),
+			var points := int(p.get("points", 0))
+			_set_hint("升到 %d 级！获得 %d 点属性点（按 C 分配）" % [
+				int(p.get("level", 1)), points,
 			])
+			# UI-24：升级提示落到人物面板，不强制立刻分配
+			if ui != null:
+				var cp: UIPanelBase = ui.panels.get("character") as UIPanelBase
+				if cp != null and cp.has_method("show_level_notice"):
+					cp.call("show_level_notice", points)
 	)
 	bus.call("on", Events.SANITY_THRESHOLD, func(p: Dictionary) -> void:
 		if str(p.get("who", "")) == "player":
@@ -280,6 +294,8 @@ func _process(delta: float) -> void:
 		if not prompt.is_empty():
 			_set_hint(prompt)
 	_refresh_hud()
+	if ui != null:
+		ui.refresh()
 	_update_place_preview()
 	actors.sync(
 		game.call("service", Services.MONSTERS),
@@ -314,6 +330,12 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# WP-14：UI 面板优先消费快捷键；面板打开时屏蔽场景输入
+	if ui != null and ui.handle_input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if ui != null and ui.blocks_game_input():
+		return
 	if event is InputEventKey:
 		var key: InputEventKey = event
 		if key.pressed and key.keycode == KEY_ESCAPE and not _place_def.is_empty():
@@ -329,6 +351,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if key.pressed and key.keycode == KEY_SPACE:
 			_on_player_attack()
+			get_viewport().set_input_as_handled()
+			return
+		# WP-14：1~4 使用背包快捷栏物品
+		if key.pressed and key.keycode >= KEY_1 and key.keycode <= KEY_4:
+			if ui != null:
+				var panel: UIPanelBase = ui.panels.get("inventory") as UIPanelBase
+				if panel != null and panel.has_method("use_quick_slot"):
+					panel.call("use_quick_slot", key.keycode - KEY_1)
 			get_viewport().set_input_as_handled()
 			return
 		if _is_move_key(key.keycode):

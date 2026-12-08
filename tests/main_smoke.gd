@@ -506,8 +506,44 @@ func _input_checks() -> void:
 
 	# 方向键：按下持续朝屏幕方向走，松开停下
 	_keyboard_checks()
+	_panel_ui_checks()
 	_build_ui_checks()
 	_farm_ui_checks()
+
+
+## WP-14：UI 面板快捷键、背包/人物面板开合与只读刷新。
+func _panel_ui_checks() -> void:
+	print("=== 主场景：UI 面板（WP-14） ===")
+	var ui_obj: Object = main.get("ui")
+	check(ui_obj != null, "UI 管理器已装配")
+	if ui_obj == null:
+		return
+	var panels: Dictionary = ui_obj.get("panels")
+	check(panels.has("inventory") and panels.has("character"), "背包与人物面板已注册")
+
+	var inv_open := InputEventKey.new()
+	inv_open.keycode = KEY_I
+	inv_open.pressed = true
+	main.call("_unhandled_input", inv_open)
+	check(str(ui_obj.call("current_id")) == "inventory", "I 键打开背包面板")
+	check(bool(ui_obj.call("blocks_game_input")), "面板打开时屏蔽场景输入")
+	ui_obj.call("refresh")
+	var inv_panel: Object = panels["inventory"]
+	check(inv_panel != null, "背包面板可刷新")
+
+	var char_open := InputEventKey.new()
+	char_open.keycode = KEY_C
+	char_open.pressed = true
+	main.call("_unhandled_input", char_open)
+	check(str(ui_obj.call("current_id")) == "character", "C 键切到人物面板")
+	ui_obj.call("refresh")
+
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	main.call("_unhandled_input", esc)
+	check(str(ui_obj.call("current_id")).is_empty(), "Esc 关闭当前面板")
+	check(not bool(ui_obj.call("blocks_game_input")), "关闭后恢复场景输入")
 
 
 ## 方向键走的是输入链路 + player.move_to，不靠真的按住键盘。

@@ -171,6 +171,11 @@
     "interact": [
       "modules/interact/**",
       "data/config/interactions.json"
+    ],
+    "ui": [
+      "ui/**",
+      "assets/cursors/**",
+      "assets/icons/**"
     ]
   },
   "anyone": [
