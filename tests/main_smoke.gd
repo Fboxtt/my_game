@@ -674,6 +674,51 @@ func _farm_ui_checks() -> void:
 	check(is_equal_approx(float(eco.call("get_guishi")), baseline), "农田测试账目复原")
 
 
+## WP-17：升级后模型换成对应形态，位置不变，节点保持有效。
+func _building_form_checks() -> void:
+	print("=== 主场景：建筑升级形态（WP-17） ===")
+	var build: Object = game.call("service", Services.BUILD)
+	var eco: Object = game.call("service", Services.ECONOMY)
+	var assets: Dictionary = main.get("building_assets")
+	var nodes: Dictionary = main.get("building_nodes")
+	# 找初始诡火的建筑 id
+	var fid := ""
+	for id: Variant in build.call("ids"):
+		if str(build.call("def_of", str(id))) == "fire":
+			fid = str(id)
+			break
+	check(not fid.is_empty(), "找到初始诡火建筑 id")
+	if fid.is_empty():
+		return
+	check(str(assets.get(fid, "")) == "building_fire", "诡火初始用 1 级模型")
+	var old_node: Node3D = nodes[fid]
+	var pos_before: Vector3 = old_node.position
+	var before := float(eco.call("get_guishi"))
+	# 补足预算再升 2 级；升级走完整流程（扣钱 → 词条 → 应用）
+	if float(eco.call("get_guishi")) < 100.0:
+		eco.call("add", 100.0 - float(eco.call("get_guishi")))
+	check(bool(build.call("upgrade", fid, 2)), "诡火升级到 2 级成功")
+	var pending_all: Dictionary = build.call("pending_perks")
+	var pending: Dictionary = pending_all.get(fid, {})
+	if not pending.is_empty():
+		var options: Array = pending.get("options", [])
+		if not options.is_empty():
+			build.call("choose_perk", str((options[0] as Dictionary).get("id", "")))
+	check(int(build.call("level_of", fid)) == 2, "升级已应用（不再等待选词条）")
+	check(str(assets.get(fid, "")) == "building_fire_lv2", "升级后模型换成 building_fire_lv2")
+	var new_node: Node3D = nodes[fid]
+	check(new_node != null and is_instance_valid(new_node), "升级后建筑节点有效")
+	check(new_node.position.distance_to(pos_before) < 0.01, "换模型后位置不变")
+	check(old_node != new_node, "旧节点被替换")
+	# 账目复原：把测试期间加的钱扣回去
+	var current := float(eco.call("get_guishi"))
+	if current > before:
+		eco.call("spend", current - before)
+	elif current < before:
+		eco.call("add", before - current)
+	check(is_equal_approx(float(eco.call("get_guishi")), before), "升级测试账目复原")
+
+
 func hud_label(key: String) -> Variant:
 	var hud: Dictionary = main.get("hud")
 	return hud.get(key, null)
@@ -789,6 +834,9 @@ func _failure_cycle_checks() -> void:
 	var reason_text := "诡火熄灭" if _over_reason == "fire_out" else "角色死亡"
 	check(text.contains(reason_text), "失败原因被翻译成人话（%s）" % reason_text)
 	check(not bool(game.get("running")), "失败后逻辑停止")
+
+	# WP-17：玩法测试全部结束后再验证升级换模型，不影响前面的数值断言
+	_building_form_checks()
 
 	print("")
 	print("通过 %d 项，失败 %d 项" % [passes, fails])

@@ -46,6 +46,8 @@ const INTERACT_LOOT_PREFIX := "loot_"
 var _purify_timer: float = 0.0
 var fire_nodes: Dictionary = {}  # 诡火 id -> { "light": OmniLight3D, "ring": MeshInstance3D }
 var building_nodes: Dictionary = {}  # 建筑 id -> Node3D
+## WP-17：建筑 id -> 当前使用模型 assetId，升级时按形态表替换
+var building_assets: Dictionary = {}
 var fire_id: String = "fire_main"
 
 ## 地图半宽（世界坐标），用来把点击位置夹回地图内
@@ -154,6 +156,7 @@ func _ready() -> void:
 func _bind_events() -> void:
 	var bus: Node = get_node("/root/Bus")
 	bus.call("on", Events.BUILDING_PLACED, _on_building_placed)
+	bus.call("on", Events.BUILDING_UPGRADED, _on_building_upgraded)
 	bus.call("on", Events.BUILDING_REMOVED, _on_building_removed)
 	bus.call("on", Events.FIRE_RADIUS_CHANGED, _on_fire_radius_changed)
 	bus.call("on", Events.FIRE_EXTINGUISHED, _on_fire_extinguished)
@@ -526,6 +529,7 @@ func _on_building_placed(payload: Dictionary) -> void:
 	node.position = pos
 	add_child(node)
 	building_nodes[id] = node
+	building_assets[id] = asset_id
 	# 建筑运动部件驱动（AN-09）：只有声明了 parts 的资产才会真正建驱动节点
 	building_anim.attach(node, asset_id)
 	# AN-12：玩家建造动作（初始火放置时 actors 尚未创建，需保护）
@@ -558,11 +562,38 @@ func _collect_fire_lights() -> Array:
 	return lights
 
 
+## WP-17：升级后按形态表换模型（保持位置与 id，旧节点释放）。
+func _on_building_upgraded(payload: Dictionary) -> void:
+	var id := str(payload.get("id", ""))
+	var def_id := str(payload.get("defId", ""))
+	var level := int(payload.get("level", 1))
+	var old_asset := str(building_assets.get(id, "building_" + def_id))
+	var new_asset := BuildingForms.asset_id_for(def_id, level)
+	if new_asset == old_asset or not ProxyFactory.has_asset(new_asset):
+		return
+	var old_node: Node3D = building_nodes.get(id) as Node3D
+	if old_node == null or not is_instance_valid(old_node):
+		return
+	var pos := old_node.position
+	building_anim.detach(old_node)
+	old_node.queue_free()
+	var node := ProxyFactory.create(new_asset)
+	node.position = pos
+	add_child(node)
+	building_nodes[id] = node
+	building_assets[id] = new_asset
+	building_anim.attach(node, new_asset)
+	# 诡火升级后光要按当前画质重新绑阴影
+	if def_id == "fire" and quality_view != null:
+		quality_view.bind_lights(sun, _collect_fire_lights())
+
+
 func _on_building_removed(payload: Dictionary) -> void:
 	var id := str(payload.get("id", ""))
 	if building_nodes.has(id):
 		var node: Variant = building_nodes[id]
 		building_nodes.erase(id)
+		building_assets.erase(id)
 		building_anim.detach(node as Node3D)
 		if node != null and is_instance_valid(node):
 			(node as Node).queue_free()
@@ -677,6 +708,7 @@ func _clear_presentation() -> void:
 		if node != null and is_instance_valid(node):
 			(node as Node).queue_free()
 	building_nodes.clear()
+	building_assets.clear()
 	for id: String in fire_nodes.keys():
 		var entry: Dictionary = fire_nodes[id]
 		for obj: Variant in [entry.get("light"), entry.get("ring")]:

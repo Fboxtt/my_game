@@ -103,6 +103,18 @@ func _initialize() -> void:
 	av.attach(null, "monster_monkey_ghost")
 	check(av.actor_count() == 0, "null 节点被忽略")
 
+	# WP-17：建筑升级形态映射（纯表现层，无需场景树）
+	check(BuildingForms.asset_id_for("fire", 1) == "building_fire", "诡火 1 级用基础模型")
+	check(BuildingForms.asset_id_for("fire", 2) == "building_fire_lv2", "诡火 2 级换石砌火台")
+	check(BuildingForms.asset_id_for("fire", 3) == "building_fire_lv3", "诡火 3 级换祭火坛")
+	check(BuildingForms.asset_id_for("arrow_tower", 3) == "building_arrow_tower_lv3", "箭塔 3 级换重型弩塔")
+	check(BuildingForms.asset_id_for("farm", 2) == "building_farm_stage2", "农田 2 级换生长期")
+	check(BuildingForms.asset_id_for("wall_gate", 2) == "building_wall_lv2_gate", "城门 2 级换石门")
+	check(BuildingForms.asset_id_for("arrow_tower", 6) == "building_arrow_tower", "箭塔 4~6 级无模型回落 1 级")
+	check(BuildingForms.asset_id_for("unknown_def", 2) == "building_unknown_def", "未登记 defId 回落基础模型")
+	check(bool(BuildingForms.changes_model("fire", 1, 2)), "诡火升级会换模型")
+	check(not bool(BuildingForms.changes_model("fire", 1, 1)), "同级不换模型")
+
 	monkey.queue_free()
 	fire.queue_free()
 	player.queue_free()
