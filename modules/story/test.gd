@@ -8,6 +8,7 @@ func _run() -> void:
 	_test_dialog()
 	_test_dialog_effects()
 	_test_achievements()
+	_test_story_achievement_e2e()
 	_test_history()
 
 
@@ -124,6 +125,37 @@ func _test_achievements() -> void:
 	s.call("set_flag", "pseudo_human_resolved", true)
 	check(bool(s.call("unlocked", "mimic_exposed")), "flag 型成就解锁")
 	check(int(s.call("unlock_count")) >= 2, "至少解锁 2 个成就")
+
+
+## A4 端到端辅助：从 hou_intro 选项文本出发，走完「找选项→选择→flag→成就」。
+## 返回 [chosen, flag_set, ach_unlocked] 三个 bool；每项独立判定便于定位断点。
+func _e2e_choice_unlock(choice_text: String, flag_key: String, ach_id: String) -> Array:
+	var game := _game()
+	var s := _s(game)
+	s.call("start_dialog", "hou_intro")
+	for i in range(int(s.call("line_count"))):
+		s.call("advance_dialog")
+	var opts: Array = s.call("dialog_choices")
+	var idx: int = -1
+	for i: int in range(opts.size()):
+		if str((opts[i] as Dictionary).get("text", "")) == choice_text:
+			idx = i
+			break
+	var chosen := idx >= 0 and bool(s.call("choose_dialog", idx))
+	var flag_set := chosen and bool(s.call("flag", flag_key))
+	var ach_unlocked := flag_set and bool(s.call("unlocked", ach_id))
+	return [chosen, flag_set, ach_unlocked]
+
+
+## A4 闭环：两个剧情新成就各有单条「对话选项→flag=true→成就解锁」端到端断言。
+func _test_story_achievement_e2e() -> void:
+	print("=== 剧情：A4 新成就端到端（选项→flag→成就）===")
+	var oath: Array = _e2e_choice_unlock("少爷去哪我去哪——带上你", "hou_sworn", "hou_oath")
+	check(bool(oath[0]) and bool(oath[1]) and bool(oath[2]),
+		"选项「少爷去哪我去哪」→flag hou_sworn→成就 hou_oath 端到端解锁")
+	var arch: Array = _e2e_choice_unlock("给你看面板：永夜领主", "architect_awakened", "architect_awaken")
+	check(bool(arch[0]) and bool(arch[1]) and bool(arch[2]),
+		"选项「给你看面板：永夜领主」→flag architect_awakened→成就 architect_awaken 端到端解锁")
 
 
 func _test_history() -> void:
