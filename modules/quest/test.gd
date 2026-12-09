@@ -145,6 +145,20 @@ func _test_chain() -> void:
 	check(tail_active.size() == 1, "链尾仍有 1 个当前任务")
 	check(str((tail_active[0] as Dictionary).get("id", "")) == "three_day_survive", "链尾节点为 three_day_survive")
 
+	# A6：链尾三日任务（day/target=3/reward=10）随天数推进完成，claim 拿到 +10。
+	# 天数已推进到第 8 天，_advance 遍历所有未领取的 day 任务，链尾 count 同步到 3。
+	var tail: Dictionary = tail_active[0] as Dictionary
+	check(str(tail.get("trigger", "")) == "day", "链尾任务 trigger 为 day（与配置一致）")
+	check(int(tail.get("target", 0)) == 3, "链尾任务 target=3（与配置一致）")
+	check(int(tail.get("reward", 0)) == 10, "链尾任务 reward=10（与配置一致）")
+	check(int(quest.call("progress", "three_day_survive")) == 3, "链尾任务随天数推进到 3")
+	check(bool(quest.call("is_complete", "three_day_survive")), "链尾三日任务已完成可领取")
+	check(bool(quest.call("claim", "three_day_survive")), "链尾三日任务领取成功")
+	check(is_equal_approx(float(eco.call("get_guishi")), 210.0), "三日奖励 +10 入账：200→210")
+	check(int(quest.call("completed_count")) == 7, "7 个任务全部完成")
+	check(completed.size() == 7, "共发出 7 次 quest.completed")
+	check((quest.call("active") as Array).is_empty(), "领取链尾后无当前任务")
+
 
 ## 守卫：重复领取、未知 id、全部任务的读取接口。
 func _test_guards() -> void:
