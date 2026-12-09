@@ -42,7 +42,10 @@
     "gad.ironHi":        { "$ref": "GAME_ART_DIRECTION.md §5 尖刺/铁件 上限", "resolved": "#1e2228" },
     "gad.ironRust":      { "$ref": "GAME_ART_DIRECTION.md §5 尖刺/铁件 锈边", "resolved": "#4a3020" },
     "gad.woodBrown":     { "$ref": "GAME_ART_DIRECTION.md §8.1 初始木屋 木褐", "resolved": "#5a4632" },
-    "gad.npcCloth":      { "$ref": "GAME_ART_DIRECTION.md §7 NPC 瘸猴 灰布衣", "resolved": "#6b6b63" }
+    "gad.npcCloth":      { "$ref": "GAME_ART_DIRECTION.md §7 NPC 瘸猴 灰布衣", "resolved": "#6b6b63" },
+    "gad.mossStain":     { "$ref": "GAME_ART_DIRECTION.md §5 石砖废墟 苔污", "resolved": "#3a4038" },
+    "style.disguiseLo":  { "$ref": "assets/style.json#actors/disguiseLo", "resolved": "#c8c4ba" },
+    "style.disguiseHi":  { "$ref": "assets/style.json#actors/disguiseHi", "resolved": "#d8d4c8" }
   },
 
   "materials": {

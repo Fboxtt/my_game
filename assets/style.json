@@ -20,7 +20,13 @@
     "ambientNight": 0.03,
     "fogColorDay": "#6b6252",
     "fogColorNight": "#05060a",
-    "fogDensity": 0.012
+    "fogDensity": 0.012,
+    "fireCore": "#fff3d0",
+    "fireOuter": "#c85a28",
+    "groundWarmLo": "#6b4e28",
+    "groundWarmHi": "#8a6a40",
+    "coldAmbientLo": "#101820",
+    "coldAmbientHi": "#1b2a38"
   },
   "camera": {
     "pitchDeg": 52,
@@ -42,6 +48,24 @@
     "nightOnly": true,
     "threatRimColor": "#c0392b",
     "threatRimEnergy": 0.4,
-    "threatRimRadius": 0.55
+    "threatRimRadius": 0.55,
+    "friendlyRingColor": "#5b9bd5",
+    "safeRingColor": "#ffb347"
+  },
+  "dayNight": {
+    "duskWarm": "#5a4632",
+    "duskDark": "#2a2620",
+    "dawnCold": "#2a3038",
+    "circleBrightnessRatio": [4, 6]
+  },
+  "actors": {
+    "playerIvory": "#d8cbb8",
+    "playerLeather": "#6b5340",
+    "monsterTeal": "#4a6b6b",
+    "monsterSickGreen": "#7a8c3a",
+    "monsterDarkRed": "#8a3b3b",
+    "monsterPurple": "#5a3a6b",
+    "disguiseLo": "#c8c4ba",
+    "disguiseHi": "#d8d4c8"
   }
 }

@@ -3,7 +3,7 @@ extends RefCounted
 ## 统一主题：颜色 / 字号 / 间距 / 面板样式（UI_STANDARDS 第 2 节）。
 ##
 ## 所有面板必须从这里取样式，禁止散写颜色和字号。
-## 配色来自 assets/style.json 的 palette，语义色按 UI_STANDARDS 补充。
+## 世界色值真源为 assets/style.json；UI 语义色在本文件集中定义，同值处与世界层保持一致。
 
 const TITLE_SIZE := 20
 const BODY_SIZE := 15
@@ -11,6 +11,9 @@ const NOTE_SIZE := 12
 const PAD := 8
 const GAP := 4
 const SLOT_SIZE := 48
+const COUNTDOWN_SIZE := 26
+const PC_HIT := 32
+const TABULAR_NUMBERS := true
 
 static func color(key: String) -> Color:
 	match key:
@@ -31,10 +34,20 @@ static func color(key: String) -> Color:
 		"purple": return Color.html("a67cc4")
 		"red": return Color.html("d9534f")
 		"rainbow": return Color.html("ffd9a0")
+		"panelBorderGold": return Color.html("8a6a3a")
+		"fuelWood": return Color.html("c8793c")
+		"minimapFog": return Color.html("0d0f14")
+		"potionGlass": return Color.html("8a2a22")
+		"friendly": return color("blue")
+		"enemy": return color("danger")
+		"safe": return color("gold")
+		"countdownUrgent": return color("danger")
+		"fuelCrystal": return color("gold")
 		_: return Color.html("e8e2d4")
 
 
 ## 品级 -> 颜色键。loot 七级：white/green/blue/yellow/purple/red/rainbow。
+## 品质红 red #d9534f 与危险红 danger #c0392b 语义不同，禁止合并。
 static func grade_color_key(grade: String) -> String:
 	match grade:
 		"white", "green", "blue", "yellow", "purple", "red", "rainbow":
