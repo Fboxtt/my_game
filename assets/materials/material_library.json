@@ -1,0 +1,212 @@
+{
+  "$schema": "urn:yongye:material-library:v1",
+  "meta": {
+    "version": "1.0.0",
+    "status": "workspace-draft (decisions D1-D8 all adopted = A)",
+    "generatedBy": "art-director-mat",
+    "date": "2026-12-09",
+    "scope": "第1期全套 + 第2期核心样本（不含进真实仓库的 etc2_astc / manifest 改动，那部分另出补丁待批）",
+    "sourceOfTruth": {
+      "palette": "assets/style.json#palette",
+      "terrainColor": "GAME_ART_DIRECTION.md §5（地形）/ §6（光照）/ §7（人物）/ §8（建筑）",
+      "materialRules": "docs/ART_STYLE.md §3（材质标准）/ §3.3（自发光约定）"
+    },
+    "colorPolicy": "所有色值通过 $ref 引用 style.json 或 GAME_ART_DIRECTION.md；resolved 仅为便于人读的解析快照，真源以 $ref 为准。禁止新增与真源冲突的色值。",
+    "roughnessPolicy": "ART_STYLE.md §3.1：普遍 0.7–0.95；例外见各条 note（泥土 1.0 / 铁件 0.5–0.7 / 血液 0.2–0.3）。metallic 只在铁件。",
+    "emitPolicy": "ART_STYLE.md §3.3：发光部位独立材质、命名带 _emit 后缀；逻辑层按名字找并调亮度。",
+    "resolutionPolicy": "ART_STYLE.md §3.1 档位 S=1024²/A=512²/B=256²/C=无贴图；本工作区样本按 S512（512²）产出，真仓库按档位再出。详见 TEXTURE-SPEC.md。"
+  },
+
+  "colorRefs": {
+    "style.wasteland":   { "$ref": "assets/style.json#palette/wasteland",   "resolved": "#4a4338" },
+    "style.rock":        { "$ref": "assets/style.json#palette/rock",        "resolved": "#2f2b27" },
+    "style.fireGold":    { "$ref": "assets/style.json#palette/fireGold",    "resolved": "#ffb347" },
+    "style.nightBlack":  { "$ref": "assets/style.json#palette/nightBlack",  "resolved": "#05060a" },
+    "style.danger":      { "$ref": "assets/style.json#palette/danger",      "resolved": "#c0392b" },
+    "gad.wastelandBase": { "$ref": "GAME_ART_DIRECTION.md §5 荒原地表 主色", "resolved": "#4a4338" },
+    "gad.wastelandLo":   { "$ref": "GAME_ART_DIRECTION.md §5 荒原地表 变体区下限", "resolved": "#3f3930" },
+    "gad.wastelandHi":   { "$ref": "GAME_ART_DIRECTION.md §5 荒原地表 变体区上限", "resolved": "#574f41" },
+    "gad.rustStain":     { "$ref": "GAME_ART_DIRECTION.md §5 锈斑点缀(<5%)", "resolved": "#6b3b28" },
+    "gad.crackPlateLo":  { "$ref": "GAME_ART_DIRECTION.md §5 龟裂地 板块下限", "resolved": "#524a3c" },
+    "gad.crackPlateHi":  { "$ref": "GAME_ART_DIRECTION.md §5 龟裂地 板块上限", "resolved": "#5c5343" },
+    "gad.crackLine":     { "$ref": "GAME_ART_DIRECTION.md §5 龟裂地 裂缝暗色", "resolved": "#241f1a" },
+    "gad.grassLo":       { "$ref": "GAME_ART_DIRECTION.md §5 枯草 色域下限", "resolved": "#4a4128" },
+    "gad.grassHi":       { "$ref": "GAME_ART_DIRECTION.md §5 枯草 色域上限", "resolved": "#5c5233" },
+    "gad.grassRoot":     { "$ref": "GAME_ART_DIRECTION.md §5 枯草 根部土", "resolved": "#3f3930" },
+    "gad.brickCold":     { "$ref": "GAME_ART_DIRECTION.md §5 石砖废墟 冷面", "resolved": "#3a3f42" },
+    "gad.brickWarm":     { "$ref": "GAME_ART_DIRECTION.md §5 石砖废墟 暖面(火光照)", "resolved": "#6b6355" },
+    "gad.brickMortar":   { "$ref": "GAME_ART_DIRECTION.md §5 石砖废墟 砖缝", "resolved": "#1e2226" },
+    "gad.bloodLo":       { "$ref": "GAME_ART_DIRECTION.md §5 血迹 下限", "resolved": "#4a1f1a" },
+    "gad.bloodHi":       { "$ref": "GAME_ART_DIRECTION.md §5 血迹 上限", "resolved": "#5a2a22" },
+    "gad.ironLo":        { "$ref": "GAME_ART_DIRECTION.md §5 尖刺/铁件 下限", "resolved": "#12151a" },
+    "gad.ironHi":        { "$ref": "GAME_ART_DIRECTION.md §5 尖刺/铁件 上限", "resolved": "#1e2228" },
+    "gad.ironRust":      { "$ref": "GAME_ART_DIRECTION.md §5 尖刺/铁件 锈边", "resolved": "#4a3020" },
+    "gad.woodBrown":     { "$ref": "GAME_ART_DIRECTION.md §8.1 初始木屋 木褐", "resolved": "#5a4632" },
+    "gad.npcCloth":      { "$ref": "GAME_ART_DIRECTION.md §7 NPC 瘸猴 灰布衣", "resolved": "#6b6b63" }
+  },
+
+  "materials": {
+    "mat_wasteland": {
+      "category": "terrain",
+      "albedo": { "$ref": "colorRefs.style.wasteland", "resolved": "#4a4338" },
+      "variants": [
+        { "$ref": "colorRefs.gad.wastelandLo", "resolved": "#3f3930" },
+        { "$ref": "colorRefs.gad.wastelandHi", "resolved": "#574f41" }
+      ],
+      "stain": { "color": { "$ref": "colorRefs.gad.rustStain", "resolved": "#6b3b28" }, "maxAreaPct": 5 },
+      "roughness": [0.95, 1.0],
+      "metallic": 0.0,
+      "emission": null,
+      "emit": false,
+      "texture": { "slot": "albedo", "file": "textures/procedural/tex_wasteland_s.png", "tier": "S512" },
+      "source": "GAME_ART_DIRECTION.md §5 荒原地表；ART_STYLE.md §3.2 泥土 roughness=1.0",
+      "note": "完全无高光，干燥扬尘；细碎石+污渍噪声；禁止纯色平铺"
+    },
+
+    "mat_cracked_earth": {
+      "category": "terrain",
+      "albedo": { "$ref": "colorRefs.gad.crackPlateLo", "resolved": "#524a3c" },
+      "variants": [ { "$ref": "colorRefs.gad.crackPlateHi", "resolved": "#5c5343" } ],
+      "crackLine": { "$ref": "colorRefs.gad.crackLine", "resolved": "#241f1a" },
+      "roughness": 1.0,
+      "metallic": 0.0,
+      "emission": null,
+      "emit": false,
+      "texture": { "slot": "albedo", "file": "textures/procedural/tex_cracked_earth_s.png", "tier": "S512" },
+      "source": "GAME_ART_DIRECTION.md §5 龟裂地",
+      "note": "裂缝为凹陷暗线（非平面画线），块面微翘；裂缝宽 2–8px 随距离 LOD；走向随机不网格"
+    },
+
+    "mat_withered_grass": {
+      "category": "terrain",
+      "albedo": { "$ref": "colorRefs.gad.grassLo", "resolved": "#4a4128" },
+      "variants": [ { "$ref": "colorRefs.gad.grassHi", "resolved": "#5c5233" } ],
+      "root": { "$ref": "colorRefs.gad.grassRoot", "resolved": "#3f3930" },
+      "roughness": 0.95,
+      "metallic": 0.0,
+      "emission": null,
+      "emit": false,
+      "texture": { "slot": "albedo", "file": "textures/procedural/tex_withered_grass_s.png", "tier": "S512" },
+      "source": "GAME_ART_DIRECTION.md §5 枯草",
+      "note": "稀疏、细杆扭曲指向天空、无绿色、无叶片光泽；荒原每 8–12m² 一簇；圈内不生草。纹理仅为簇状 albedo，实际稀疏由场景摆放控制"
+    },
+
+    "mat_stone_brick": {
+      "category": "terrain",
+      "albedo": { "$ref": "colorRefs.gad.brickCold", "resolved": "#3a3f42" },
+      "variants": [ { "$ref": "colorRefs.gad.brickWarm", "resolved": "#6b6355" } ],
+      "mortar": { "$ref": "colorRefs.gad.brickMortar", "resolved": "#1e2226" },
+      "roughness": 0.88,
+      "metallic": 0.0,
+      "emission": null,
+      "emit": false,
+      "texture": { "slot": "albedo", "file": "textures/procedural/tex_stone_brick_s.png", "tier": "S512" },
+      "source": "GAME_ART_DIRECTION.md §5 石砖废墟；ART_STYLE.md §3.2 石材 roughness=0.9",
+      "note": "冷灰为默认 albedo；暖灰由火光照产生不在贴图里烘死；砖块错缝、破损缺角变体、缝隙积暗"
+    },
+
+    "mat_blood": {
+      "category": "decal",
+      "albedo": { "$ref": "colorRefs.gad.bloodLo", "resolved": "#4a1f1a" },
+      "variants": [ { "$ref": "colorRefs.gad.bloodHi", "resolved": "#5a2a22" } ],
+      "roughness": [0.2, 0.3],
+      "metallic": 0.0,
+      "emission": null,
+      "emit": false,
+      "texture": null,
+      "source": "GAME_ART_DIRECTION.md §5 血迹/污渍；ART_STYLE.md §3.2 粘液/血液高光例外",
+      "note": "少数允许高光的材质；干涸偏暗、湿润偏亮；只在战斗/站点区斑驳不规则，不铺满。本批不生成贴图（贴花走模型面片）"
+    },
+
+    "mat_iron": {
+      "category": "building_part",
+      "albedo": { "$ref": "colorRefs.gad.ironLo", "resolved": "#12151a" },
+      "variants": [
+        { "$ref": "colorRefs.gad.ironHi", "resolved": "#1e2228" },
+        { "$ref": "colorRefs.gad.ironRust", "resolved": "#4a3020", "role": "rustEdge" }
+      ],
+      "roughness": [0.5, 0.7],
+      "metallic": [0.6, 0.8],
+      "emission": null,
+      "emit": false,
+      "texture": null,
+      "source": "GAME_ART_DIRECTION.md §5 尖刺/铁件；ART_STYLE.md §3.2 铁件 metallic 0.8/roughness 0.5",
+      "note": "铁件是 metallic 唯一例外；暗铁色不要亮银；边缘高光弱；剪影方向明确。本批不生成贴图"
+    },
+
+    "mat_wood": {
+      "category": "building",
+      "albedo": { "$ref": "colorRefs.gad.woodBrown", "resolved": "#5a4632" },
+      "variants": [],
+      "roughness": 0.8,
+      "metallic": 0.0,
+      "emission": null,
+      "emit": false,
+      "texture": { "slot": "albedo", "file": "textures/procedural/tex_wood_s.png", "tier": "S512" },
+      "source": "GAME_ART_DIRECTION.md §8.1 初始木屋 木褐；ART_STYLE.md §3.2 木料 roughness=0.8",
+      "note": "纵向纹理、深褐到黑褐；建筑升级木→砖→石换材质"
+    },
+
+    "mat_cloth": {
+      "category": "character",
+      "albedo": { "$ref": "colorRefs.gad.npcCloth", "resolved": "#6b6b63" },
+      "variants": [],
+      "roughness": 0.95,
+      "metallic": 0.0,
+      "emission": null,
+      "emit": false,
+      "texture": null,
+      "source": "GAME_ART_DIRECTION.md §7 NPC 瘸猴 灰布衣；ART_STYLE.md §3.2 布料 roughness=0.95",
+      "note": "NPC/伪人灰白伪装色系；玩家用暖中性另配。本批不生成贴图（人物 12–28px 靠剪影，贴图性价比低）"
+    },
+
+    "mat_fire_emit": {
+      "category": "emissive",
+      "albedo": { "$ref": "colorRefs.style.fireGold", "resolved": "#ffb347" },
+      "variants": [],
+      "roughness": null,
+      "metallic": 0.0,
+      "emission": { "$ref": "colorRefs.style.fireGold", "resolved": "#ffb347" },
+      "emissionEnergy": 1.0,
+      "emissionEnergyNote": "起始 token 值，非色值；须在引擎内按 GAME_ART_DIRECTION §6.3（发光体饱和度>70%、全场最亮）真机微调",
+      "emit": true,
+      "texture": null,
+      "source": "style.json#palette/fireGold；ART_STYLE.md §3.3 自发光约定",
+      "note": "火焰核心近白黄→金→外焰橙红由粒子/着色器负责，本材质为发光基底；燃料不足时逻辑层降 emissionEnergy"
+    },
+
+    "mat_eye_emit": {
+      "category": "emissive",
+      "albedo": { "$ref": "colorRefs.style.danger", "resolved": "#c0392b" },
+      "variants": [],
+      "roughness": null,
+      "metallic": 0.0,
+      "emission": { "$ref": "colorRefs.style.danger", "resolved": "#c0392b" },
+      "emissionEnergy": 0.4,
+      "emissionEnergyNote": "与 POLISH-08 夜战红环 energy=0.4 一致（GAME_ART_DIRECTION §10.1）；非色值",
+      "emit": true,
+      "texture": null,
+      "source": "style.json#palette/danger；GAME_ART_DIRECTION §7/§10.1 诡物眼/红环；ART_STYLE.md §3.3",
+      "note": "诡物必须有发光部位（眼/核心/粘液），玩家据此判断来向与距离；现形才亮"
+    }
+  },
+
+  "sharedTextures": {
+    "tex_grime_noise_s": {
+      "file": "textures/procedural/tex_grime_noise_s.png",
+      "tier": "S512",
+      "type": "grayscale-mask",
+      "usage": "通用污渍/粗糙度细节遮罩；作为 detail overlay 叠加到 mat_wasteland / mat_stone_brick / mat_wood 的 roughness，非独立 albedo",
+      "source": "ART_STYLE.md §3.1 不要纯色平涂、每表面要有噪声污渍变化"
+    }
+  },
+
+  "textureToMaterial": {
+    "tex_wasteland_s.png": "mat_wasteland",
+    "tex_cracked_earth_s.png": "mat_cracked_earth",
+    "tex_withered_grass_s.png": "mat_withered_grass",
+    "tex_stone_brick_s.png": "mat_stone_brick",
+    "tex_wood_s.png": "mat_wood",
+    "tex_grime_noise_s.png": "sharedTextures.tex_grime_noise_s (detail mask)"
+  }
+}
