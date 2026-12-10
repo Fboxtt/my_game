@@ -13,6 +13,9 @@ extends RefCounted
 
 ## 过渡混合时长（秒）。walk -> attack 不瞬切。
 const BLEND_TIME := 0.15
+## 倒地姿态展开时长（秒），与 ActorView.DIE_TIME 一致。
+## die_t 只在 tick 里推进，set_state/trigger_once 只负责清零。
+const DIE_POSE_TIME := 0.6
 ## 朝向插值系数（每秒），避免瞬转。
 const TURN_RATE := 10.0
 ## 循环动画相位总是归一到 [0,1)。
@@ -125,7 +128,8 @@ func set_lod_div(div: int) -> void:
 
 
 ## 切换状态。相同状态幂等；缺失动作静默跳过（回落到 idle 姿态）。
-func set_state(node: Node3D, state: String) -> void:
+## force=true 跳过 anims 声明检查：死亡必须能演出，美术侧漏声明也不能"站着死"。
+func set_state(node: Node3D, state: String, force: bool = false) -> void:
 	if not _actors.has(node):
 		return
 	var c: Dictionary = _actors[node]
@@ -141,7 +145,7 @@ func set_state(node: Node3D, state: String) -> void:
 		return
 	# 目标动作不存在 → 静默跳过，维持 idle
 	var anims: Array = c["anims"]
-	if not anims.is_empty() and not anims.has(next) and next != "idle":
+	if not anims.is_empty() and not anims.has(next) and next != "idle" and not force:
 		_skipped += 1
 		next = "idle"
 	c["prev"] = c["state"]
@@ -200,7 +204,8 @@ func tick(delta: float, ctx: Dictionary = {}) -> void:
 		if lod_count % lod_step != 0:
 			advance = 0.0
 		c["t"] = float(c["t"]) + advance
-		c["blend"] = mini(1.0, float(c["blend"]) + delta / BLEND_TIME)
+		# minf：mini 是整数版本，传浮点会把 0.x 截成 0，混合永远停在上一姿态。
+		c["blend"] = minf(1.0, float(c["blend"]) + delta / BLEND_TIME)
 
 		# 一次性动作倒计时：播完回落到常态
 		if str(c["once_state"]) != "":
@@ -213,6 +218,9 @@ func tick(delta: float, ctx: Dictionary = {}) -> void:
 				c["blend"] = 0.0
 
 		var state := str(c["state"])
+		# 倒地姿态按时间展开；原来 die_t 只清零不推进，die 状态看起来仍是站着。
+		if state == "die":
+			c["die_t"] = minf(1.0, float(c["die_t"]) + delta / DIE_POSE_TIME)
 		var phase := fmod(float(c["t"]) * _state_freq(state), 1.0)
 		if phase < 0.0:
 			phase += 1.0
@@ -287,7 +295,7 @@ func _pose(state: String, phase: float, c: Dictionary, ctx: Dictionary, n: Node3
 			r.z = wave * 0.22
 		"die":
 			# 倒下：绕 X 轴转 90 度 + 下沉
-			var die_t: float = mini(1.0, float(c["die_t"]))
+			var die_t: float = minf(1.0, float(c["die_t"]))
 			r.x = die_t * 1.5
 			p.y = -die_t * 0.25
 			s = Vector3.ONE * (1.0 - die_t * 0.15)

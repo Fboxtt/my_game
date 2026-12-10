@@ -18,8 +18,15 @@ var _kinds: Dictionary = {}
 var _prev_states: Dictionary = {}
 ## 死亡动画时长（秒）
 const DIE_TIME := 0.6
+## 临时玩家动作的缺省一次性时长（秒）。QA 会只传 action 名调用，不能再走 set_state。
+const ACTION_TIME: Dictionary = {
+	"attack": 0.35, "throw": 0.5, "pickup": 0.4, "build": 0.5, "die": DIE_TIME,
+}
 ## 玩家节点
 var _player: Node3D = null
+## 玩家死亡表现（FX-ENG）：倒地后保留节点，不再被 sync 的 idle/walk 覆盖。
+var _player_dead: bool = false
+var _player_die_t: float = 0.0
 ## 数据加载器（查诡物的 assetId 用）
 var _data: Node = null
 ## 程序化动画表现层（WP-13）。逻辑状态 -> 姿态，本层不写回数据。
@@ -155,6 +162,17 @@ func on_monster_removed(payload: Dictionary) -> void:
 	_free_monster(str(payload.get("id", "")))
 
 
+## 玩家死亡表现：只切动画，不碰逻辑层 gameover / 结算。
+## 节点保留到 clear()（重开）才回收，保证倒地动作能播完并留下尸体。
+func on_player_died(_payload: Dictionary = {}) -> void:
+	if _player == null or not is_instance_valid(_player) or _player_dead:
+		return
+	_player_dead = true
+	_player_die_t = 0.0
+	# force：美术侧尚未给 player_survivor 声明 die 时也要能演出。
+	anim.set_state(_player, "die", true)
+
+
 ## 清空表现层节点（重开时用）。事件订阅仍由主场景重新绑定。
 func clear() -> void:
 	for id: String in _monsters.keys():
@@ -167,6 +185,8 @@ func clear() -> void:
 	if _player != null and is_instance_valid(_player):
 		(_player as Node).queue_free()
 	_player = null
+	_player_dead = false
+	_player_die_t = 0.0
 
 
 ## 每帧同步位置。monsters_service / player_service 为空时跳过对应部分。
@@ -174,14 +194,18 @@ func sync(monsters_service: Object, player_service: Object, delta: float) -> voi
 	# 指数插值系数：帧率无关
 	var k := 1.0 - exp(-12.0 * delta)
 	if player_service != null and _player != null:
-		var p: Vector3 = player_service.call("position")
-		var delta_pos: Vector3 = p - _player.position
-		_player.position = _player.position.lerp(p, k)
-		# 玩家动作：移动中 walk，静止 idle（throw/pickup/build 由主场景事件临时触发）
-		var pstate := "walk" if bool(player_service.call("is_moving")) else "idle"
-		anim.set_state(_player, pstate)
-		if delta_pos.length_squared() > 0.0001:
-			anim.face_vec(_player, delta_pos)
+		if _player_dead:
+			# 死亡演出：冻结位置/常态状态，避免下一帧被 idle/walk 覆盖；尸体保留到 clear()。
+			_player_die_t += delta
+		else:
+			var p: Vector3 = player_service.call("position")
+			var delta_pos: Vector3 = p - _player.position
+			_player.position = _player.position.lerp(p, k)
+			# 玩家动作：移动中 walk，静止 idle（attack/throw/pickup/build 由事件一次性触发）
+			var pstate := "walk" if bool(player_service.call("is_moving")) else "idle"
+			anim.set_state(_player, pstate)
+			if delta_pos.length_squared() > 0.0001:
+				anim.face_vec(_player, delta_pos)
 	if monsters_service == null:
 		anim.tick(delta, _fire_ctx)
 		return
@@ -229,10 +253,23 @@ func _map_state(logic: String) -> String:
 			return "idle"
 
 
-## 供主场景在事件里触发玩家临时动作（throw/pickup/build）。
-func play_player_action(action: String) -> void:
-	if _player != null:
+## 供主场景在事件里触发玩家临时动作（attack/throw/pickup/build/die）。
+## 默认走 trigger_once：sync 每帧的 set_state 只会写 normal_state，不打断一次性动作。
+func play_player_action(action: String, duration: float = -1.0) -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	if _player_dead and action != "die":
+		return
+	var d := duration if duration >= 0.0 else float(ACTION_TIME.get(action, 0.4))
+	if d > 0.0:
+		anim.trigger_once(_player, action, d)
+	else:
 		anim.set_state(_player, action)
+
+
+## 玩家死亡表现是否已启动（自检用）。
+func player_is_dead() -> bool:
+	return _player_dead
 
 
 ## 当前诡火燃料比（表现层用于抖动加剧，AN-11）。

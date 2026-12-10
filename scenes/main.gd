@@ -32,6 +32,8 @@ var cam: Camera3D
 var actors: ActorView
 ## 音频表现层：把 audio 模块的调用记录转成实际播放器
 var audio_view: AudioView
+## 战斗特效表现层：把事件转成短生命周期 fx_* 节点，到期自动回收。
+var fx_view: FxView
 ## 画质表现层：把 quality 档位参数应用到 Viewport / 阴影 / 光源
 var quality_view: QualityView
 ## UI 面板管理器（WP-14）：背包 / 人物面板，快捷键 I/Tab / C
@@ -161,6 +163,12 @@ func _ready() -> void:
 ## 集中订阅全部事件；重开时 bus.reset() 后会重新调用这里。
 func _bind_events() -> void:
 	var bus: Node = get_node("/root/Bus")
+	# 特效层先建好再订阅，这样初始放火/早期事件也能接住；重开时复用同一节点重新订阅。
+	if fx_view == null or not is_instance_valid(fx_view):
+		fx_view = FxView.new()
+		fx_view.name = "FxView"
+		add_child(fx_view)
+	fx_view.setup(bus)
 	bus.call("on", Events.BUILDING_PLACED, _on_building_placed)
 	bus.call("on", Events.BUILDING_UPGRADED, _on_building_upgraded)
 	bus.call("on", Events.BUILDING_REMOVED, _on_building_removed)
@@ -184,6 +192,7 @@ func _bind_events() -> void:
 	bus.call("on", Events.PERK_OFFERED, _on_perk_offered)
 	bus.call("on", Events.PERK_CHOSEN, _on_perk_chosen)
 	bus.call("on", Events.GAME_OVER, _on_game_over)
+	bus.call("on", Events.PLAYER_DIED, _on_player_died)
 	bus.call("on", Events.QUALITY_CHANGED, _on_quality_changed)
 	bus.call("on", Events.CHAPTER_COMPLETED, _on_chapter_completed)
 	# 契约 1.11：防线 / 站点 / 成长 / 势力的表现反馈
@@ -311,6 +320,10 @@ func _process(delta: float) -> void:
 		game.call("service", Services.PLAYER),
 		delta
 	)
+	# 战斗特效：锚点跟着玩家表现节点走，生命周期在本层自行推进。
+	if fx_view != null:
+		fx_view.set_anchor(actors.player_node() if actors != null else null)
+		fx_view.tick(delta)
 	# 建筑动画（AN-09/AN-11）：驱动弩机/炮管/城门/叶片/火苗
 	# 诡火燃料比驱动的抖动加剧通过 actors 的上下文传给玩家节点旁诡火；
 	# 建筑火苗用主火燃料比近似（多火场景取最低比，制造紧迫感）。
@@ -720,6 +733,8 @@ func _restart_game() -> void:
 
 func _clear_presentation() -> void:
 	building_anim.clear()
+	if fx_view != null:
+		fx_view.clear()
 	for id: String in _loot_markers.keys():
 		var lm: Variant = _loot_markers[id]
 		if lm != null and is_instance_valid(lm):
@@ -2289,7 +2304,27 @@ func _on_player_attack() -> void:
 	if not bool(player.call("attack")):
 		_set_hint("攻击落空（冷却中或附近没诡物）")
 	else:
+		# FX-ENG：命中后播一次性挥击动作 + 命中火花；动作播完自动回落 idle/walk。
+		if actors != null:
+			actors.play_player_action("attack", 0.35)
+		if fx_view != null:
+			# 玩家前方 attackRange 处生成火花（QA AC-4）；朝向取表现节点的 +X 基向量。
+			var pnode: Node3D = actors.player_node() if actors != null else null
+			var dir := Vector3.RIGHT
+			if pnode != null and is_instance_valid(pnode):
+				dir = pnode.global_transform.basis.x.normalized()
+			var cfg: Dictionary = get_node("/root/Data").call("cfg", "player")
+			var reach := maxf(float(cfg.get("attackRange", 2.0)), 0.5)
+			var hit_pos: Vector3 = (player.call("position") as Vector3) + dir * reach
+			fx_view.spawn("fx_hit_spark", hit_pos + Vector3(0, 0.6, 0), 0.18)
 		_set_hint("挥出一击")
+
+
+## 玩家死亡：只驱动表现层倒地；逻辑层 gameover 订阅保持不变。
+## 血雾由 FxView 自己订阅 PLAYER_DIED 生成，这里不重复。
+func _on_player_died(payload: Dictionary) -> void:
+	if actors != null:
+		actors.on_player_died(payload)
 
 
 ## 修复损坏的诡火：fire 模块内部走 economy.spend 扣费，这里只反馈结果。

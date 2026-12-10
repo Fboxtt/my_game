@@ -143,6 +143,57 @@ func _initialize() -> void:
 	check(bool(BuildingForms.changes_model("fire", 1, 2)), "诡火升级会换模型")
 	check(not bool(BuildingForms.changes_model("fire", 1, 1)), "同级不换模型")
 
+	# FX-ENG：die_t 必须随 tick 推进，否则 die 只是"站着不动"
+	var av3 := AnimView.new()
+	var corpse := Node3D.new()
+	root.add_child(corpse)
+	av3.attach(corpse, "player_survivor")
+	av3.set_state(corpse, "die", true)
+	check(av3.state_of(corpse) == "die", "force die 可在缺 anims 声明时演出")
+	for i in 8:
+		av3.tick(0.05)
+	var corpse_ctl: Dictionary = (av3.get("_actors") as Dictionary)[corpse]
+	check(float(corpse_ctl["die_t"]) > 0.4,
+		"die_t 随 tick 展开到倒地（%.2f）" % float(corpse_ctl["die_t"]))
+	check(float(corpse_ctl["blend"]) > 0.9, "姿态混合系数按帧推进（minf 修正）")
+	check(corpse.rotation.x > 0.5, "倒地姿态实际生效（rotation.x=%.2f）" % corpse.rotation.x)
+	av3.clear()
+
+	# QA 假绿判据：play_player_action("attack") 单参数调用经一帧 sync 后仍是 attack
+	var av4 := ActorView.new()
+	root.add_child(av4)
+	av4.setup_player("player_survivor", Vector3.ZERO)
+	av4.play_player_action("attack")
+	av4.sync(null, null, 0.016)
+	check(av4.anim.state_of(av4.player_node()) == "attack",
+		"一次性攻击动作不被 sync 的常态覆盖打断")
+	av4.clear()
+
+	# FX-ENG：事件 -> 特效 -> 自动回收，缺资产静默跳过
+	var fv := FxView.new()
+	root.add_child(fv)
+	var bus: Node = root.get_node("Bus")
+	bus.call("reset")
+	fv.setup(bus)
+	bus.call("emit", Events.MONSTER_KILLED, {
+		"id": "m1", "kind": "monkey_ghost", "pos": Vector3(1, 0, 2), "guishi": 1.0,
+	})
+	check(fv.spawn_count() == 1 and fv.node_count() == 1, "monster.killed 生成死亡特效")
+	var fx_keys: Array = (fv.get("_effects") as Dictionary).keys()
+	check((fx_keys[0] as Node3D).position.is_equal_approx(Vector3(1, 0, 2)),
+		"死亡特效用 payload.pos 定位")
+	bus.call("emit", Events.PLAYER_HURT, {
+		"hp": 8.0, "maxHp": 20.0, "amount": 2.0, "source": "monster",
+	})
+	check(fv.effect_count() == 2, "player.hurt 追加命中火花")
+	for i in 20:
+		fv.tick(0.05)
+	check(fv.effect_count() == 0, "1 秒后特效全部回收")
+	var missing_fx: Node3D = fv.spawn("fx_not_registered", Vector3.ZERO)
+	check(missing_fx == null and fv.skipped_count() == 1, "缺资产静默跳过并计数")
+	fv.clear()
+	bus.call("reset")
+
 	monkey.queue_free()
 	fire.queue_free()
 	player.queue_free()

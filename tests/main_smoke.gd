@@ -78,6 +78,9 @@ func _ready() -> void:
 	var actors: Node = main.get("actors")
 	check(actors != null, "表现层已创建")
 	check(int(actors.call("monster_node_count")) == 0, "初始没有诡物节点")
+	var fx_view: Node = main.get("fx_view")
+	check(fx_view != null, "战斗特效表现层已挂载")
+	check(int(fx_view.call("effect_count")) == 0, "开局没有残留特效节点")
 
 	var fire_nodes: Dictionary = main.get("fire_nodes")
 	check(fire_nodes.has("fire_main"), "初始诡火的模型与光圈已创建")
