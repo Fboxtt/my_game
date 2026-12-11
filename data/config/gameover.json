@@ -1,3 +1,6 @@
 {
-  "winDay": 8
+  "winDay": 8,
+  "graceEnabled": true,
+  "graceSeconds": 25,
+  "graceBurstCount": 2
 }

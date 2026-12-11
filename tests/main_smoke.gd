@@ -543,6 +543,12 @@ func _panel_ui_checks() -> void:
 	var panels: Dictionary = ui_obj.get("panels")
 	check(panels.has("inventory") and panels.has("character"), "背包与人物面板已注册")
 
+	# 段2：HUD 有显眼的背包/装备入口按钮，点击等价于 I 键开面板。
+	check(hud_label("btn_inventory") != null, "HUD 有背包/装备入口按钮")
+	main.call("_on_open_inventory")
+	check(str(ui_obj.call("current_id")) == "inventory", "点 HUD 入口按钮打开背包面板")
+	ui_obj.call("close_current")
+
 	var inv_open := InputEventKey.new()
 	inv_open.keycode = KEY_I
 	inv_open.pressed = true
@@ -891,8 +897,9 @@ func _start_failure_cycle() -> void:
 
 func _failure_cycle_checks() -> void:
 	print("=== 主场景：不续命 → 失败结算 ===")
-	# 亮度不足后高阶诡物能进圈扑人：火灭与角色死亡都可能先发生
-	check(_over_reason == "fire_out" or _over_reason == "player_dead",
+	# 亮度不足后高阶诡物能进圈扑人：角色死亡 / 宽限期耗尽都可能先发生。
+	# 黑暗宽限期：fire_out 演进为 fire_out_after_grace，两种 reason 都算合法失败。
+	check(_over_reason in ["fire_out", "fire_out_after_grace", "player_dead"],
 		"入夜不续命触发失败结算（实际 %s）" % _over_reason)
 	var go: Object = game.call("service", Services.GAMEOVER)
 	check(bool(go.call("is_over")), "失败状态可查询")
@@ -902,9 +909,15 @@ func _failure_cycle_checks() -> void:
 	var layer: CanvasLayer = settlement["layer"]
 	var label: Label = settlement["label"]
 	check(layer.visible, "结算画面显示")
+	# 段3：失败界面有「读档重来」入口（无存档时保持结算界面，不误恢复推进）。
+	check(settlement.has("load_button") and settlement["load_button"] != null,
+		"结算界面有读档重来按钮")
 	var text := label.text
 	check(text.contains("存活天数") and text.contains("击杀") and text.contains("诡石"), "结算画面显示天数/击杀/诡石/原因")
-	var reason_text := "诡火熄灭" if _over_reason == "fire_out" else "角色死亡"
+	# main.gd 文案白名单：fire_out / fire_out_after_grace 都译为「诡火熄灭」，其余为「角色死亡」。
+	var reason_text := "角色死亡"
+	if _over_reason in ["fire_out", "fire_out_after_grace"]:
+		reason_text = "诡火熄灭"
 	check(text.contains(reason_text), "失败原因被翻译成人话（%s）" % reason_text)
 	check(not bool(game.get("running")), "失败后逻辑停止")
 

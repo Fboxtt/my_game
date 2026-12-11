@@ -267,6 +267,26 @@ func play_player_action(action: String, duration: float = -1.0) -> void:
 		anim.set_state(_player, action)
 
 
+## 攻击命中的视觉反馈（FB-ENG）：在命中点附近找最近的诡物，闪白 + 击退 + 顿帧。
+## 只改表现层节点，绝不回写逻辑位置；返回触发数量（0/1）供测试观测。
+func flash_hit_at(pos: Vector3, dir: Vector3, radius: float = 1.6,
+		duration: float = 0.12) -> int:
+	var nearest: Node3D = null
+	var best_sq := maxf(radius, 0.0) * maxf(radius, 0.0)
+	for id: String in _monsters.keys():
+		var node: Node3D = _monsters[id]
+		if node == null or not is_instance_valid(node):
+			continue
+		var d := (node.position - pos).length_squared()
+		if d <= best_sq:
+			best_sq = d
+			nearest = node
+	if nearest == null:
+		return 0
+	anim.flash_hit(nearest, duration, dir)
+	return 1
+
+
 ## 玩家死亡表现是否已启动（自检用）。
 func player_is_dead() -> bool:
 	return _player_dead

@@ -194,6 +194,100 @@ func _initialize() -> void:
 	fv.clear()
 	bus.call("reset")
 
+	# FB-ENG：反馈层事件订阅 / 节点生成 / TTL 回收 / 双通道 / 无事件误触发
+	var fb := FeedbackView.new()
+	root.add_child(fb)
+	fb.setup(bus)
+	fv.setup(bus) # 复用特效层验证 D1 负向（玩家受击不产血雾/爆散）
+	bus.call("emit", Events.PLAYER_HURT, {
+		"hp": 6.0, "maxHp": 20.0, "amount": 4.0, "source": "monster",
+	})
+	check(fb.hurt_event_count() == 1, "player.hurt 触发受击反馈")
+	check(is_equal_approx(fb.last_hp(), 6.0), "反馈层记录的 hp 与 payload.hp 同步")
+	check(fb.vignette_alpha() > 0.0 and fb.vignette_alpha() <= 0.45,
+		"泛红 alpha 可读且在 0.18~0.45 内（%.2f）" % fb.vignette_alpha())
+	check(fb.white_flash_alpha() > 0.0, "受击闪白 alpha > 0")
+	check(fb.hurt_icon_visible() and fb.hurt_text_visible()
+		and fb.hurt_text().begins_with("受击"),
+		"红+图标+文字三通道同时存在（%s）" % fb.hurt_text())
+	check(fb.hurt_flash_left() > 0.0 and fb.shake_active(), "泛红与震动同时启动")
+	var shake := fb.shake_offset()
+	check(not shake.is_zero_approx() and absf(shake.y) < 0.0001, "震动偏移非零且只在 XZ 平面")
+	var fx_names: Array[String] = []
+	for n: Variant in (fv.get("_effects") as Dictionary).keys():
+		fx_names.append((n as Node3D).name)
+	check(not fx_names.has("Fx_fx_blood_mist") and not fx_names.has("Fx_fx_death_burst"),
+		"玩家受击不生成血雾/死亡爆散（D1）")
+	fv.clear()
+	fb.tick(0.5)
+	check(fb.hurt_flash_left() <= 0.0 and not fb.shake_active(), "泛红/震动到点自动结束")
+	check(fb.vignette_alpha() <= 0.0 and fb.white_flash_alpha() <= 0.0, "闪屏 alpha 归零")
+	check(fb.shake_offset().is_zero_approx(), "震动结束后相机偏移回零")
+	# AC-1：生成 + 节点有效 + TTL + 负向，四点缺一不可
+	var f1 := fb.on_attack_hit(8.0, Vector2(120, 240))
+	check(f1 != null and is_instance_valid(f1) and fb.float_text_count() == 1,
+		"伤害飘字节点实例化且计数 +1")
+	for i in 4:
+		fb.tick(0.2)
+	check(fb.float_text_count() == 0, "飘字 TTL 到期回收，不泄漏")
+	check(fb.on_attack_hit(0.0, Vector2.ZERO) == null and fb.float_text_count() == 0,
+		"命中失败/0 伤害分支不生成飘字")
+	for i in 20:
+		fb.spawn_damage_text(1.0, Vector2(10, 10))
+	check(fb.float_text_count() == FeedbackView.MAX_FLOATERS, "飘字数量有硬上限")
+	var before_hurt := fb.hurt_event_count()
+	var before_float := fb.float_text_count()
+	bus.call("emit", Events.MONSTER_SPAWNED, {
+		"id": "n1", "kind": "monkey_ghost", "pos": Vector3.ZERO,
+	})
+	bus.call("emit", Events.PLAYER_HURT, {
+		"hp": 6.0, "maxHp": 20.0, "amount": 0.0, "source": "test",
+	})
+	check(fb.hurt_event_count() == before_hurt and fb.float_text_count() == before_float,
+		"无关事件与 amount=0 不误触发反馈")
+
+	# FB-ENG-FOLLOWUP：low 档降级（美术规格 §6），文字/图标不降
+	fb.set_quality("low")
+	check(fb.quality_level() == "low" and fb.max_floaters() == 3, "low 档飘字上限 3")
+	var low_label := fb.spawn_damage_text(5.0, Vector2(20, 20))
+	check(low_label != null and low_label.get_theme_font_size("font_size") == 16,
+		"low 档飘字 16px")
+	bus.call("emit", Events.PLAYER_HURT, {
+		"hp": 9.0, "maxHp": 10.0, "amount": 1.0, "source": "monster",
+	})
+	check(fb.vignette_alpha() <= 0.25, "low 档泛红 alpha 上限 0.25（%.2f）" % fb.vignette_alpha())
+	check(fb.white_flash_alpha() <= 0.0, "low 档闪白关闭")
+	check(fb.hurt_text_visible() and fb.hurt_icon_visible(), "low 档文字/图标仍保留")
+	check(fb.shake_offset().length() <= 0.13, "low 档震动幅度 ×0.4")
+	fb.clear()
+	fb.set_quality("high")
+	check(fb.float_text_count() == 0 and not fb.shake_active(), "反馈 clear 后无残留")
+	bus.call("reset")
+
+	# FB-ENG：目标闪白/击退/顿帧只作用于表现层节点
+	var av5 := AnimView.new()
+	var target := ProxyFactory.create("monster_monkey_ghost")
+	target.position = Vector3(2, 0, 0)
+	root.add_child(target)
+	av5.attach(target, "monster_monkey_ghost")
+	var base_x := target.position.x
+	av5.flash_hit(target, 0.12, Vector3.RIGHT)
+	check(av5.flashing_count() == 1, "命中后目标进入闪白")
+	av5.tick(0.05)
+	check(target.position.x > base_x + 0.05, "击退是视觉偏移（%.2f）" % target.position.x)
+	for i in 10:
+		av5.tick(0.05)
+	check(av5.flashing_count() == 0, "闪白到点还原")
+	check(absf(target.position.x - base_x) < 0.01, "击退到期精确回位，不改逻辑位置")
+	var av6 := ActorView.new()
+	root.add_child(av6)
+	av6.on_monster_spawned({"id": "fb1", "kind": "monkey_ghost", "pos": Vector3(1, 0, 1)})
+	check(av6.flash_hit_at(Vector3(1, 0, 1), Vector3.RIGHT, 1.5) == 1,
+		"攻击命中点找到诡物并触发反馈")
+	check(av6.flash_hit_at(Vector3(8, 0, 8), Vector3.RIGHT, 1.5) == 0,
+		"远离命中点不误触发")
+	av6.clear()
+
 	monkey.queue_free()
 	fire.queue_free()
 	player.queue_free()

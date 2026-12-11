@@ -14,6 +14,12 @@ const SLOT_SIZE := 48
 const COUNTDOWN_SIZE := 26
 const PC_HIT := 32
 const TABULAR_NUMBERS := true
+## FB-ENG / FEEDBACK-VISUAL-SPEC G-4：反馈层语义 token，禁止散写硬编码字号/alpha。
+const DMG_SIZE := 18
+const DMG_CRIT_SIZE := 22
+const VIGNETTE_ALPHA_MIN := 0.18
+const VIGNETTE_ALPHA_MAX := 0.45
+const HURT_FLASH_ALPHA := 0.22
 
 static func color(key: String) -> Color:
 	match key:

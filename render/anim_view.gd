@@ -20,6 +20,13 @@ const DIE_POSE_TIME := 0.6
 const TURN_RATE := 10.0
 ## 循环动画相位总是归一到 [0,1)。
 const TAU := 6.28318530718
+## 命中反馈（FB-ENG）：闪白覆写色 / 击退幅度 / 视觉顿帧时长。
+## 顿帧只冻结本节点相位推进，绝不改 Engine.time_scale 或逻辑 tick。
+const FLASH_COLOR := Color(1, 0.9529, 0.8157, 1.0) # #fff3d0 近白，非纯白爆点
+const KB_AMPLITUDE := 0.35
+const HITSTOP_TIME := 0.05
+## 共享的白色闪材质：只建一次，避免逐次命中分配材质。
+static var _flash_material: StandardMaterial3D = null
 
 ## 控制器：node -> { node, asset_id, anims, parts, state, prev, blend, t, phase,
 ##                   facing, target_facing, lod, alive, die_t, part_nodes, ... }
@@ -69,6 +76,14 @@ func attach(node: Node3D, asset_id: String) -> void:
 		"normal_state": "idle",
 		"scale": node.scale,
 		"base_y": node.position.y,
+		"flash_left": 0.0,
+		"flash_total": 0.0,
+		"flash_mats": {},
+		"kb_left": 0.0,
+		"kb_total": 0.0,
+		"kb_applied": Vector3.ZERO,
+		"kb_dir": Vector3.RIGHT,
+		"hitstop_left": 0.0,
 	}
 	# 优先绑定 GLB 实例里的同名节点；找不到才用空的虚拟驱动节点兜底。
 	# 直接驱动几何节点时要记下它的原始变换，动画只在此基础上叠加偏移。
@@ -112,11 +127,15 @@ static func _find_named(root: Node, target: String) -> Node3D:
 
 ## 卸载控制器。
 func detach(node: Node3D) -> void:
+	if _actors.has(node):
+		_restore_flash(_actors[node])
 	_actors.erase(node)
 
 
 ## 清空全部控制器（重开时用）。
 func clear() -> void:
+	for node: Variant in _actors.keys():
+		_restore_flash(_actors[node])
 	_actors.clear()
 	_time = 0.0
 	_skipped = 0
@@ -173,6 +192,58 @@ func trigger_once(node: Node3D, action: String, duration: float) -> void:
 	c["attack_fired"] = false
 
 
+## 命中反馈（FB-ENG）：目标闪白 + 轻微击退 + 视觉顿帧。
+## 只改表现层节点：材质覆写可还原，位移按帧差分施加并在到期后精确回位。
+func flash_hit(node: Node3D, duration: float = 0.12, dir: Vector3 = Vector3.RIGHT) -> void:
+	if not _actors.has(node) or not is_instance_valid(node):
+		return
+	var c: Dictionary = _actors[node]
+	# 连续命中不重复捕获材质：保留第一次记录的原值，只延长计时。
+	if float(c["flash_left"]) <= 0.0:
+		var mats: Dictionary = {}
+		_collect_meshes(node, mats)
+		c["flash_mats"] = mats
+		var white := _white_material()
+		for mi: Variant in mats.keys():
+			(mi as MeshInstance3D).material_override = white
+	var total := maxf(duration, 0.01)
+	c["flash_total"] = total
+	c["flash_left"] = total
+	c["kb_total"] = total
+	c["kb_left"] = total
+	c["kb_dir"] = dir.normalized() if dir.length_squared() > 0.0001 else Vector3.RIGHT
+	c["kb_applied"] = Vector3.ZERO
+	c["hitstop_left"] = HITSTOP_TIME
+
+
+static func _collect_meshes(root: Node, out: Dictionary) -> void:
+	if root is MeshInstance3D:
+		out[root] = (root as MeshInstance3D).material_override
+	for child: Node in root.get_children():
+		_collect_meshes(child, out)
+
+
+static func _white_material() -> StandardMaterial3D:
+	if _flash_material == null:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = FLASH_COLOR
+		m.emission_enabled = true
+		m.emission = FLASH_COLOR
+		m.emission_energy_multiplier = 1.0
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_flash_material = m
+	return _flash_material
+
+
+static func _restore_flash(c: Dictionary) -> void:
+	var mats: Dictionary = c.get("flash_mats", {})
+	for mi: Variant in mats.keys():
+		if is_instance_valid(mi):
+			(mi as MeshInstance3D).material_override = mats[mi]
+	c["flash_mats"] = {}
+	c["flash_left"] = 0.0
+
+
 ## 设置目标朝向（弧度），用于按速度方向转身。
 func face(node: Node3D, angle: float) -> void:
 	if _actors.has(node):
@@ -203,6 +274,10 @@ func tick(delta: float, ctx: Dictionary = {}) -> void:
 		var advance := delta
 		if lod_count % lod_step != 0:
 			advance = 0.0
+		# FB-ENG 命中顿帧：只冻结本节点相位推进，逻辑 tick / Engine.time_scale 不受影响。
+		if float(c.get("hitstop_left", 0.0)) > 0.0:
+			c["hitstop_left"] = maxf(0.0, float(c["hitstop_left"]) - delta)
+			advance = 0.0
 		c["t"] = float(c["t"]) + advance
 		# minf：mini 是整数版本，传浮点会把 0.x 截成 0，混合永远停在上一姿态。
 		c["blend"] = minf(1.0, float(c["blend"]) + delta / BLEND_TIME)
@@ -216,6 +291,20 @@ func tick(delta: float, ctx: Dictionary = {}) -> void:
 				c["prev"] = c["state"]
 				c["state"] = back
 				c["blend"] = 0.0
+
+		# FB-ENG 命中反馈计时：闪白到点还原材质；击退按帧差分施加并精确回位。
+		if float(c.get("flash_left", 0.0)) > 0.0:
+			c["flash_left"] = maxf(0.0, float(c["flash_left"]) - delta)
+			if float(c["flash_left"]) <= 0.0:
+				_restore_flash(c)
+		if float(c.get("kb_left", 0.0)) > 0.0 and is_instance_valid(n):
+			c["kb_left"] = maxf(0.0, float(c["kb_left"]) - delta)
+			var raw := clampf(float(c["kb_left"]) / maxf(float(c["kb_total"]), 0.001), 0.0, 1.0)
+			var k := raw * raw # ease-out：前段快速回弹、尾段柔和收敛
+			var target_kb: Vector3 = (c["kb_dir"] as Vector3) * (KB_AMPLITUDE * k)
+			var applied: Vector3 = c["kb_applied"]
+			n.position += target_kb - applied
+			c["kb_applied"] = target_kb
 
 		var state := str(c["state"])
 		# 倒地姿态按时间展开；原来 die_t 只清零不推进，die 状态看起来仍是站着。
@@ -424,3 +513,13 @@ func skipped_count() -> int:
 ## 当前挂载的控制器数（自检用）。
 func actor_count() -> int:
 	return _actors.size()
+
+
+## 当前正在闪白的节点数（自检用）。
+func flashing_count() -> int:
+	var count := 0
+	for node: Variant in _actors.keys():
+		var c: Dictionary = _actors[node]
+		if float(c.get("flash_left", 0.0)) > 0.0:
+			count += 1
+	return count

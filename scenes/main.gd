@@ -34,6 +34,12 @@ var actors: ActorView
 var audio_view: AudioView
 ## 战斗特效表现层：把事件转成短生命周期 fx_* 节点，到期自动回收。
 var fx_view: FxView
+## 攻击/受击反馈表现层：伤害飘字、边缘泛红、双通道文字、屏幕震动（FB-ENG）。
+var feedback_view: FeedbackView
+## HUD 生命行受击闪色剩余时间（秒），到期恢复主题色。
+var _hp_pulse_left: float = 0.0
+## 受击音冷却（秒），避免连击叠音爆音（美术规格 B.5）。
+var _hurt_sfx_cd: float = 0.0
 ## 画质表现层：把 quality 档位参数应用到 Viewport / 阴影 / 光源
 var quality_view: QualityView
 ## UI 面板管理器（WP-14）：背包 / 人物面板，快捷键 I/Tab / C
@@ -169,6 +175,17 @@ func _bind_events() -> void:
 		fx_view.name = "FxView"
 		add_child(fx_view)
 	fx_view.setup(bus)
+	# 反馈层：只在 UI/Canvas 上做短生命周期反馈，不写回任何游戏数据。
+	if feedback_view == null or not is_instance_valid(feedback_view):
+		feedback_view = FeedbackView.new()
+		feedback_view.name = "FeedbackView"
+		add_child(feedback_view)
+	feedback_view.setup(bus)
+	# 画质档位：用现成 quality 服务初始化降级参数（low 手机默认）。
+	var q: Object = game.call("service", Services.QUALITY)
+	if q != null:
+		feedback_view.set_quality(str(q.call("level")))
+	bus.call("on", Events.PLAYER_HURT, _on_player_hurt)
 	bus.call("on", Events.BUILDING_PLACED, _on_building_placed)
 	bus.call("on", Events.BUILDING_UPGRADED, _on_building_upgraded)
 	bus.call("on", Events.BUILDING_REMOVED, _on_building_removed)
@@ -324,6 +341,22 @@ func _process(delta: float) -> void:
 	if fx_view != null:
 		fx_view.set_anchor(actors.player_node() if actors != null else null)
 		fx_view.tick(delta)
+	# FB-ENG：反馈层生命周期 + 相机震动回位。只走表现帧，不动 _physics_process 的逻辑 tick。
+	if feedback_view != null:
+		var cam_dirty := feedback_view.tick(delta)
+		if cam_dirty:
+			_apply_camera_zoom()
+	if _hurt_sfx_cd > 0.0:
+		_hurt_sfx_cd = maxf(0.0, _hurt_sfx_cd - delta)
+	if _hp_pulse_left > 0.0:
+		_hp_pulse_left = maxf(0.0, _hp_pulse_left - delta)
+		var hp_label: Label = hud.get("hp") as Label
+		if hp_label != null:
+			var k := clampf(_hp_pulse_left / 0.2, 0.0, 1.0)
+			hp_label.scale = Vector2.ONE + Vector2.ONE * (0.25 * k)
+			if _hp_pulse_left <= 0.0:
+				hp_label.scale = Vector2.ONE
+				hp_label.add_theme_color_override("font_color", UITheme.color("text"))
 	# 建筑动画（AN-09/AN-11）：驱动弩机/炮管/城门/叶片/火苗
 	# 诡火燃料比驱动的抖动加剧通过 actors 的上下文传给玩家节点旁诡火；
 	# 建筑火苗用主火燃料比近似（多火场景取最低比，制造紧迫感）。
@@ -482,14 +515,17 @@ func _build_scene() -> void:
 
 ## 固定视角缩放：只改沿视线的距离，pitch/yaw 与目标点保持不变。
 func _apply_camera_zoom() -> void:
-	if cam == null:
+	if cam == null or not is_instance_valid(cam):
 		return
 	var offset := Vector3(
 		sin(_cam_yaw) * cos(_cam_pitch) * _cam_dist,
 		sin(_cam_pitch) * _cam_dist,
 		cos(_cam_yaw) * cos(_cam_pitch) * _cam_dist
 	)
-	cam.look_at_from_position(_cam_target + offset, _cam_target, Vector3.UP)
+	# FB-ENG 屏幕震动：位置与注视点同量平移，保持 52° 视角/朝向不变；
+	# 未震动时 shake 为零，原有缩放行为逐位一致。
+	var shake: Vector3 = feedback_view.shake_offset() if feedback_view != null else Vector3.ZERO
+	cam.look_at_from_position(_cam_target + offset + shake, _cam_target + shake, Vector3.UP)
 
 
 ## factor < 1 放大（相机靠近），> 1 缩小。范围来自 style.json。
@@ -681,8 +717,10 @@ func _on_game_over(payload: Dictionary) -> void:
 	var data_report: Dictionary = go.call("summary") if go != null else {}
 	var reason := str(payload.get("reason", data_report.get("reason", "")))
 	var won := reason == "victory"
+	# 黑暗宽限期：reason 演进为 fire_out_after_grace，但结算文案必须是「诡火熄灭」。
+	# 白名单同时覆盖老 fire_out 与新 reason，避免新失败被误显示成「角色死亡」。
 	var reason_text := "胜利：撑过永夜" if won else (
-		"诡火熄灭" if reason == "fire_out" else "角色死亡"
+		"诡火熄灭（黑暗宽限期耗尽）" if reason in ["fire_out", "fire_out_after_grace"] else "角色死亡"
 	)
 	var label: Label = settlement["label"]
 	label.text = "%s\n存活天数：%d\n击杀：%d\n诡石：%.0f" % [
@@ -735,6 +773,17 @@ func _clear_presentation() -> void:
 	building_anim.clear()
 	if fx_view != null:
 		fx_view.clear()
+	# FB-ENG：飘字/泛红/震动全部复位，重开后无残留 UI。
+	if feedback_view != null:
+		feedback_view.clear()
+	_hp_pulse_left = 0.0
+	_hurt_sfx_cd = 0.0
+	var hp_label: Label = hud.get("hp") as Label
+	if hp_label != null:
+		hp_label.scale = Vector2.ONE
+		hp_label.add_theme_color_override("font_color", UITheme.color("text"))
+	if cam != null and is_instance_valid(cam):
+		_apply_camera_zoom()
 	for id: String in _loot_markers.keys():
 		var lm: Variant = _loot_markers[id]
 		if lm != null and is_instance_valid(lm):
@@ -1103,10 +1152,14 @@ func _build_hud() -> void:
 	hud["sanity"] = _add_row(vbox, "理智")
 	hud["power"] = _add_row(vbox, "元素/法则")
 	hud["faction"] = _add_row(vbox, "家族/商会")
+	# 黑暗宽限期倒计时（仅宽限期内有值，其余显示"—"）
+	hud["grace"] = _add_row(vbox, "黑暗宽限")
 
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
 
+	# 背包/装备入口：原来只有 I/Tab 快捷键，玩家反馈"没看到"，这里补一个显眼按钮。
+	hud["btn_inventory"] = _add_button(vbox, "背包 / 装备（I）", _on_open_inventory)
 	hud["btn_fuel"] = _add_button(vbox, "投入诡石 +10", _on_add_fuel)
 	hud["btn_repair"] = _add_button(vbox, "修复诡火", _on_repair_fire)
 	hud["btn_quench"] = _add_button(vbox, "熄火诱敌（免费）", _on_quench_fire)
@@ -1191,6 +1244,19 @@ func _build_hud() -> void:
 	var dialog_box: VBoxContainer = hud["dialog_box"]
 	dialog_box.visible = false
 	vbox.add_child(dialog_box)
+
+	# 黑暗宽限期全屏警告横幅：平时隐藏，宽限期内显示倒计时（含文字与颜色冗余）。
+	hud["grace_banner"] = Label.new()
+	var grace_banner: Label = hud["grace_banner"]
+	grace_banner.name = "GraceBanner"
+	grace_banner.text = ""
+	grace_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	grace_banner.custom_minimum_size = Vector2(280, 0)
+	grace_banner.add_theme_font_size_override("font_size", 18)
+	grace_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	grace_banner.offset_top = 16
+	grace_banner.visible = false
+	layer.add_child(grace_banner)
 
 	_hint = Label.new()
 	_hint.text = "亮度够高诡物进不了光圈；方向键/WASD 移动，右键抛夹"
@@ -1310,7 +1376,14 @@ func _build_settlement() -> void:
 	btn.pressed.connect(_restart_game)
 	vbox.add_child(btn)
 
-	settlement = {"layer": layer, "label": label, "button": btn}
+	# 读档重来：失败后从槽位 1 读档继续，让存档真正闭环。
+	# 走现有 _on_load_game 的读档逻辑，再收起结算层并恢复推进。
+	var load_btn := Button.new()
+	load_btn.text = "读档重来（槽位 1）"
+	load_btn.pressed.connect(_on_settlement_load)
+	vbox.add_child(load_btn)
+
+	settlement = {"layer": layer, "label": label, "button": btn, "load_button": load_btn}
 
 
 func _add_row(parent: Control, title: String) -> Label:
@@ -1432,6 +1505,9 @@ func _on_quality_changed(_payload: Dictionary) -> void:
 		return
 	# AN-07：动画 LOD 降频随画质档位。低档相位降频，极致档全速。
 	var lv := str(q.call("level"))
+	# FB-ENG-FOLLOWUP：反馈层随档位降级（飘字/泛红/震动），文字与图标不降。
+	if feedback_view != null:
+		feedback_view.set_quality(lv)
 	var div := {"low": 3, "medium": 1, "high": 0, "ultra": 0}.get(lv, 0) as int
 	if actors != null:
 		actors.anim.set_lod_div(div)
@@ -1451,6 +1527,16 @@ func _on_chapter_completed(payload: Dictionary) -> void:
 	var ch := int(payload.get("chapter", 0))
 	var teaser := str(story.call("next_teaser"))
 	_set_hint("第 %d 章完成！%s" % [ch, teaser])
+
+
+# ---------- 背包 / 装备面板入口 ----------
+
+## HUD「背包 / 装备（I）」按钮：与 I/Tab 快捷键等价，走 UIManager 统一开合。
+func _on_open_inventory() -> void:
+	if ui == null:
+		return
+	ui.open("inventory")
+	_set_hint("已打开背包 / 装备栏（头 / 手 / 饰三槽）；再按 I 或 Esc 关闭")
 
 
 # ---------- 剧情对话面板 ----------
@@ -1655,9 +1741,13 @@ func _refresh_hud() -> void:
 		var safe := bool(player.call("is_safe"))
 		(hud["player"] as Label).text = "在光圈内" if safe else "在圈外！"
 		(hud["player"] as Label).modulate = Color(1, 1, 1) if safe else Color(1.0, 0.45, 0.4)
-		(hud["hp"] as Label).text = "%.0f / %.0f" % [
-			float(player.call("hp")), float(player.call("max_hp")),
-		]
+		var hp_now := float(player.call("hp"))
+		var hp_max := maxf(float(player.call("max_hp")), 0.01)
+		var hp_text := "%.0f / %.0f" % [hp_now, hp_max]
+		# D6：低血态不只靠红色数字，补 "[!]危险" 形状+文字通道（ASCII 图标避缺字）。
+		if hp_now < hp_max * 0.3:
+			hp_text += "  [!]危险"
+		(hud["hp"] as Label).text = hp_text
 
 	var loot: Object = game.call("service", Services.LOOT)
 	if loot != null:
@@ -1866,6 +1956,33 @@ func _refresh_hud() -> void:
 	(hud["btn_build_grinder"] as Button).disabled = not can_build
 	_refresh_building_list()
 	_refresh_building_labels()
+
+	# 黑暗宽限期倒计时（读 gameover 服务，表现层只读）：文字 + 颜色阈值冗余。
+	var go_svc: Object = game.call("service", Services.GAMEOVER)
+	var grace_row: Label = hud.get("grace") as Label
+	var grace_banner: Label = hud.get("grace_banner") as Label
+	var grace_on := go_svc != null and bool(go_svc.call("grace_active"))
+	if grace_on:
+		var remain := float(go_svc.call("grace_remaining"))
+		var warn := "诡火已熄 · 黑暗中 %.1fs（快修复或重燃！）" % remain
+		if grace_row != null:
+			grace_row.text = "%.1f 秒" % remain
+		if grace_banner != null:
+			grace_banner.text = warn
+			grace_banner.visible = true
+			# >10s 琥珀；5~10s 橙红；≤5s 红（颜色之外的文字与倒计时提供冗余）。
+			if remain <= 5.0:
+				grace_banner.modulate = Color(1.0, 0.3, 0.3)
+			elif remain <= 10.0:
+				grace_banner.modulate = Color(1.0, 0.55, 0.2)
+			else:
+				grace_banner.modulate = Color(1.0, 0.85, 0.25)
+	else:
+		if grace_row != null:
+			grace_row.text = "—"
+		if grace_banner != null:
+			grace_banner.text = ""
+			grace_banner.visible = false
 
 
 ## 从配置里找第一个已完成且没领过的悬赏；没有返回空串。
@@ -2273,6 +2390,26 @@ func _on_load_game() -> void:
 		_set_hint("没有存档或存档损坏")
 
 
+## 失败界面「读档重来」：复用 _on_load_game 的读档逻辑，成功后收起结算层并恢复推进。
+## _finish() 把 game.running 置了 false，load_state() 只还原模块状态不还原运行标志，
+## 这里必须显式恢复，否则读档后画面停住。无存档时保持结算界面不动。
+func _on_settlement_load() -> void:
+	var sg := _save_service()
+	if sg == null:
+		_set_hint("存档模块未装")
+		return
+	if not bool(sg.call("has", "slot1")):
+		_set_hint("没有槽位 1 存档可重来")
+		return
+	_on_load_game()  # 走现有读档逻辑：load_state + 提示
+	var layer: CanvasLayer = settlement.get("layer") if not settlement.is_empty() else null
+	if layer != null:
+		layer.visible = false
+	game.running = true
+	_refresh_hud()
+	_set_hint("读档重来：已回到槽位 1，本局继续")
+
+
 func _on_delete_save() -> void:
 	var sg := _save_service()
 	if sg == null:
@@ -2307,17 +2444,50 @@ func _on_player_attack() -> void:
 		# FX-ENG：命中后播一次性挥击动作 + 命中火花；动作播完自动回落 idle/walk。
 		if actors != null:
 			actors.play_player_action("attack", 0.35)
+		# 玩家前方 attackRange 处估算命中点；朝向取表现节点的 +X 基向量。
+		var pnode: Node3D = actors.player_node() if actors != null else null
+		var dir := Vector3.RIGHT
+		if pnode != null and is_instance_valid(pnode):
+			dir = pnode.global_transform.basis.x.normalized()
+		var cfg: Dictionary = get_node("/root/Data").call("cfg", "player")
+		var reach := maxf(float(cfg.get("attackRange", 2.0)), 0.5)
+		var hit_pos: Vector3 = (player.call("position") as Vector3) + dir * reach
 		if fx_view != null:
-			# 玩家前方 attackRange 处生成火花（QA AC-4）；朝向取表现节点的 +X 基向量。
-			var pnode: Node3D = actors.player_node() if actors != null else null
-			var dir := Vector3.RIGHT
-			if pnode != null and is_instance_valid(pnode):
-				dir = pnode.global_transform.basis.x.normalized()
-			var cfg: Dictionary = get_node("/root/Data").call("cfg", "player")
-			var reach := maxf(float(cfg.get("attackRange", 2.0)), 0.5)
-			var hit_pos: Vector3 = (player.call("position") as Vector3) + dir * reach
 			fx_view.spawn("fx_hit_spark", hit_pos + Vector3(0, 0.6, 0), 0.18)
+		# FB-ENG：伤害飘字 + 目标闪白/击退/顿帧（纯表现，不改逻辑位置）。
+		if feedback_view != null:
+			var dmg := maxf(float(cfg.get("attackDamage", 8.0)), 0.0)
+			if player.has_method("bonus_of"):
+				dmg += float(player.call("bonus_of", "attackDamage"))
+			# 无相机/视口时静默跳过投影，headless 不产生 SCRIPT ERROR。
+			# 飘字锚点 hit_pos + (0,0.9,0)，与 fx_hit_spark 同点略高（美术规格 A.1）。
+			if dmg > 0.0 and cam != null and is_instance_valid(cam) and get_viewport() != null:
+				var screen_pos := cam.unproject_position(hit_pos + Vector3(0, 0.9, 0))
+				feedback_view.on_attack_hit(dmg, screen_pos)
+		if actors != null:
+			actors.flash_hit_at(hit_pos, dir, maxf(reach * 0.6, 0.8))
 		_set_hint("挥出一击")
+
+
+## 玩家受击：血条数值走现有 _refresh_hud，这里只做瞬时闪色 + 复用 arrow_hit 音效。
+## 边缘泛红 / 文字+图标双通道 / 屏幕震动由 FeedbackView 自行订阅 PLAYER_HURT 完成。
+func _on_player_hurt(payload: Dictionary) -> void:
+	var amount := float(payload.get("amount", 0.0))
+	if amount <= 0.0:
+		return
+	var hp_label: Label = hud.get("hp") as Label
+	if hp_label != null:
+		hp_label.add_theme_color_override("font_color", UITheme.color("danger"))
+		# B.3 数字弹：1.25→1.0（200ms），等宽/即时数值由 _refresh_hud 负责。
+		hp_label.pivot_offset = hp_label.size * 0.5
+		hp_label.scale = Vector2(1.25, 1.25)
+		_hp_pulse_left = 0.2
+	if _hurt_sfx_cd <= 0.0:
+		var audio_svc: Object = game.call("service", Services.AUDIO)
+		if audio_svc != null:
+			# 缺口 G-3：无 player_hurt.wav，临时复用已登记的 arrow_hit.wav（−6dB 由音量滑条统一控制）。
+			audio_svc.call("play_sfx", "arrow_hit")
+		_hurt_sfx_cd = 0.15
 
 
 ## 玩家死亡：只驱动表现层倒地；逻辑层 gameover 订阅保持不变。
@@ -2325,6 +2495,8 @@ func _on_player_attack() -> void:
 func _on_player_died(payload: Dictionary) -> void:
 	if actors != null:
 		actors.on_player_died(payload)
+	if feedback_view != null:
+		feedback_view.clear()
 
 
 ## 修复损坏的诡火：fire 模块内部走 economy.spend 扣费，这里只反馈结果。
