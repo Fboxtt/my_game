@@ -359,6 +359,109 @@ func _initialize() -> void:
 	check(lv.ring_count() == 0, "LOOT-VIZ 标记失效后自动清扫光环")
 	lv.clear()
 
+	# IA-05~08：四类资源点表现层分派 / 粒子 / 飘字 / low 降级 / 负向
+	check(HarvestFxView.action_for("tree") == "chop", "tree 分派伐木挥砍")
+	check(HarvestFxView.action_for("ore") == "mine", "ore 分派挖矿下砸")
+	check(HarvestFxView.action_for("herb") == "gather", "herb 分派采集弯腰")
+	check(HarvestFxView.action_for("ruin") == "search", "ruin 分派搜废墟翻找")
+	check(HarvestFxView.action_for("bogus") == "pickup", "未知 kind 回落 pickup")
+	check(ActorView.ACTION_TIME.has("chop") and ActorView.ACTION_TIME.has("mine")
+		and ActorView.ACTION_TIME.has("gather") and ActorView.ACTION_TIME.has("search"),
+		"四类一次性动作都有缺省时长")
+	# 姿态差异：chop 横挥（rot.z）/ mine 下砸（rot.x 负）/ gather 深弯腰 / search 左右翻拨
+	var av_h := AnimView.new()
+	var pose_chop: Dictionary = av_h.pose_sample("chop", 0.25)
+	var pose_mine: Dictionary = av_h.pose_sample("mine", 0.25)
+	var pose_gather: Dictionary = av_h.pose_sample("gather", 0.0)
+	var pose_search: Dictionary = av_h.pose_sample("search", 0.0)
+	var pose_pickup: Dictionary = av_h.pose_sample("pickup", 0.0)
+	check((pose_chop["rot"] as Vector3).z < -0.1, "伐木姿态有独立横挥通道")
+	check((pose_mine["rot"] as Vector3).x < -0.1, "挖矿姿态有独立下砸通道")
+	check((pose_gather["rot"] as Vector3).x > 0.5
+		and (pose_gather["rot"] as Vector3).x > (pose_pickup["rot"] as Vector3).x,
+		"采集弯腰比通用 pickup 更深")
+	check(absf((pose_search["rot"] as Vector3).y) > 0.1
+		and absf((pose_search["pos_off"] as Vector3).z) > 0.01,
+		"搜废墟翻找有独立横向翻拨通道")
+	var av_actor := ActorView.new()
+	root.add_child(av_actor)
+	av_actor.setup_player("player_survivor", Vector3.ZERO)
+	for st: String in ["chop", "mine", "gather", "search"]:
+		av_actor.play_player_action(st)
+		av_actor.sync(null, null, 0.016)
+		check(av_actor.anim.state_of(av_actor.player_node()) == st,
+			"play_player_action(%s) 经 sync 后不被常态覆盖" % st)
+	av_actor.clear()
+
+	# 飘字文案：全部来自 reward 数值 + meta.itemId，不写死数量
+	check(HarvestFxView.reward_text({"wood": 2.0}, "") == "+2 木材", "木材飘字数值来自 reward")
+	check(HarvestFxView.reward_text({"guishi": 3.0}, "") == "+3 诡石", "诡石飘字数值来自 reward")
+	check(HarvestFxView.reward_text({"item": 1.0}, "mushroom_seed") == "+猴头菇种子",
+		"采集飘字物品名来自 meta.itemId（物品弱数字）")
+	check(HarvestFxView.reward_text({"item": 1.0}, "guishi_shard") == "+诡石碎屑",
+		"搜废墟飘字物品名来自 meta.itemId（物品弱数字）")
+	check(HarvestFxView.reward_text({}, "") == ""
+		and HarvestFxView.reward_text({"wood": 0.0}, "") == "", "空/零奖励不生成飘字文案")
+	check(HarvestFxView.text_color_key("tree") == "highlight"
+		and HarvestFxView.text_color_key("ore") == "highlight"
+		and HarvestFxView.text_color_key("ruin") == "highlight", "四类飘字统一暖金 highlight")
+
+	# 粒子：四类都生成 / 硬上限 / TTL 归零 / 负向不生成 / low 降级
+	var hv := HarvestFxView.new()
+	root.add_child(hv)
+	for kind: String in ["tree", "ore", "herb", "ruin"]:
+		var n := hv.spawn_for(kind, Vector3(1, 0, 1), Vector3.RIGHT)
+		check(n > 0 and hv.last_kind() == kind and hv.last_action() == HarvestFxView.action_for(kind),
+			"%s 粒子生成且动作分派一致" % kind)
+	check(hv.particle_count() <= HarvestFxView.MAX_PARTICLES, "粒子硬上限 %d" % HarvestFxView.MAX_PARTICLES)
+	for i in 30:
+		hv.spawn_for("tree", Vector3.ZERO, Vector3.RIGHT)
+	check(hv.particle_count() <= HarvestFxView.MAX_PARTICLES, "连续生成不超 12 个粒子")
+	hv.tick(1.0)
+	check(hv.particle_count() == 0, "粒子 TTL 到期全部归零")
+	check(hv.spawn_for("bogus", Vector3.ZERO) == 0 and hv.particle_count() == 0,
+		"未知 kind 负向不生成粒子")
+	hv.set_quality("low")
+	check(hv.max_particles() == HarvestFxView.LOW_MAX_PARTICLES, "low 档粒子上限降到 4")
+	var low_n := hv.spawn_for("tree", Vector3.ZERO, Vector3.RIGHT)
+	check(low_n == 3, "low 档伐木木屑按规格为 3 片（%d）" % low_n)
+	hv.clear()
+	var low_ruin := hv.spawn_for("ruin", Vector3.ZERO, Vector3.RIGHT)
+	check(low_ruin == 1 and hv.particle_count() == 1 and hv.last_kind() == "ruin",
+		"low 档搜废墟只保留贴地尘环 1 个")
+	for i in 20:
+		hv.spawn_for("ore", Vector3.ZERO, Vector3.RIGHT)
+	check(hv.particle_count() <= HarvestFxView.LOW_MAX_PARTICLES, "low 档硬上限 4 生效")
+	hv.tick(1.0)
+	check(hv.particle_count() == 0, "low 档 TTL 到期归零")
+	hv.clear()
+
+	# 资源飘字：走 FeedbackView 同一池 / 暖金色 / TTL / low 字号与上限
+	fb.clear()
+	fb.set_quality("high")
+	var rl: Label = fb.spawn_resource_text("+2 木材", Vector2(100, 120), "highlight")
+	check(rl != null and rl.text == "+2 木材", "资源飘字文案与 reward 一致")
+	check(fb.float_text_count() == 1 and fb.last_resource_text() == "+2 木材", "资源飘字进入同一池")
+	var rc: Color = fb.last_resource_color()
+	check(rc.g > 0.7 and rc.b > 0.5, "资源飘字为暖金 highlight，禁红禁蓝")
+	fb.tick(1.0)
+	check(fb.float_text_count() == 0, "资源飘字 TTL 到期回收")
+	check(fb.spawn_resource_text("", Vector2.ZERO) == null, "空文案负向不生成")
+	for i in 20:
+		fb.spawn_resource_text("+1 木材", Vector2(10, 10))
+	check(fb.float_text_count() == FeedbackView.MAX_FLOATERS, "资源飘字共用 6 条硬上限")
+	fb.clear()
+	fb.set_quality("low")
+	fb.spawn_resource_text("+3 诡石", Vector2.ZERO, "gold")
+	check(fb.max_floaters() == 3 and fb.last_resource_size() == 16, "low 档飘字上限 3 / 字号 16")
+	for i in 20:
+		fb.spawn_resource_text("+1 木材", Vector2.ZERO)
+	check(fb.float_text_count() <= 3, "low 档飘字硬上限 3 生效")
+	fb.tick(1.0)
+	check(fb.float_text_count() == 0, "low 档飘字 TTL 回收")
+	fb.clear()
+	fb.set_quality("high")
+
 	m1.queue_free()
 	monkey.queue_free()
 	fire.queue_free()

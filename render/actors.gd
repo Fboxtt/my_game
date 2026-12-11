@@ -21,6 +21,8 @@ const DIE_TIME := 0.6
 ## 临时玩家动作的缺省一次性时长（秒）。QA 会只传 action 名调用，不能再走 set_state。
 const ACTION_TIME: Dictionary = {
 	"attack": 0.35, "throw": 0.5, "pickup": 0.4, "build": 0.5, "die": DIE_TIME,
+	# IA-05~08：四类资源点各用一次性动作，时长与姿态在 anim_view.gd 中定义。
+	"chop": 0.45, "mine": 0.5, "gather": 0.4, "search": 0.5,
 }
 ## 玩家节点
 var _player: Node3D = null

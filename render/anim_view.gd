@@ -40,7 +40,8 @@ var _skipped: int = 0
 
 ## 合法状态集合。未知状态一律映射到 idle。
 const STATES: Array[String] = ["idle", "walk", "attack", "die", "fly", "drag",
-	"windup", "throw", "pickup", "build", "open", "reveal"]
+	"windup", "throw", "pickup", "build", "open", "reveal",
+	"chop", "mine", "gather", "search"]
 
 
 func _init() -> void:
@@ -334,6 +335,9 @@ func _state_freq(state: String) -> float:
 		"fly": return 1.6
 		"run": return 3.0
 		"attack", "throw", "windup": return 3.0
+		# IA-05~08：采集动作频率与挥砍/下砸/弯腰/翻找的节奏区分。
+		"chop", "mine": return 3.2
+		"gather", "search": return 1.6
 		"idle": return 0.8
 		_: return 1.0
 
@@ -378,6 +382,36 @@ func _pose(state: String, phase: float, c: Dictionary, ctx: Dictionary, n: Node3
 			# 弯腰
 			r.x = 0.35 * (1.0 - absf(wave))
 			p.y = -0.05 * (1.0 - absf(wave))
+		"chop":
+			# IA-05 伐木挥砍：绕 Z 的大幅横挥 + 前踏 + 轻微下压，区别于拾取弯腰。
+			# 复用程序化姿态通道，不引入骨骼/新资产。
+			var swing := sin(phase * TAU)
+			r.z = -0.55 * swing
+			r.y = -0.16 * cos(phase * TAU)
+			p.x = maxf(0.0, swing) * 0.16
+			s = Vector3(1.0 + maxf(0.0, swing) * 0.05, 1.0, 1.0)
+		"mine":
+			# IA-06 挖矿下砸：绕 X 的举高—下砸 + 明显下沉，节奏比 chop 更重。
+			var strike := maxf(0.0, sin(phase * TAU))
+			r.x = -0.62 * strike
+			r.z = 0.10 * cos(phase * TAU)
+			p.y = -0.13 * strike
+			s = Vector3(1.0, 1.0 - strike * 0.06, 1.0)
+		"gather":
+			# IA-07 采集弯腰：比 pickup 更深的前俯 + 手臂前探微扭，动作更慢。
+			var bend := 1.0 - absf(sin(phase * TAU))
+			r.x = 0.55 * bend
+			r.y = 0.12 * cos(phase * TAU)
+			p.x = 0.06 * bend
+			p.y = -0.09 * bend
+		"search":
+			# IA-08 搜废墟翻找：半蹲 + 左右翻拨，横向位移与 yaw 摆动区分于 gather。
+			var dig := 1.0 - absf(sin(phase * TAU))
+			var sweep := cos(phase * TAU)
+			r.x = 0.30 * dig
+			r.y = sweep * 0.28
+			p.y = -0.06 * dig
+			p.z = sweep * 0.08
 		"drag":
 			# 被拖拽挣扎：横向抖动
 			p.z = wave * 0.05
@@ -508,6 +542,12 @@ func state_of(node: Node3D) -> String:
 ## 缺动作被跳过的次数（自检用）。
 func skipped_count() -> int:
 	return _skipped
+
+
+## 某状态在指定相位的程序化姿态（自检用，不改任何节点）。
+## QA 用它证明 4 类采集动作不是同一套 pickup 换皮。
+func pose_sample(state: String, phase: float = 0.25) -> Dictionary:
+	return _pose(state, phase, {"die_t": 1.0}, {}, null)
 
 
 ## 当前挂载的控制器数（自检用）。

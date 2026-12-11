@@ -36,6 +36,8 @@ var audio_view: AudioView
 var fx_view: FxView
 ## 攻击/受击反馈表现层：伤害飘字、边缘泛红、双通道文字、屏幕震动（FB-ENG）。
 var feedback_view: FeedbackView
+## 采集表现层（IA-05~08）：四类资源点的差异化动作/粒子/暖金飘字接线。
+var harvest_fx: HarvestFxView
 ## HUD 生命行受击闪色剩余时间（秒），到期恢复主题色。
 var _hp_pulse_left: float = 0.0
 ## 受击音冷却（秒），避免连击叠音爆音（美术规格 B.5）。
@@ -183,10 +185,17 @@ func _bind_events() -> void:
 		feedback_view.name = "FeedbackView"
 		add_child(feedback_view)
 	feedback_view.setup(bus)
+	# IA-05~08：采集粒子层不订阅事件，只由 perform 成功后显式调用；重开复用同一节点。
+	if harvest_fx == null or not is_instance_valid(harvest_fx):
+		harvest_fx = HarvestFxView.new()
+		harvest_fx.name = "HarvestFxView"
+		add_child(harvest_fx)
 	# 画质档位：用现成 quality 服务初始化降级参数（low 手机默认）。
 	var q: Object = game.call("service", Services.QUALITY)
 	if q != null:
-		feedback_view.set_quality(str(q.call("level")))
+		var lv := str(q.call("level"))
+		feedback_view.set_quality(lv)
+		harvest_fx.set_quality(lv)
 	bus.call("on", Events.PLAYER_HURT, _on_player_hurt)
 	bus.call("on", Events.BUILDING_PLACED, _on_building_placed)
 	bus.call("on", Events.BUILDING_UPGRADED, _on_building_upgraded)
@@ -775,6 +784,9 @@ func _clear_presentation() -> void:
 	building_anim.clear()
 	if fx_view != null:
 		fx_view.clear()
+	# IA-05~08：采集粒子一并回收，重开后无残留碎屑。
+	if harvest_fx != null and is_instance_valid(harvest_fx):
+		harvest_fx.clear()
 	# FB-ENG：飘字/泛红/震动全部复位，重开后无残留 UI。
 	if feedback_view != null:
 		feedback_view.clear()
@@ -975,13 +987,38 @@ func _try_pickup_at(p: Vector3) -> bool:
 			_dispatch_entity_action(str(info.get("action", "")), info)
 		return true
 	if hit.begins_with(WorldResources.RES_PREFIX):
+		# IA-05~08：meta/kind 必须在 perform 之前取——perform 发 interact.performed，
+		# world_resources 会同步 consume(id) 并擦掉 _meta。
+		var info: Dictionary = world_resources.info_of(hit) if world_resources != null else {}
+		var kind := str(info.get("kind", ""))
+		var target: Dictionary = interact_svc.call("target", hit)
+		var meta: Dictionary = target.get("meta", {})
 		var result: Dictionary = interact_svc.call("perform", hit)
 		if bool(result.get("ok", false)):
 			var msg := str(result.get("message", "互动完成"))
-			var kind := str(world_resources.info_of(hit).get("kind", ""))
 			_set_hint("%s · %s" % [kind, msg])
+			# 差异化一次性动作；未知 kind 回落 pickup，旧行为不回归。
+			var action := HarvestFxView.action_for(kind)
 			if actors != null:
-				actors.play_player_action("pickup")
+				actors.play_player_action(action)
+			# 粒子从玩家指向资源喷碎屑；不依赖相机/视口，headless 可生成。
+			var fx_pos := p + Vector3(0, 0.6, 0)
+			var dir := Vector3.RIGHT
+			var pnode: Node3D = actors.player_node() if actors != null else null
+			if pnode != null and is_instance_valid(pnode):
+				var to_res := p - (pnode as Node3D).global_position
+				dir = to_res.normalized() if to_res.length_squared() > 0.0001 else Vector3.RIGHT
+			if harvest_fx != null and is_instance_valid(harvest_fx):
+				harvest_fx.spawn_for(kind, fx_pos, dir)
+			# 飘字：数值/物品名来自 perform 回执 reward + 目标 meta.itemId，禁止写死数量。
+			var reward: Dictionary = result.get("reward", {})
+			var reward_text := HarvestFxView.reward_text(reward, str(meta.get("itemId", "")))
+			if not reward_text.is_empty() and feedback_view != null \
+					and is_instance_valid(feedback_view) and cam != null \
+					and is_instance_valid(cam) and get_viewport() != null:
+				feedback_view.spawn_resource_text(reward_text,
+					cam.unproject_position(p + Vector3(0, 0.9, 0)),
+					HarvestFxView.text_color_key(kind))
 		return true
 	if not hit.begins_with(INTERACT_LOOT_PREFIX):
 		return false
@@ -1541,6 +1578,9 @@ func _on_quality_changed(_payload: Dictionary) -> void:
 	# FB-ENG-FOLLOWUP：反馈层随档位降级（飘字/泛红/震动），文字与图标不降。
 	if feedback_view != null:
 		feedback_view.set_quality(lv)
+	# IA-05~08：采集粒子随档位降级（low 硬门，上限 4 / 数量减半 / TTL 缩短）。
+	if harvest_fx != null and is_instance_valid(harvest_fx):
+		harvest_fx.set_quality(lv)
 	var div := {"low": 3, "medium": 1, "high": 0, "ultra": 0}.get(lv, 0) as int
 	if actors != null:
 		actors.anim.set_lod_div(div)

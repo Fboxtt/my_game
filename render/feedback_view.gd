@@ -52,12 +52,19 @@ var _time: float = 0.0
 ## 自检计数。
 var _hurt_count: int = 0
 var _float_spawned: int = 0
+## 最近一次资源飘字（自检用，供 QA 核对文案数值 == reward）。
+var _last_resource_text: String = ""
+var _last_resource_size: int = 0
+var _last_resource_color: Color = Color(0, 0, 0, 0)
 
 ## 画质档位参数（FEEDBACK-VISUAL-SPEC §6）：low 降强度/时长/并发，文字与图标不降。
 var _quality: String = "high"
 var _max_floaters: int = MAX_FLOATERS
 var _dmg_size: int = UITheme.DMG_SIZE
 var _dmg_crit_size: int = UITheme.DMG_CRIT_SIZE
+## IA-05~08 资源飘字：暖金色、字号/时长随档位降级（low 硬门）。
+var _res_size: int = UITheme.DMG_SIZE
+var _res_ttl: float = FLOAT_TTL
 var _shake_scale: float = 1.0
 var _shake_ttl: float = SHAKE_TTL
 var _vignette_cap: float = UITheme.VIGNETTE_ALPHA_MAX
@@ -72,6 +79,8 @@ func set_quality(lv: String) -> void:
 			_max_floaters = 3
 			_dmg_size = 16
 			_dmg_crit_size = 18
+			_res_size = 16 # §7：low 只缩字号，文字/符号/色相不降
+			_res_ttl = FLOAT_TTL
 			_shake_scale = 0.4
 			_shake_ttl = 0.12
 			_vignette_cap = 0.25
@@ -80,6 +89,8 @@ func set_quality(lv: String) -> void:
 			_max_floaters = 4
 			_dmg_size = UITheme.DMG_SIZE
 			_dmg_crit_size = UITheme.DMG_CRIT_SIZE
+			_res_size = UITheme.DMG_SIZE
+			_res_ttl = FLOAT_TTL
 			_shake_scale = 0.72
 			_shake_ttl = 0.18
 			_vignette_cap = 0.4
@@ -88,6 +99,8 @@ func set_quality(lv: String) -> void:
 			_max_floaters = MAX_FLOATERS
 			_dmg_size = UITheme.DMG_SIZE
 			_dmg_crit_size = UITheme.DMG_CRIT_SIZE
+			_res_size = UITheme.DMG_SIZE
+			_res_ttl = FLOAT_TTL
 			_shake_scale = 1.0
 			_shake_ttl = SHAKE_TTL
 			_vignette_cap = UITheme.VIGNETTE_ALPHA_MAX
@@ -224,6 +237,34 @@ func spawn_damage_text(amount: float, screen_pos: Vector2,
 	_floaters[label] = {"left": life, "life": life, "color": base}
 	_float_seq += 1
 	_float_spawned += 1
+	return label
+
+
+## IA-05~08：资源采集飘字。与伤害字共用同一个飘字池/上限/TTL 推进，
+## 但只用暖金语义色（highlight/gold），禁 danger 红与 rare 蓝。
+## text 由 HarvestFxView.reward_text 从 perform 回执生成，本函数不拼数值。
+func spawn_resource_text(text: String, screen_pos: Vector2,
+		color_key: String = "highlight") -> Label:
+	if text.is_empty():
+		return null
+	_ensure_ui()
+	if _floater_root == null or not is_instance_valid(_floater_root):
+		return null
+	if _floaters.size() >= _max_floaters:
+		_drop_oldest_floater()
+	var key := color_key if color_key == "gold" else "highlight"
+	var base: Color = UITheme.color(key)
+	var label := UITheme.label(text, _res_size, key)
+	label.name = "ResourceFloater_%d" % _float_seq
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.position = screen_pos + Vector2(float(_float_seq % 3) * 6.0 - 6.0, 0.0)
+	_floater_root.add_child(label)
+	_floaters[label] = {"left": _res_ttl, "life": _res_ttl, "color": base}
+	_float_seq += 1
+	_float_spawned += 1
+	_last_resource_text = text
+	_last_resource_size = _res_size
+	_last_resource_color = base
 	return label
 
 
@@ -407,6 +448,27 @@ func hurt_event_count() -> int:
 
 func float_spawned_count() -> int:
 	return _float_spawned
+
+
+## 当前所有飘字文案（自检用，QA 核对资源飘字数值 == reward）。
+func floater_texts() -> Array[String]:
+	var out: Array[String] = []
+	for key: Variant in _floaters.keys():
+		if key != null and is_instance_valid(key):
+			out.append((key as Label).text)
+	return out
+
+
+func last_resource_text() -> String:
+	return _last_resource_text
+
+
+func last_resource_size() -> int:
+	return _last_resource_size
+
+
+func last_resource_color() -> Color:
+	return _last_resource_color
 
 
 func hurt_flash_left() -> float:
