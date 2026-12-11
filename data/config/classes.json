@@ -10,6 +10,11 @@
       "growth": { "vit": 0.6, "str": 0.5, "agi": 0.7, "per": 1.3, "spi": 1.2, "cha": 1.0, "lea": 1.4 },
       "elementAffinity": { "fire": 10, "earth": 20 },
       "skills": ["blueprint_sight", "energy_efficiency", "triple_choice"],
+      "skillDefs": {
+        "blueprint_sight": { "attr": "per", "perRank": 2.0, "maxRank": 3, "reqLevel": 1 },
+        "energy_efficiency": { "attr": "spi", "perRank": 2.0, "maxRank": 3, "reqLevel": 5 },
+        "triple_choice": { "attr": "vit", "perRank": 2.0, "maxRank": 3, "reqLevel": 10 }
+      },
       "passives": { "buildCostMul": 0.9, "appraiseBonus": 1 }
     },
     "cultivator": {
@@ -17,6 +22,10 @@
       "growth": { "vit": 1.2, "str": 1.4, "agi": 1.1, "per": 0.6, "spi": 0.7, "cha": 0.6, "lea": 0.5 },
       "elementAffinity": { "fire": 20, "electric": 10 },
       "skills": ["martial_art", "flurry"],
+      "skillDefs": {
+        "martial_art": { "attr": "str", "perRank": 2.0, "maxRank": 3, "reqLevel": 5 },
+        "flurry": { "attr": "agi", "perRank": 2.0, "maxRank": 3, "reqLevel": 10 }
+      },
       "passives": { "attackDamageMul": 1.1 }
     },
     "nightwalker": {
@@ -24,6 +33,9 @@
       "growth": { "vit": 0.7, "str": 0.8, "agi": 1.6, "per": 1.4, "spi": 0.8, "cha": 0.7, "lea": 0.6 },
       "elementAffinity": { "water": 15, "poison": 10 },
       "skills": ["dark_vision"],
+      "skillDefs": {
+        "dark_vision": { "attr": "per", "perRank": 2.0, "maxRank": 3, "reqLevel": 5 }
+      },
       "passives": { "visionBonus": 10.0, "visibilityMul": 0.3 }
     },
     "alchemist": {
@@ -31,6 +43,9 @@
       "growth": { "vit": 0.7, "str": 0.4, "agi": 0.6, "per": 1.3, "spi": 1.5, "cha": 0.9, "lea": 0.7 },
       "elementAffinity": { "grass": 25, "water": 10 },
       "skills": ["potion_brew"],
+      "skillDefs": {
+        "potion_brew": { "attr": "spi", "perRank": 2.0, "maxRank": 3, "reqLevel": 5 }
+      },
       "passives": { "cropMul": 1.2, "sanityRestore": 5.0 }
     },
     "smith": {
@@ -38,6 +53,9 @@
       "growth": { "vit": 0.9, "str": 1.3, "agi": 0.6, "per": 1.2, "spi": 0.8, "cha": 0.5, "lea": 0.5 },
       "elementAffinity": { "fire": 20, "earth": 15 },
       "skills": ["forge"],
+      "skillDefs": {
+        "forge": { "attr": "str", "perRank": 2.0, "maxRank": 3, "reqLevel": 5 }
+      },
       "passives": { "buildCostMul": 0.85 }
     },
     "vigil": {
@@ -45,6 +63,9 @@
       "growth": { "vit": 0.6, "str": 0.5, "agi": 0.7, "per": 1.2, "spi": 1.7, "cha": 0.8, "lea": 1.0 },
       "elementAffinity": { "fire": 15, "water": 15 },
       "skills": ["look_back"],
+      "skillDefs": {
+        "look_back": { "attr": "spi", "perRank": 2.0, "maxRank": 3, "reqLevel": 15 }
+      },
       "passives": { "lawCapacityBonus": 1 }
     },
     "dawnbringer": {
@@ -52,6 +73,9 @@
       "growth": { "vit": 1.0, "str": 0.7, "agi": 0.6, "per": 1.0, "spi": 1.5, "cha": 1.1, "lea": 1.2 },
       "elementAffinity": { "fire": 30 },
       "skills": ["fire_brightness"],
+      "skillDefs": {
+        "fire_brightness": { "attr": "spi", "perRank": 2.0, "maxRank": 3, "reqLevel": 15 }
+      },
       "passives": { "brightnessBonus": 0.5 }
     },
     "undead": {
@@ -59,6 +83,9 @@
       "growth": { "vit": 1.5, "str": 1.4, "agi": 0.9, "per": 0.6, "spi": 0.5, "cha": 0.2, "lea": 0.3 },
       "elementAffinity": { "poison": 25, "electric": 10 },
       "skills": ["hide_heaven"],
+      "skillDefs": {
+        "hide_heaven": { "attr": "vit", "perRank": 2.0, "maxRank": 3, "reqLevel": 15 }
+      },
       "passives": { "hpRegen": 1.0 }
     }
   }

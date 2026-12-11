@@ -31,8 +31,8 @@
   "pointsPerLevel": 3,
   "skillPointsPerLevel": 1,
   "expBase": 40.0,
-  "expPower": 1.5,
-  "levelCap": 20,
+  "expPower": 1.25,
+  "levelCap": 30,
   "realms": [
     { "min": 1, "name": "凡躯", "attrCap": 10, "lawCapacity": 0 },
     { "min": 5, "name": "武徒", "attrCap": 20, "lawCapacity": 0 },
@@ -58,6 +58,7 @@
     "dayPerDay": 5.0,
     "appraisePerGrade": 4.0,
     "research": 15.0,
+    "studyCost": 3.0,
     "questDefault": 5.0
   }
 }

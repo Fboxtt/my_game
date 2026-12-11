@@ -23,6 +23,16 @@ var _body: VBoxContainer
 var _level_label: Label
 var _exp_label: Label
 var _points_label: Label
+## 升级路线视图（只读数据 + 研习入口），不替代现有五分页。
+var _route_box: VBoxContainer
+var _route_position_label: Label
+var _route_next_label: Label
+var _route_stage_label: Label
+var _route_realm_bar: ProgressBar
+var _route_total_bar: ProgressBar
+var _route_study_label: Label
+var _study_button: Button
+var _route_points_label: Label
 var _bars_box: VBoxContainer
 var _notice_label: Label
 
@@ -34,6 +44,25 @@ func _build_content(vbox: VBoxContainer) -> void:
 	vbox.add_child(_exp_label)
 	_points_label = UITheme.label("未分配点数：-", UITheme.NOTE_SIZE, "positive")
 	vbox.add_child(_points_label)
+
+	_route_box = VBoxContainer.new()
+	vbox.add_child(_route_box)
+	_route_position_label = UITheme.label("升级路线：-", UITheme.BODY_SIZE, "gold")
+	_route_box.add_child(_route_position_label)
+	_route_next_label = UITheme.label("下一境界：-", UITheme.NOTE_SIZE, "highlight")
+	_route_box.add_child(_route_next_label)
+	_route_stage_label = UITheme.label("阶段目标：-", UITheme.NOTE_SIZE, "muted")
+	_route_stage_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_route_box.add_child(_route_stage_label)
+	_route_realm_bar = _route_add_bar("境界内进度", "gold")
+	_route_total_bar = _route_add_bar("总路线进度", "highlight")
+	_route_study_label = UITheme.label("今日研习：-", UITheme.NOTE_SIZE, "muted")
+	_route_box.add_child(_route_study_label)
+	_study_button = UITheme.button("研习", _on_daily_study)
+	_study_button.custom_minimum_size = Vector2(240, 32)
+	_route_box.add_child(_study_button)
+	_route_points_label = UITheme.label("未分配：-", UITheme.NOTE_SIZE, "positive")
+	_route_box.add_child(_route_points_label)
 
 	_bars_box = VBoxContainer.new()
 	vbox.add_child(_bars_box)
@@ -78,6 +107,7 @@ func _on_refresh() -> void:
 		int(growth.call("points_left", "player")), int(growth.call("skill_points_left", "player")),
 	]
 
+	_refresh_route(growth)
 	_refresh_bars(growth)
 	for i: int in range(_tab_buttons.size()):
 		_tab_buttons[i].modulate = UITheme.color("highlight") if i == _tab else UITheme.color("text")
@@ -89,6 +119,30 @@ func _on_refresh() -> void:
 		2: _build_elements_tab()
 		3: _build_laws_tab()
 		4: _build_social_tab(growth)
+
+
+## 路线视图：只消费 GrowthModule.route_view_data()，UI 不另算数值与文案。
+func _refresh_route(growth: Object) -> void:
+	var view: Dictionary = growth.call("route_view_data", "player")
+	_route_position_label.text = str(view.get("position_text", ""))
+	_route_next_label.text = str(view.get("next_text", ""))
+	_route_stage_label.text = str(view.get("stage_line", ""))
+	_route_realm_bar.value = float(view.get("realm_progress", 0.0))
+	_route_total_bar.value = float(view.get("route_progress", 0.0))
+	_route_study_label.text = str(view.get("study_text", ""))
+	_study_button.text = str(view.get("study_button_text", ""))
+	_study_button.disabled = not bool(view.get("study_enabled", false))
+	_study_button.visible = bool(view.get("study_visible", true))
+	_route_points_label.text = str(view.get("points_text", ""))
+
+
+func _on_daily_study() -> void:
+	var growth: Object = service(Services.GROWTH)
+	if growth == null:
+		return
+	var ok := bool(growth.call("daily_study", "player"))
+	set_hint("每日研习：%s" % ("成功" if ok else "失败（已研习 / 诡石不足 / 已满级）"))
+	refresh()
 
 
 func _refresh_bars(growth: Object) -> void:
@@ -122,6 +176,23 @@ func _refresh_bars(growth: Object) -> void:
 	_add_bar("理智（%s）" % band, san, max_san, san_key)
 	_add_bar("饱食", satiety, 100.0, "gold")
 	_add_bar("体力", stamina, 100.0, "rare")
+
+
+## 路线区专用 0~1 进度条；不碰 _add_bar / _refresh_bars 的状态量条。
+func _route_add_bar(title: String, color_key: String) -> ProgressBar:
+	var row := HBoxContainer.new()
+	_route_box.add_child(row)
+	row.add_child(UITheme.label(title, UITheme.NOTE_SIZE, color_key))
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 1.0
+	bar.step = 0.01
+	bar.value = 0.0
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(200, 16)
+	bar.add_theme_stylebox_override("fill", _flat_box(color_key))
+	row.add_child(bar)
+	return bar
 
 
 func _add_bar(title: String, value: float, max_value: float, color_key: String) -> void:
@@ -215,7 +286,48 @@ func _build_class_tab(growth: Object) -> void:
 		var parts: Array[String] = []
 		for attr: Variant in growths.keys():
 			parts.append("%s×%.2f" % [str(attr), float(growths[attr])])
-		_body.add(UITheme.label("%s：%s" % [str(def.get("name", class_id)), ", ".join(parts)], UITheme.NOTE_SIZE))
+		_body.add_child(UITheme.label("%s：%s" % [str(def.get("name", class_id)), ", ".join(parts)], UITheme.NOTE_SIZE))
+
+	# 技能点出口：只列当前主/副职业的 skillDefs，加点仍走 GrowthModule。
+	_body.add_child(UITheme.label(
+		"技能专精（未分配技能点：%d）" % int(growth.call("skill_points_left", "player")),
+		UITheme.BODY_SIZE, "positive"
+	))
+	var lv := int(growth.call("level_of", "player"))
+	for class_id: String in [main_class, sub_class]:
+		if class_id.is_empty():
+			continue
+		var def: Dictionary = classes.get(class_id, {})
+		var skill_defs: Dictionary = def.get("skillDefs", {})
+		if skill_defs.is_empty():
+			continue
+		_body.add_child(UITheme.label("%s · 技能专精" % str(def.get("name", class_id)), UITheme.NOTE_SIZE, "gold"))
+		for skill_id: Variant in skill_defs.keys():
+			var id := str(skill_id)
+			var skill_def: Dictionary = skill_defs[skill_id]
+			var attr := str(skill_def.get("attr", ""))
+			var attr_name := str(ATTR_NAMES.get(attr, attr))
+			var rank := int(growth.call("skill_rank_of", "player", id))
+			var max_rank := int(skill_def.get("maxRank", 3))
+			var req := int(skill_def.get("reqLevel", 1))
+			var row := HBoxContainer.new()
+			row.add_child(UITheme.label("%s Lv.%d/%d · %s +%.0f/级 · 需 Lv.%d" % [
+				id, rank, max_rank, attr_name, float(skill_def.get("perRank", 2.0)), req,
+			], UITheme.NOTE_SIZE))
+			var plus := UITheme.button("+", func() -> void: _spend_skill_point(id))
+			plus.custom_minimum_size = Vector2(32, 32)
+			plus.disabled = rank >= max_rank or lv < req or int(growth.call("skill_points_left", "player")) <= 0
+			row.add_child(plus)
+			_body.add_child(row)
+
+
+func _spend_skill_point(skill_id: String) -> void:
+	var growth: Object = service(Services.GROWTH)
+	if growth == null:
+		return
+	var ok := bool(growth.call("spend_skill_point", "player", skill_id))
+	set_hint("技能专精 %s：%s" % [skill_id, "成功" if ok else "失败（点数/等级/上限）"])
+	refresh()
 
 
 func _build_elements_tab() -> void:

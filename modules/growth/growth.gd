@@ -19,6 +19,11 @@ var _levels: Dictionary = {}
 var _points: Dictionary = {}
 var _skill_points: Dictionary = {}
 var _classes: Dictionary = {}
+## 每日研习：按 who 记录 {day: 最近一个游戏日, used: 当日是否已研习}。
+## 嵌套 Dictionary 可被 Module 反射快照与 SaveGame.encode/decode 原样存取。
+var _study_day: Dictionary = {}
+## 技能专精等级：{who: {skillId: rank}}。
+var _skill_ranks: Dictionary = {}
 
 
 func _init() -> void:
@@ -53,12 +58,16 @@ func _reset() -> void:
 	_points.clear()
 	_skill_points.clear()
 	_classes.clear()
+	_study_day.clear()
+	_skill_ranks.clear()
 	_attrs["player"] = {}
 	_exp["player"] = 0.0
 	_levels["player"] = 1
 	_points["player"] = 0
 	_skill_points["player"] = 0
 	_classes["player"] = {"main": str(_class_cfg.get("main", "architect")), "sub": ""}
+	_study_day["player"] = {"day": 0, "used": false}
+	_skill_ranks["player"] = {}
 
 
 # ---------- 属性 ----------
@@ -182,6 +191,155 @@ func skill_points_left(who: String) -> int:
 	return int(_skill_points.get(who, 0))
 
 
+# ---------- 每日研习 ----------
+
+## 研习状态：ready / done（今日已研习）/ poor（诡石不足）/ max（已满级）。
+## UI 只读此方法，不自行复制守卫逻辑。
+func study_status(who: String = "player") -> String:
+	if level_of(who) >= int(_cfg.get("levelCap", 30)):
+		return "max"
+	var state: Dictionary = _study_state(who)
+	if bool(state.get("used", false)):
+		return "done"
+	var eco: Object = game.call("service", Services.ECONOMY)
+	if eco == null or (eco.has_method("can_afford") and not bool(eco.call("can_afford", _study_cost()))):
+		return "poor"
+	return "ready"
+
+
+## 今日研习：花 studyCost 诡石换 research 经验，每个游戏日一次。
+## 守卫顺序：满级 → 当日已用 → 余额不足；先扣费、再置标记、最后走 add_exp。
+func daily_study(who: String = "player") -> bool:
+	if level_of(who) >= int(_cfg.get("levelCap", 30)):
+		return false
+	var state: Dictionary = _study_state(who)
+	if bool(state.get("used", false)):
+		return false
+	var eco: Object = game.call("service", Services.ECONOMY)
+	if eco == null or not bool(eco.call("spend", _study_cost())):
+		return false
+	state["used"] = true
+	_study_day[who] = state
+	add_exp(who, float(_sources().get("research", 15.0)), "research")
+	return true
+
+
+func _study_state(who: String) -> Dictionary:
+	var state: Variant = _study_day.get(who)
+	if not state is Dictionary:
+		return {"day": 0, "used": false}
+	return state
+
+
+func _study_cost() -> float:
+	return float(_sources().get("studyCost", 3.0))
+
+
+## 路线视图数据接缝（纯读、无副作用）：headless 测试与 UI 共用同一套计算结果。
+## 所有文案都由配置与 exp_needed() 实时生成，调用方不得再自行计算路线数值。
+func route_view_data(who: String = "player") -> Dictionary:
+	var realms: Array = _cfg.get("realms", [])
+	var cap := int(_cfg.get("levelCap", 30))
+	var lv := level_of(who)
+	var realm := realm_of(who)
+	var early_min := 10
+	var mid_min := 20
+	var final_min := cap
+	var final_name := "武帝"
+	var current_min := 1
+	var next_min := cap + 1
+	var next_realm := ""
+	for entry: Variant in realms:
+		var r: Dictionary = entry
+		var min_lv := int(r.get("min", 99))
+		var realm_name := str(r.get("name", ""))
+		match realm_name:
+			"武王": early_min = min_lv
+			"武尊": mid_min = min_lv
+			"武帝":
+				final_min = min_lv
+				final_name = realm_name
+		if min_lv <= lv and min_lv >= current_min:
+			current_min = min_lv
+		if min_lv > lv and min_lv < next_min:
+			next_min = min_lv
+			next_realm = realm_name
+	var maxed := lv >= cap
+	var stage := "后期"
+	var stage_text := ""
+	if lv < early_min:
+		stage = "前期"
+		stage_text = "前期 · 站稳脚跟：建造第一批建筑、白天采集、夜里守住箭塔；Lv5 解锁副职业。"
+	elif lv < mid_min:
+		stage = "中期"
+		stage_text = "中期 · 成体系：完善守城链与副职业专精，完成主线任务，推进法则序列 1-2。"
+	else:
+		stage_text = "后期 · 冲顶：应对高阶诡物与天灾，研习不辍，目标%s。法则序列 5 需亲和满 100 并付出理智代价（15/次），容量够了也别忘堆亲和。" % final_name
+	var exp_left := 0.0
+	var levels_left := 0
+	var next_text := ""
+	var realm_progress := 1.0
+	if maxed or next_min > cap:
+		next_realm = final_name
+		next_text = "下一境界：已至%s · 路线完成" % final_name
+	else:
+		levels_left = next_min - lv
+		for k: int in range(lv, next_min):
+			exp_left += exp_needed(k)
+		exp_left = maxf(0.0, exp_left - exp_of(who))
+		next_text = "下一境界：%s（还差 %d 级 / 约 %.0f 经验）" % [next_realm, levels_left, exp_left]
+		realm_progress = clampf(
+			float(lv - current_min) / float(maxi(next_min - current_min, 1)), 0.0, 1.0
+		)
+	var route_progress := clampf(float(lv) / float(maxi(cap, 1)), 0.0, 1.0)
+	var position_text := "Lv.%d %s · %s ｜ 距%s还有 %d 级" % [
+		lv, realm, stage, final_name, maxi(final_min - lv, 0),
+	]
+	var study_state := study_status(who)
+	var src: Dictionary = _sources()
+	var reward := float(src.get("research", 15.0))
+	var cost := float(src.get("studyCost", 3.0))
+	var study_text := ""
+	var study_button_text := ""
+	match study_state:
+		"max":
+			study_text = "今日研习：已满级"
+			study_button_text = "已满级"
+		"done":
+			study_text = "今日研习：今日已研习"
+			study_button_text = "今日已研习"
+		"poor":
+			study_text = "今日研习：诡石不足（需 %.0f）" % cost
+			study_button_text = "诡石不足（需 %.0f）" % cost
+		_:
+			study_text = "今日研习：可用（%.0f 经验 / %.0f 诡石）" % [reward, cost]
+			study_button_text = "研习 · %.0f 经验 / %.0f 诡石" % [reward, cost]
+	var points_text := "未分配：属性 %d ｜ 技能 %d（职业分页可投）" % [
+		points_left(who), skill_points_left(who),
+	]
+	var stage_line := "阶段目标：" + stage_text
+	var lines: Array[String] = [
+		position_text, next_text, stage_line,
+		"境界内进度 %d%%" % int(round(realm_progress * 100.0)),
+		"总路线进度 %d%%" % int(round(route_progress * 100.0)),
+		study_text, points_text,
+	]
+	var attr_points := points_left(who)
+	var skill_points := skill_points_left(who)
+	return {
+		"level": lv, "level_cap": cap, "realm": realm, "final_realm": final_name,
+		"stage": stage, "position_text": position_text, "next_realm": next_realm,
+		"levels_left": levels_left, "exp_left": exp_left, "next_text": next_text,
+		"stage_text": stage_text, "stage_line": stage_line,
+		"realm_progress": realm_progress, "route_progress": route_progress,
+		"study_state": study_state, "study_text": study_text,
+		"study_button_text": study_button_text,
+		"study_enabled": study_state == "ready", "study_visible": study_state != "max",
+		"attr_points": attr_points, "skill_points": skill_points, "points_text": points_text,
+		"lines": lines,
+	}
+
+
 ## 花 1 点自由属性点。实际加成 = max(1, floor(3 × 职业成长倍率))。
 func allocate(who: String, attr: String) -> bool:
 	if not attr_ids().has(attr) or points_left(who) <= 0:
@@ -192,6 +350,48 @@ func allocate(who: String, attr: String) -> bool:
 		return false
 	_points[who] = points_left(who) - 1
 	return true
+
+
+# ---------- 技能点专精 ----------
+
+## 当前技能等级（未投过返回 0）。
+func skill_rank_of(who: String, skill_id: String) -> int:
+	var ranks: Variant = _skill_ranks.get(who)
+	if not ranks is Dictionary:
+		return 0
+	return int((ranks as Dictionary).get(skill_id, 0))
+
+
+## 只能投当前主/副职业的技能；等级 / 上限 / 点数不足均返回 false 且不扣点。
+## 效果走已有 add_attr → derived_of → _sync_player_bonuses 管线，不发新事件。
+func spend_skill_point(who: String, skill_id: String) -> bool:
+	var def: Dictionary = _skill_def_for(who, skill_id)
+	if def.is_empty():
+		return false
+	var rank := skill_rank_of(who, skill_id)
+	if rank >= int(def.get("maxRank", 3)):
+		return false
+	if level_of(who) < int(def.get("reqLevel", 1)):
+		return false
+	if skill_points_left(who) <= 0:
+		return false
+	if not add_attr(who, str(def.get("attr", "")), float(def.get("perRank", 2.0)), "skill_rank"):
+		return false
+	if not _skill_ranks.has(who):
+		_skill_ranks[who] = {}
+	(_skill_ranks[who] as Dictionary)[skill_id] = rank + 1
+	_skill_points[who] = skill_points_left(who) - 1
+	return true
+
+
+func _skill_def_for(who: String, skill_id: String) -> Dictionary:
+	for class_id: String in [main_class(who), sub_class(who)]:
+		if class_id.is_empty():
+			continue
+		var defs: Dictionary = _class_def(class_id).get("skillDefs", {})
+		if defs.has(skill_id):
+			return defs[skill_id]
+	return {}
 
 
 # ---------- 境界与职业 ----------
@@ -319,6 +519,13 @@ func _on_crop_harvested(_payload: Dictionary) -> void:
 
 func _on_day_started(payload: Dictionary) -> void:
 	var day := int(payload.get("day", 1))
+	# 只在游戏日推进时重置研习标记；重复派发同一天不会刷新次数。
+	for who: Variant in _study_day.keys():
+		var state: Dictionary = _study_state(str(who))
+		if day > int(state.get("day", 0)):
+			state["day"] = day
+			state["used"] = false
+			_study_day[str(who)] = state
 	var src: Dictionary = _sources()
 	_grant_exp(float(src.get("dayBase", 20.0)) + float(day) * float(src.get("dayPerDay", 5.0)), "day")
 
