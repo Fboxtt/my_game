@@ -288,6 +288,78 @@ func _initialize() -> void:
 		"远离命中点不误触发")
 	av6.clear()
 
+	# LOOT-VIZ：掉落物可视化（光环/光柱/爆开/拾取闪光/浮动，只动表现）
+	var lv := LootView.new()
+	root.add_child(lv)
+	var m1 := Node3D.new()
+	m1.name = "LootMarker1"
+	m1.position = Vector3(1, 0.15, 1)
+	root.add_child(m1)
+	var m2 := Node3D.new()
+	m2.name = "LootMarker2"
+	m2.position = Vector3(3, 0.15, 3)
+	root.add_child(m2)
+
+	lv.attach("d1", m1, "rainbow")
+	lv.attach("d2", m2, "white")
+	check(lv.ring_count() == 2, "LOOT-VIZ 掉落标记生成光环（%d）" % lv.ring_count())
+	check(lv.marker_count() == 2, "LOOT-VIZ marker_count 与 ring 一致")
+	var ring1 := lv.get_node_or_null("LootRing_d1")
+	check(ring1 != null and is_instance_valid(ring1), "LOOT-VIZ 光环节点真实存在")
+	var col1 := lv.ring_color_of("d1")
+	var col2 := lv.ring_color_of("d2")
+	# 暖金/宝物正向色：R>B，且不是危险红（R 高 G 中 B 低）也不是玩家蓝（B 高）
+	check(col1.r > col1.b and col1.g > 0.4, "LOOT-VIZ 七彩光环是暖金色（%s）" % col1)
+	check(col2.r > col2.b and col2.g > 0.3, "LOOT-VIZ 白档光环是暖金色（%s）" % col2)
+	check(not (col1.b > col1.r), "LOOT-VIZ 光环禁用玩家蓝")
+	check(LootView.tier_of("rainbow") == 3 and LootView.tier_of("white") == 0,
+		"LOOT-VIZ 品级分档 rainbow=S / white=C")
+	check(LootView.tier_energy("rainbow") > LootView.tier_energy("purple")
+		and LootView.tier_energy("purple") > LootView.tier_energy("white"),
+		"LOOT-VIZ 高档发光强度递减")
+	check(col1 != col2, "LOOT-VIZ 不同品级光环颜色不同")
+	# C 档无光柱，S 档有光柱
+	check(lv.get_node_or_null("LootPillar_d1") != null, "LOOT-VIZ S 档生成光柱")
+	check(lv.get_node_or_null("LootPillar_d2") == null, "LOOT-VIZ C 档无光柱（强度递减）")
+
+	# 浮动/自转只动表现坐标（逻辑坐标不进本层）
+	var base_y := m1.position.y
+	lv.tick(0.2)
+	check(absf(m1.position.y - base_y) > 0.001, "LOOT-VIZ 浮动相位推进（表现偏移 %.3f）" % (m1.position.y - base_y))
+	# 爆开：生成 + TTL 回收
+	lv.spawn_burst(Vector3(2, 0.3, 2), "yellow")
+	check(lv.burst_count() == 1 and lv.spawn_count() == 1, "LOOT-VIZ 掉落爆开生成")
+	for i in 12:
+		lv.tick(0.05)
+	check(lv.burst_count() == 0, "LOOT-VIZ 爆开 TTL 到期回收，不泄漏")
+	# 拾取闪光
+	lv.spawn_pickup_flash(Vector3(1, 0.2, 1))
+	check(lv.burst_count() == 1, "LOOT-VIZ 拾取闪光生成")
+	lv.tick(0.35)
+	check(lv.burst_count() == 0, "LOOT-VIZ 拾取闪光 TTL 回收")
+	# 上限硬门
+	for i in 20:
+		lv.spawn_burst(Vector3.ZERO, "white")
+	check(lv.burst_count() <= LootView.MAX_BURSTS, "LOOT-VIZ 爆开数量硬上限 %d" % LootView.MAX_BURSTS)
+	lv.clear()
+	check(lv.burst_count() == 0, "LOOT-VIZ clear 后无残留爆开")
+
+	# 拾取清理：detach 后光环立刻从登记表消失，无泄漏
+	lv.attach("d3", m1, "purple")
+	check(lv.ring_count() == 1, "LOOT-VIZ 再挂一枚光环")
+	var ring3 := lv.get_node_or_null("LootRing_d3")
+	lv.detach("d3")
+	check(lv.ring_count() == 0, "LOOT-VIZ 拾取后 detach 清掉光环")
+	check(ring3 == null or not is_instance_valid(ring3) or ring3.is_queued_for_deletion(),
+		"LOOT-VIZ 光环节点进入释放队列")
+	# 失效 marker 自动清扫（free 立即生效，下一拍 tick 扫掉）
+	lv.attach("d4", m2, "green")
+	m2.free()
+	lv.tick(0.05)
+	check(lv.ring_count() == 0, "LOOT-VIZ 标记失效后自动清扫光环")
+	lv.clear()
+
+	m1.queue_free()
 	monkey.queue_free()
 	fire.queue_free()
 	player.queue_free()

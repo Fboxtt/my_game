@@ -10,9 +10,10 @@
   ],
   "dropChance": {
     "monkey_ghost": 0.35,
-    "flesh_worm": 0.18
+    "flesh_worm": 0.22,
+    "fake_person_ghost": 0.2
   },
-  "defaultChance": 0.1,
+  "defaultChance": 0.2,
   "items": [
     { "id": "guishi_shard", "name": "诡石碎屑", "grade": "white", "kinds": [] },
     { "id": "mushroom_seed", "name": "猴头菇种子", "grade": "white", "kinds": ["monkey_ghost"] },

@@ -48,6 +48,8 @@ var ui: UIManager
 var building_anim: AnimView = AnimView.new()
 ## 地上掉落物表现节点：drop id -> Node3D（WP-15 拾取）
 var _loot_markers: Dictionary = {}
+## 掉落物可视化表现层（LOOT-VIZ）：光环/光柱/浮动/爆开/拾取闪光
+var loot_view: LootView
 ## 世界资源节点层（WP-21）：树/矿/草/废墟，左键互动采集
 var world_resources: WorldResources
 ## 互动目标 id 前缀
@@ -789,6 +791,9 @@ func _clear_presentation() -> void:
 		if lm != null and is_instance_valid(lm):
 			(lm as Node).queue_free()
 	_loot_markers.clear()
+	# LOOT-VIZ：重开时一并清掉光环/光柱/爆开，避免残留到下一局。
+	if loot_view != null and is_instance_valid(loot_view):
+		loot_view.clear()
 	var interact_svc: Object = game.call("service", Services.INTERACT)
 	if interact_svc != null:
 		for id2: String in interact_svc.call("targets").keys():
@@ -919,15 +924,37 @@ func _on_loot_dropped(payload: Dictionary) -> void:
 	if drop_id.is_empty():
 		return
 	var pos: Vector3 = payload.get("pos", Vector3.ZERO)
-	var grade_map: Dictionary = {"S": "item_strange_treasure", "A": "item_treasure_eye",
-		"B": "item_guishi", "C": "item_guishi"}
-	var grade_asset: String = str(grade_map.get(grade, "item_guishi"))
+	# LOOT-VIZ：按物品挑模型（修旧 S/A/B/C 死映射——实际品级是白绿蓝黄紫红七彩），
+	# 认不出的物品按品级强度回落：B 档以上用异宝，C 档用诡石。
+	var item_id := str(payload.get("itemId", ""))
+	var item_assets := {
+		"guishi_shard": "item_guishi",
+		"mushroom_seed": "item_seed_monkey_mushroom",
+		"ghost_skin": "item_treasure_skin",
+		"stone_vein_seed": "item_seed_guishi_vein",
+		"wenshanxiang": "item_treasure_wen_tian_xiang",
+		"snow_lotus": "item_treasure_snow_lotus",
+		"ghost_eye": "item_treasure_eye",
+		"mourning_lantern": "item_treasure_lantern",
+		"glass_doll": "item_treasure_glass_doll",
+		"heaven_stone": "item_treasure_tiandao_stone",
+	}
+	var grade_asset: String = str(item_assets.get(item_id, ""))
+	if grade_asset.is_empty():
+		grade_asset = "item_strange_treasure" if LootView.tier_of(grade) >= 1 else "item_guishi"
 	var marker := ProxyFactory.create(str(grade_asset))
 	marker.name = "Loot_" + drop_id
 	marker.position = pos + Vector3(0, 0.15, 0)
 	marker.scale = marker.scale * 0.6
 	add_child(marker)
 	_loot_markers[drop_id] = marker
+	# LOOT-VIZ：掉落瞬间爆开 + 品级光环/光柱/浮动（纯表现，不动拾取逻辑）。
+	if loot_view == null or not is_instance_valid(loot_view):
+		loot_view = LootView.new()
+		loot_view.name = "LootView"
+		add_child(loot_view)
+	loot_view.attach(drop_id, marker, grade)
+	loot_view.spawn_burst(pos + Vector3(0, 0.3, 0), grade)
 	var interact_svc: Object = game.call("service", Services.INTERACT)
 	if interact_svc != null:
 		interact_svc.call("register_target", INTERACT_LOOT_PREFIX + drop_id,
@@ -964,6 +991,12 @@ func _try_pickup_at(p: Vector3) -> bool:
 		if _loot_markers.has(drop_id):
 			var marker: Node = _loot_markers[drop_id]
 			_loot_markers.erase(drop_id)
+			# LOOT-VIZ：拾取闪光 + 摘掉光环/光柱（标记 queue_free 后下一帧也会自动清扫，
+			# 这里主动 detach 让闪光与光环消失同帧，无残留）。
+			if loot_view != null and is_instance_valid(loot_view):
+				var flash_pos: Vector3 = marker.position if is_instance_valid(marker) else p
+				loot_view.spawn_pickup_flash(flash_pos)
+				loot_view.detach(drop_id)
 			if is_instance_valid(marker):
 				marker.queue_free()
 		_set_hint("拾取成功")

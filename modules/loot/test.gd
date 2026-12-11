@@ -72,6 +72,24 @@ func _run() -> void:
 	check(a == b, "同种子掉落序列一致")
 	check(a.size() > 0 and a[0] != "", "真实数据下能抽出物品")
 
+	print("=== 异宝：真实掉率非零（LOOT-VIZ） ===")
+	var chances: Dictionary = real_cfg.get("dropChance", {})
+	check(not chances.is_empty(), "dropChance 有条目")
+	var any_nonzero := false
+	for k: Variant in chances.keys():
+		if float(chances[k]) > 0.0:
+			any_nonzero = true
+		check(float(chances[k]) > 0.0, "dropChance[%s] 非零（%.2f）" % [str(k), float(chances[k])])
+	check(any_nonzero, "至少一条 dropChance > 0")
+	check(float(real_cfg.get("defaultChance", 0.0)) > 0.0,
+		"defaultChance 非零（%.2f）" % float(real_cfg.get("defaultChance", 0.0)))
+	# 品级权重不能全 0，否则永远抽不出掉落
+	var grades: Array = real_cfg.get("grades", [])
+	var weight_sum := 0.0
+	for g: Dictionary in grades:
+		weight_sum += float(g.get("weight", 0.0))
+	check(weight_sum > 0.0, "品级权重总和 > 0（%.2f）" % weight_sum)
+
 
 func _roll_sequence(seed_value: int) -> Array[String]:
 	var game := _make_loot_game(data().call("cfg", "loot"), seed_value)
